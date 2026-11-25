@@ -53,7 +53,9 @@ jobs:
   unit:
     name: lint, types and unit tests, Python ${{ matrix.python }} on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    # One job runs every unit and mutant test on one runner, so its limit leaves the
+    # slowest Python version and platform of the matrix room to finish.
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:

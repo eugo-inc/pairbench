@@ -38,6 +38,9 @@ README_CHECK = [
     "--results docs/figures/launch-cost/results.json -o README.md --check",
 ]
 KEPT_RESULTS = "docs/figures/launch-cost/results.json"
+# The unit job's limit in minutes, long enough for every unit and mutant test to finish on the
+# slowest runner of its matrix.
+UNIT_LIMIT = "60"
 
 
 def _lines(repo_root: Path) -> list[str]:
@@ -121,6 +124,10 @@ def test_the_unit_job_installs_the_extras_its_tests_import(repo_root: Path) -> N
     install = _step_run(_job(repo_root, "unit"), "Install")
 
     assert 'python -m pip install -e ".[plot,mcp]" --group dev' in install
+
+
+def test_the_unit_job_leaves_every_unit_test_time_to_finish(repo_root: Path) -> None:
+    assert _value(_job(repo_root, "unit"), "timeout-minutes") == [UNIT_LIMIT]
 
 
 def test_the_readme_step_checks_against_the_kept_results_only(repo_root: Path) -> None:
