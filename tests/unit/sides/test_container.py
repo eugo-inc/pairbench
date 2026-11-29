@@ -913,6 +913,19 @@ def _plant_deep(folder: Path, depth: int = DEEP) -> None:
         os.close(here)
 
 
+def _skip_past_the_path_limit(tmp_path: Path, folder: Path, depth: int = DEEP) -> None:
+    """Skip where ``depth`` folders nested in ``folder`` make a path longer than the system allows.
+
+    Each folder adds ``/d`` to the path. An entry whose path is too long cannot be read by
+    path, so ``foreign_entries`` counts it as not owned, as its docstring says, and the tree
+    cannot be cleared by path either. The limit of macOS is short enough for that.
+    """
+    needed = len(os.fsencode(folder)) + 2 * depth + len("/out.json")
+    limit = os.pathconf(tmp_path, "PC_PATH_MAX")
+    if needed >= limit:
+        pytest.skip(f"needs paths of {needed} bytes; this system allows {limit}")
+
+
 def _clear_deep(top: Path) -> None:
     """Remove ``top`` by path, deepest folder first, calling nothing recursive."""
     folders = [top]
@@ -934,6 +947,7 @@ def test_the_entries_of_another_user_are_found_in_folders_nested_past_the_recurs
 ) -> None:
     assert sys.getrecursionlimit() < DEEP
     folder = tmp_path / "artifacts" / "0003-new"
+    _skip_past_the_path_limit(tmp_path, folder)
     _plant_deep(folder)
     try:
         assert container.foreign_entries(folder, os.getuid()) == []
@@ -958,6 +972,7 @@ def test_a_launch_that_leaves_a_deep_tree_of_the_caller_s_files_starts_no_second
     make: Build, tmp_path: Path
 ) -> None:
     folder = tmp_path / "artifacts" / "0003-new"
+    _skip_past_the_path_limit(tmp_path, folder)
     _plant_deep(folder)
     notes: list[tuple[str, str]] = []
     try:
