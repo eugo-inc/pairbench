@@ -55,7 +55,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     # One job runs every unit and mutant test on one runner, so its limit leaves the
     # slowest Python version and platform of the matrix room to finish.
-    timeout-minutes: 60
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:

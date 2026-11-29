@@ -40,7 +40,7 @@ README_CHECK = [
 KEPT_RESULTS = "docs/figures/launch-cost/results.json"
 # The unit job's limit in minutes, long enough for every unit and mutant test to finish on the
 # slowest runner of its matrix.
-UNIT_LIMIT = "60"
+UNIT_LIMIT = "90"
 
 
 def _lines(repo_root: Path) -> list[str]:
