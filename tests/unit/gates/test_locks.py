@@ -192,9 +192,23 @@ def test_a_lock_path_the_opener_rejects_is_refused(tmp_path: Path) -> None:
     assert caught.value.message == "lock file 'x.lock' is not a valid path"
 
 
+def flock_error_on_a_named_pipe(path: Path) -> OSError | None:
+    """The error this system's ``flock`` gives on the named pipe ``path``; ``None`` where it
+    takes the lock."""
+    fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError as exc:
+        return exc
+    finally:
+        os.close(fd)
+    return None
+
+
 def test_a_lock_file_that_is_a_named_pipe_is_opened_without_waiting(tmp_path: Path) -> None:
     path = tmp_path / "a.lock"
     os.mkfifo(path)
+    refused = flock_error_on_a_named_pipe(path)
     outcome: list[Any] = []
 
     def take() -> None:
@@ -209,8 +223,15 @@ def test_a_lock_file_that_is_a_named_pipe_is_opened_without_waiting(tmp_path: Pa
     try:
         assert not worker.is_alive()
         assert len(outcome) == 1
-        assert isinstance(outcome[0], locks.HeldLocks)
-        assert outcome[0].paths == (str(path),)
+        if refused is None:
+            assert isinstance(outcome[0], locks.HeldLocks)
+            assert outcome[0].paths == (str(path),)
+        else:
+            # Where flock takes no lock on a named pipe, as on macOS, the lock is refused at once.
+            assert isinstance(outcome[0], Refusal)
+            assert outcome[0].code == "E_LOCK"
+            assert outcome[0].message == f"lock a.lock could not be taken: {refused.strerror}"
+            assert outcome[0].detail == {"path": str(path), "errno": refused.errno}
     finally:
         if worker.is_alive():
             os.close(os.open(path, os.O_WRONLY | os.O_NONBLOCK))
