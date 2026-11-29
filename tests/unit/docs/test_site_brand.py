@@ -288,6 +288,13 @@ def test_the_badges_read_the_minor_versions_of_the_classifiers(
     ]
 
 
+def test_the_license_badge_shows_the_label_license(repo_root: Path, docs_site: ModuleType) -> None:
+    badges = {badge.name: badge for badge in docs_site.read_badges(repo_root)}
+
+    assert badges["licence"].label == "license"
+    assert badges["licence"].alt.startswith("license ")
+
+
 def test_a_package_without_a_minor_version_has_no_python_badge(
     docs_site: ModuleType, tmp_path: Path
 ) -> None:

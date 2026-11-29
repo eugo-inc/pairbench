@@ -1426,7 +1426,7 @@ def read_badges(repo: Path = REPO) -> list[Badge]:
     return [
         Badge("version", "version", str(project["version"])),
         Badge("python", "python", " | ".join(pythons)),
-        Badge("licence", "licence", str(project["license"])),
+        Badge("licence", "license", str(project["license"])),
     ]
 
 

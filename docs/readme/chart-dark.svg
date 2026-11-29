@@ -136,7 +136,7 @@ L 0 3.5
      </g>
     </g>
     <g id="text_7">
-     <text style="font-size: 10px; font-family: 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Arial', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle" x="314.259375" y="204.596155" transform="rotate(-0 314.259375 204.596155)">ratio of the subject's median to the baseline's &#40;log scale, centred at 1)</text>
+     <text style="font-size: 10px; font-family: 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Arial', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle" x="314.259375" y="204.596155" transform="rotate(-0 314.259375 204.596155)">ratio of the subject's median to the baseline's &#40;log scale, centered at 1)</text>
     </g>
    </g>
    <g id="matplotlib.axis_4">
