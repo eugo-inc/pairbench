@@ -15,6 +15,7 @@ is made up.
 from __future__ import annotations
 
 import json
+import os
 import shlex
 import sys
 from collections.abc import Callable
@@ -78,6 +79,24 @@ def side(
     return f"{name}=cmd:{shlex.join([*WRAPPERS[wrapper], f'sh -c {shlex.quote(inner)}'])}"
 
 
+@pytest.fixture
+def wrappers(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Made-up wrapper programs that do nothing, first on ``PATH``.
+
+    ``plan`` finds the program of each side on ``PATH`` and runs none of them.
+    ``flock`` is a util-linux program that macOS does not have, so each
+    wrapper is a stand-in on every platform.
+    """
+    programs = tmp_path / "wrappers"
+    programs.mkdir()
+    for words in WRAPPERS.values():
+        path = programs / words[0]
+        path.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+        path.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{programs}{os.pathsep}{os.environ.get('PATH', '')}")
+
+
+@pytest.mark.usefixtures("wrappers")
 @pytest.mark.parametrize("nesting", sorted(NESTINGS))
 @pytest.mark.parametrize("text", sorted(TEXTS))
 @pytest.mark.parametrize("wrapper", sorted(WRAPPERS))
@@ -97,6 +116,7 @@ def test_plan_takes_two_programs_behind_one_glued_credential_as_two_sides(
     assert VALUE not in result.out + result.err
 
 
+@pytest.mark.usefixtures("wrappers")
 @pytest.mark.parametrize("nesting", sorted(NESTINGS))
 @pytest.mark.parametrize("text", sorted(TEXTS))
 @pytest.mark.parametrize("wrapper", sorted(WRAPPERS))

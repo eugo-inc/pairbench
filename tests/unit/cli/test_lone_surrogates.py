@@ -21,6 +21,7 @@ capture keeps the text as an escape, and its terminal report shows it as ``?``.
 from __future__ import annotations
 
 import contextlib
+import errno
 import hashlib
 import io
 import json
@@ -503,6 +504,22 @@ def test_a_results_file_with_a_lone_surrogate_is_refused_in_every_format(
 BENCH = 'print("::pairbench:: {\\"case\\": \\"c1\\", \\"value\\": 1.0, \\"unit\\": \\"s\\"}")\n'
 # A text with a byte that is not UTF-8, as Python gives it from an argument or a variable.
 NOT_UTF8 = "v\udcffw"
+
+
+def _mkdir_not_utf8(folder: Path) -> None:
+    """Make ``folder``, whose name holds a byte that is not UTF-8, or skip the test.
+
+    A file system that keeps names as UTF-8 text, such as APFS on macOS, refuses
+    such a name with ``EILSEQ``.
+    """
+    try:
+        folder.mkdir()
+    except OSError as exc:
+        if exc.errno != errno.EILSEQ:
+            raise
+        pytest.skip("this file system refuses a name that is not UTF-8")
+
+
 RUN_FLAGS = (
     "--driver",
     "lines",
@@ -659,8 +676,9 @@ def test_a_file_side_in_a_folder_whose_name_is_not_utf_8_is_compared(
     cli: Cli, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, absolute: bool
 ) -> None:
     line = "::pairbench:: " + json.dumps({"case": "c1", "value": 1.0, "unit": "s"}) + "\n"
+    _mkdir_not_utf8(tmp_path / ("n" + NOT_UTF8))
+    (tmp_path / "o").mkdir()
     for folder in ("n" + NOT_UTF8, "o"):
-        (tmp_path / folder).mkdir()
         (tmp_path / folder / "s.txt").write_text(line, encoding="utf-8")
     monkeypatch.chdir(tmp_path)
     new = f"{tmp_path}/n{NOT_UTF8}/s.txt" if absolute else f"n{NOT_UTF8}/s.txt"
@@ -726,7 +744,7 @@ def test_a_run_in_a_working_folder_that_is_not_utf_8_runs(
     cli: Cli, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     folder = tmp_path / ("wd" + NOT_UTF8)
-    folder.mkdir()
+    _mkdir_not_utf8(folder)
     monkeypatch.chdir(folder)
     (folder / "bench.py").write_text(BENCH, encoding="utf-8")
     python = sys.executable

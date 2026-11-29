@@ -86,6 +86,17 @@ OPTIONS: dict[str, tuple[tuple[str, ...], str]] = {
 }
 
 
+def _env_reads_split_string() -> bool:
+    """Say whether the ``env`` on ``PATH`` takes ``--split-string=``, as GNU env does."""
+    try:
+        done = subprocess.run(
+            ["env", "--split-string=true"], capture_output=True, timeout=30, check=False
+        )
+    except OSError:
+        return False
+    return done.returncode == 0
+
+
 @pytest.fixture
 def work(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """A working folder, with made-up ``gcloud`` and clients that do nothing first on PATH."""
@@ -172,6 +183,8 @@ def hashes(folder: Path) -> dict[str, Any]:
 def test_a_client_first_in_a_glued_text_keeps_its_password_out_of_every_shared_file(
     cli: Cli, work: Path, option: str, client: str
 ) -> None:
+    if option == "env-split-string" and not _env_reads_split_string():
+        pytest.skip("this env has no --split-string option (the BSD env of macOS has -S alone)")
     folders = [
         run(cli, work, workload(option, client, password), password) for password in PASSWORDS
     ]

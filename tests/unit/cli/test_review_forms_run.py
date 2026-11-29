@@ -102,6 +102,8 @@ CLIENTS = (
     "watch",
     "parallel",
     "cling",
+    # A GNU coreutils program that macOS does not have; the stand-in runs nothing after it.
+    "timeout",
 )
 # Each case id the case workload prints, ``{v}`` the password and ``{r}`` the random value.
 CASES = (
