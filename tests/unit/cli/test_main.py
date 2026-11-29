@@ -601,6 +601,20 @@ for name in ("SIGHUP", "SIGQUIT", "SIGTERM"):
         signal.signal(getattr(signal, name), signal.SIG_DFL)
 os.execv(sys.executable, [sys.executable, "-m", "pairbench", *sys.argv[1:]])
 """
+# Where the quiet check cannot pass, as on macOS, where it reads the load average only and is
+# degraded, wait-quiet refuses before it runs its command. There the wrapper gives each ending
+# signal its default action, gives the quiet check a pass, and runs pairbench in its own
+# process, so that the signal reaches pairbench while the command runs.
+AT_DEFAULT_ACTIONS_QUIET = """
+import runpy, signal, sys
+for name in ("SIGHUP", "SIGQUIT", "SIGTERM"):
+    if hasattr(signal, name):
+        signal.signal(getattr(signal, name), signal.SIG_DFL)
+from pairbench.gates import quiet
+from pairbench.gates.platform import make_record
+quiet.QuietGate.check = lambda self, ctx: make_record(quiet.NAME, ctx, "pass")
+runpy.run_module("pairbench", run_name="__main__", alter_sys=True)
+"""
 # The command the gate runs: it says it has started, then waits while its parent lives.
 STARTED_WHILE_ITS_PARENT_LIVES = """
 import os, pathlib, sys, time
@@ -617,12 +631,15 @@ SIGNALLED_EXIT_CODE = 130
 @pytest.mark.skipif(sys.platform == "win32", reason="needs POSIX signals")
 @pytest.mark.parametrize("name", ENDING)
 def test_an_ending_signal_sent_to_pairbench_gives_exit_code_130(tmp_path: Path, name: str) -> None:
+    from pairbench.gates.quiet import QuietGate
+
+    quiet_can_pass = QuietGate().doctor().status == "ok"
     started = tmp_path / "started"
     process = subprocess.Popen(
         [
             sys.executable,
             "-c",
-            AT_DEFAULT_ACTIONS,
+            AT_DEFAULT_ACTIONS if quiet_can_pass else AT_DEFAULT_ACTIONS_QUIET,
             "gate",
             "wait-quiet",
             "--set",
