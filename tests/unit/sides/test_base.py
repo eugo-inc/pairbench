@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import errno
 import os
 import sys
 import threading
@@ -655,6 +656,26 @@ def test_cpus_that_cannot_be_pinned_are_refused_at_the_launch(tmp_path: Path) ->
     # Pinning asked for where it cannot be done: exit 4, the machine was refused.
     assert (caught.value.code, caught.value.exit_code) == ("E_PIN_UNSUPPORTED", 4)
     assert "'new'" in caught.value.message
+
+
+def test_a_platform_with_no_cpu_calls_refuses_a_pin_with_the_error_the_launch_reports(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A platform such as macOS has neither call: a pin there is an OSError the launch turns
+    # into its refusal, the tool's own CPUs read as unknown, and an empty pin does nothing.
+    monkeypatch.delattr(os, "sched_getaffinity", raising=False)
+    monkeypatch.delattr(os, "sched_setaffinity", raising=False)
+    host = HostProcesses()
+    with pytest.raises(OSError) as caught:
+        host.pin(frozenset({0}))
+    assert caught.value.errno == errno.ENOSYS
+    assert host.home() is None
+    assert host.pin(None) is None
+    host.unpin(None)
+    side = _resolved(host, LaunchSettings(cpus="0"))
+    with pytest.raises(Refusal) as refused:
+        side.launch(_request(tmp_path))
+    assert (refused.value.code, refused.value.exit_code) == ("E_PIN_UNSUPPORTED", 4)
 
 
 # What a process prints may hold the values of its command line: only its owner may read it.

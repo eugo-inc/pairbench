@@ -23,6 +23,7 @@ only starts the process, waits for it and hands its id to the timeout.
 from __future__ import annotations
 
 import contextlib
+import errno
 import hashlib
 import os
 import shutil
@@ -32,7 +33,7 @@ import subprocess
 import sys
 import threading
 import time
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import IO, Any, Final, Protocol
@@ -556,14 +557,14 @@ class HostProcesses:
         """
         if cpus is None:
             return None
-        before = os.sched_getaffinity(0)
-        os.sched_setaffinity(0, cpus)
+        before = own_cpus()
+        set_own_cpus(cpus)
         return before
 
     def unpin(self, token: Any) -> None:
         """Put the calling thread back on the CPUs it had before ``pin``."""
         if token is not None:
-            os.sched_setaffinity(0, token)
+            set_own_cpus(token)
 
     def home(self) -> frozenset[int] | None:
         """The CPUs the calling thread may run on now; ``None`` where the platform cannot pin.
@@ -575,7 +576,7 @@ class HostProcesses:
         if not pinning_supported():
             return None
         try:
-            return frozenset(os.sched_getaffinity(0))
+            return own_cpus()
         except OSError:
             return None
 
@@ -583,6 +584,33 @@ class HostProcesses:
 def pinning_supported() -> bool:
     """Say whether this platform lets a process choose the CPUs it runs on."""
     return hasattr(os, "sched_setaffinity") and hasattr(os, "sched_getaffinity")
+
+
+_NO_PINNING: Final = "this platform does not let a process choose its CPUs"
+
+
+def own_cpus() -> frozenset[int]:
+    """The CPUs the calling thread may run on.
+
+    Raises ``OSError`` (``ENOSYS``) where the platform has no call for it, as
+    ``pinning_supported`` tells, and ``OSError`` for any other failure to read them.
+    """
+    getter: Callable[[int], set[int]] | None = getattr(os, "sched_getaffinity", None)
+    if getter is None:
+        raise OSError(errno.ENOSYS, _NO_PINNING)
+    return frozenset(getter(0))
+
+
+def set_own_cpus(cpus: Iterable[int]) -> None:
+    """Let the calling thread run only on ``cpus``.
+
+    Raises ``OSError`` (``ENOSYS``) where the platform has no call for it, as
+    ``pinning_supported`` tells, and ``OSError`` when the set is refused.
+    """
+    setter: Callable[[int, Iterable[int]], None] | None = getattr(os, "sched_setaffinity", None)
+    if setter is None:
+        raise OSError(errno.ENOSYS, _NO_PINNING)
+    setter(0, cpus)
 
 
 class PinningFailed(OSError):
