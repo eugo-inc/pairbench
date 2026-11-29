@@ -2372,12 +2372,12 @@ def with_report(folder: Path) -> Path:
 
 
 def test_publish_mode_removes_an_earlier_sidecar_from_the_folder_when_the_new_one_is_private(
-    writer: ModuleType, tmp_path: Path
+    writer: ModuleType, tmp_path: Path, own_space: str
 ) -> None:
     printed, typed, count = PRIVATE_ROWS["a-64-hex-secret"]
     published = tmp_path / "published"
     earlier = run_writer(writer, showcase_run(tmp_path / "shared"), "--publish", published)
-    stray = published / f".{SIDECAR}.{ended_pid()}.{space_mark()}.{MADE_UP_PART}.tmp"
+    stray = published / f".{SIDECAR}.{ended_pid()}.{own_space}.{MADE_UP_PART}.tmp"
     stray.write_text("made-up\n", encoding="utf-8")
     folder = with_report(showcase_run(tmp_path / "run", typed, printed))
 
@@ -3099,11 +3099,14 @@ TEMPORARY_GONE = (
     "before it was moved into place; nothing else was changed\n"
 )
 # Runs the writer and kills it with SIGKILL when it would move its whole file over the sidecar.
+# A third argument, when given, is the mark of the process space the writer takes as its own.
 KILLED_WRITER = """
 import importlib.util, os, signal, sys
 spec = importlib.util.spec_from_file_location("hash_inputs", sys.argv[1])
 tool = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(tool)
+if len(sys.argv) > 3:
+    tool._space = lambda: sys.argv[3]
 os.umask(0o002)
 def killed(*args, **kwargs):
     os.kill(os.getpid(), signal.SIGKILL)
@@ -3138,6 +3141,37 @@ def space_mark() -> str:
     except OSError:
         return "0" * 12
     return hashlib.sha256(f"{boot}:{inode}".encode()).hexdigest()[:12]
+
+
+# The mark of a process space whose boot or process-number namespace cannot be read, and a
+# made-up mark a writer is given in its place.
+NO_SPACE = "0" * 12
+MADE_UP_SPACE = "5eed00005eed"
+
+
+@pytest.fixture
+def own_space(writer: ModuleType, monkeypatch: pytest.MonkeyPatch) -> str:
+    """The mark of the process space the writer takes as its own, one that is not ``NO_SPACE``.
+
+    Where this process's space can be read, the writer reads it itself and nothing is changed.
+    Where it cannot, as on a system with no ``/proc`` such as macOS, the writer keeps every
+    young file whatever its number says; it is then given a made-up mark, so that what it
+    removes from its own process space is still checked there.
+    """
+    mark = space_mark()
+    if mark != NO_SPACE:
+        return mark
+    monkeypatch.setattr(writer, "_space", lambda: MADE_UP_SPACE)
+    return MADE_UP_SPACE
+
+
+def killed_writer(script: Path, folder: Path, mark: str) -> list[str]:
+    """The command of a writer killed in ``folder`` that takes ``mark`` as its process space's.
+
+    The mark is passed only where it is not the one the writer reads itself.
+    """
+    given = [] if mark == space_mark() else [mark]
+    return [sys.executable, "-c", KILLED_WRITER, str(script), str(folder), *given]
 
 
 def temporary_names(folder: Path) -> list[str]:
@@ -3202,14 +3236,14 @@ def test_two_writes_by_one_process_fill_files_of_different_names(
 
 
 def test_a_writer_killed_before_its_file_is_whole_leaves_it_owner_only_and_a_later_run_removes_it(
-    writer: ModuleType, repo_root: Path, tmp_path: Path
+    writer: ModuleType, repo_root: Path, tmp_path: Path, own_space: str
 ) -> None:
     folder = showcase_run(tmp_path / "run")
     environ = {**os.environ, "PYTHONPATH": str(repo_root / "src")}
     script = repo_root / "tools" / "hash_inputs.py"
 
     killed = subprocess.run(
-        [sys.executable, "-c", KILLED_WRITER, str(script), str(folder)],
+        killed_writer(script, folder, own_space),
         capture_output=True,
         text=True,
         check=False,
@@ -3221,7 +3255,7 @@ def test_a_writer_killed_before_its_file_is_whole_leaves_it_owner_only_and_a_lat
     later = run_writer(writer, folder)
 
     assert killed.returncode == -signal.SIGKILL, killed.stderr
-    assert [killed_space(left)] == [space_mark()]
+    assert [killed_space(left)] == [own_space]
     assert killed_pid(left) not in ("none", str(os.getpid()))
     assert modes == [PRIVATE_MODE]
     assert later == (EXIT_OK, SHAREABLE, "")
@@ -3246,13 +3280,13 @@ def killed_space(left: list[Path]) -> str:
 
 
 def test_a_refused_run_removes_the_file_a_killed_writer_left(
-    writer: ModuleType, repo_root: Path, tmp_path: Path
+    writer: ModuleType, repo_root: Path, tmp_path: Path, own_space: str
 ) -> None:
     folder = showcase_run(tmp_path / "run")
     environ = {**os.environ, "PYTHONPATH": str(repo_root / "src")}
     script = repo_root / "tools" / "hash_inputs.py"
     subprocess.run(
-        [sys.executable, "-c", KILLED_WRITER, str(script), str(folder)],
+        killed_writer(script, folder, own_space),
         capture_output=True,
         check=False,
         timeout=300,
@@ -3276,7 +3310,7 @@ def ended_pid() -> int:
 
 
 def test_publish_mode_removes_the_files_a_killed_write_left_in_the_folder_it_fills(
-    writer: ModuleType, tmp_path: Path
+    writer: ModuleType, tmp_path: Path, own_space: str
 ) -> None:
     folder = showcase_run(tmp_path / "run")
     published = tmp_path / "showcase" / "published"
@@ -3285,8 +3319,8 @@ def test_publish_mode_removes_the_files_a_killed_write_left_in_the_folder_it_fil
     # One beside a file the run wrote, which is copied, and one beside a file it did not write,
     # which is removed from the folder; both left in this process space by an ended writer.
     for name in (
-        f".results.json.{pid}.{space_mark()}.{MADE_UP_PART}.tmp",
-        f".report.html.{pid}.{space_mark()}.{MADE_UP_PART}.tmp",
+        f".results.json.{pid}.{own_space}.{MADE_UP_PART}.tmp",
+        f".report.html.{pid}.{own_space}.{MADE_UP_PART}.tmp",
         "report.html",
     ):
         (published / name).write_text("made-up\n", encoding="utf-8")
@@ -3404,12 +3438,12 @@ def test_a_later_run_removes_a_file_older_than_the_age_whatever_its_number(
 
 
 def test_a_later_run_removes_a_file_left_in_this_space_under_its_own_process_number(
-    writer: ModuleType, tmp_path: Path
+    writer: ModuleType, tmp_path: Path, own_space: str
 ) -> None:
     # A process of this number that runs in this space is this one, which has not started its
     # own write when it looks: the file was left by an ended writer that had the same number.
     folder = showcase_run(tmp_path / "run")
-    name = f".{SIDECAR}.{os.getpid()}.{space_mark()}.{MADE_UP_PART}.tmp"
+    name = f".{SIDECAR}.{os.getpid()}.{own_space}.{MADE_UP_PART}.tmp"
     (folder / name).write_text("made-up\n", encoding="utf-8")
 
     assert run_writer(writer, folder) == (EXIT_OK, SHAREABLE, "")
