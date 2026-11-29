@@ -175,7 +175,8 @@ Build = Callable[..., tuple[ImageKind, Any, Any]]
 
 
 @pytest.fixture
-def make(fake_runner: Any, recording_host: Any) -> Build:
+def make(fake_runner: Any, recording_host: Any, engine_on_linux: None) -> Build:
+    # The made-up engine is read as one on Linux, which runs its containers on this machine.
     def build(
         engine: FakeEngine | None = None, *, found: tuple[str, ...] = ("docker",), host: Any = None
     ) -> tuple[ImageKind, Any, Any]:

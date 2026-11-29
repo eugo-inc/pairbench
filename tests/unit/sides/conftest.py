@@ -7,6 +7,8 @@
 * ``RecordingHost`` replaces the calls of a timed launch on the host. It
   records the order of the calls and moves a made-up clock forward by the
   run time of each process when the process is collected.
+* ``engine_on_linux`` reads every engine as one on Linux, whatever system
+  runs the tests.
 """
 
 from __future__ import annotations
@@ -18,6 +20,7 @@ from typing import IO, Any
 
 import pytest
 
+from pairbench.sides import container
 from pairbench.sides.base import Completed, HostProcesses, HostRun, ProcessUsage
 
 
@@ -138,3 +141,20 @@ def fake_runner() -> type[FakeRunner]:
 @pytest.fixture
 def recording_host() -> type[RecordingHost]:
     return RecordingHost
+
+
+@pytest.fixture
+def engine_on_linux(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Read every engine as one on Linux, as the made-up engines of the tests stand for.
+
+    An engine on Linux runs its containers on this machine unless ``DOCKER_HOST``
+    or ``CONTAINER_HOST`` points it at another, so the side hands a container's
+    files back and watches its process. On macOS an engine runs its containers in
+    a virtual machine and does neither.
+    """
+    real = container.engine_is_local
+
+    def on_linux(engine: str, environ: Mapping[str, str], system: str | None = None) -> bool:
+        return real(engine, environ, "Linux" if system is None else system)
+
+    monkeypatch.setattr(container, "engine_is_local", on_linux)

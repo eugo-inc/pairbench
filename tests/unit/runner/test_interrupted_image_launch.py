@@ -138,6 +138,9 @@ def test_an_interrupted_launch_whose_files_stay_with_another_user_is_named_on_st
     monkeypatch.setitem(registry._state.builtins, (GROUP_SIDE_KINDS, "image"), kind)
     # The test cannot give files to another user: every launch folder looks like another's.
     monkeypatch.setattr(container, "foreign_entries", lambda folder, uid: [folder])
+    # The made-up engine runs its containers on this machine, as an engine on Linux does; on
+    # macOS an engine runs them in a virtual machine and no files are handed back.
+    monkeypatch.setattr(container, "engine_is_local", lambda engine, environ: True)
     experiment = Experiment(
         sides=SIDES,
         driver="wall",

@@ -42,6 +42,9 @@ from .test_serve import (
     ctx,
 )
 
+# The made-up engines stand for an engine on Linux, which runs its containers on this machine.
+pytestmark = pytest.mark.usefixtures("engine_on_linux")
+
 FOLDER = ("artifacts", "0003-new")
 REMOVE_SERVER = ("/usr/bin/docker", "rm", "--force", NAME)
 KEPT = (

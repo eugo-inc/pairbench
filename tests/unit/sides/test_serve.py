@@ -65,6 +65,9 @@ from pairbench.sides.serve import (
     probe_body,
 )
 
+# The made-up engines stand for an engine on Linux, which runs its containers on this machine.
+pytestmark = pytest.mark.usefixtures("engine_on_linux")
+
 FAKE_SERVER = r"""
 import json, os, signal, socketserver, subprocess, sys, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
