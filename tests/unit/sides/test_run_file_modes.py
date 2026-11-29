@@ -343,6 +343,36 @@ def test_a_folder_that_cannot_be_opened_is_passed_over_without_an_error(
 DEEP = 1100
 # Fewer descriptors than there are folders in the chain.
 FEW_DESCRIPTORS = 256
+# Opens a folder to make, read and remove names in it.
+_FOLDER = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
+
+
+@contextlib.contextmanager
+def chain_below(top: Path, depth: int) -> Iterator[int]:
+    """Make ``depth`` folders below ``top``, each in the one before; yield the last one open.
+
+    Each folder is made, opened and removed by its one name, relative to the open folder
+    above it, so no path of the chain is handed to the system whole: its full path is
+    longer than some systems take, as macOS, whose limit on a path is far below this
+    depth. At most two descriptors are open at a time. The folders are removed afterwards.
+    """
+    here = os.open(top, _FOLDER)
+    made = 0
+    try:
+        for _ in range(depth):
+            os.mkdir("d", dir_fd=here)
+            made += 1
+            below = os.open("d", _FOLDER, dir_fd=here)
+            os.close(here)
+            here = below
+        yield here
+    finally:
+        for _ in range(made):
+            above = os.open("..", _FOLDER, dir_fd=here)
+            os.close(here)
+            here = above
+            os.rmdir("d", dir_fd=here)
+        os.close(here)
 
 
 @pytest.mark.parametrize(
@@ -352,25 +382,29 @@ def test_a_file_at_the_bottom_of_a_deep_chain_of_folders_ends_owner_only(
     tmp_path: Path, limit: int | None
 ) -> None:
     resource = pytest.importorskip("resource", reason="needs the resource module of a Unix system")
-    chain = [tmp_path / "0007-new"]
-    chain += [chain[0] / "/".join(["d"] * depth) for depth in range(1, DEEP + 1)]
-    for folder in chain:
-        folder.mkdir()
-    bottom = chain[-1] / "hyperfine.json"
-    bottom.write_text("a made-up export\n", encoding="utf-8")
-    bottom.chmod(0o644)
-    soft, hard = resource.getrlimit(resource.RLIMIT_NOFILE)
-    try:
-        resource.setrlimit(resource.RLIMIT_NOFILE, (limit or soft, hard))
+    top = tmp_path / "0007-new"
+    top.mkdir()
+    with chain_below(top, DEEP) as bottom:
+        export = os.open(
+            "hyperfine.json", os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644, dir_fd=bottom
+        )
         try:
-            make_owner_only(chain[0])
+            os.write(export, b"a made-up export\n")
+            os.fchmod(export, 0o644)
         finally:
-            resource.setrlimit(resource.RLIMIT_NOFILE, (soft, hard))
-        assert stat.S_IMODE(bottom.stat().st_mode) == OWNER_ONLY
-    finally:
-        bottom.unlink()
-        for folder in reversed(chain):
-            folder.rmdir()
+            os.close(export)
+        try:
+            soft, hard = resource.getrlimit(resource.RLIMIT_NOFILE)
+            resource.setrlimit(resource.RLIMIT_NOFILE, (limit or soft, hard))
+            try:
+                make_owner_only(top)
+            finally:
+                resource.setrlimit(resource.RLIMIT_NOFILE, (soft, hard))
+            found = os.stat("hyperfine.json", dir_fd=bottom, follow_symlinks=False)
+            assert stat.S_IMODE(found.st_mode) == OWNER_ONLY
+        finally:
+            os.unlink("hyperfine.json", dir_fd=bottom)
+    top.rmdir()
 
 
 @pytest.mark.parametrize("replaced", ["artifacts", "run"])
