@@ -525,7 +525,7 @@ def project(capture: Capture, a: str, b: str) -> Capture:
     )
     capture_id = f"{capture.capture_id}:{a}:{b}"
     # The view keeps the label of each round it keeps, also when the capture
-    # holds no labels of its own because its rounds were labelled 1, 2, 3.
+    # holds no labels of its own because its rounds were labeled 1, 2, 3.
     source = capture.source if capture.source is not None else Source()
     labels = _labels({source.round_label(r): renumber[r] for r in kept})
     # The view notes the missing cells of its two sides in the rounds it keeps, by its own

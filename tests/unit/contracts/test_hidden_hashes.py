@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026, Eugo, Inc.
-"""Every published hash is taken over values whose recognised secret forms are hidden.
+"""Every published hash is taken over values whose recognized secret forms are hidden.
 
 ``argv_sha256``, ``args_sha256``, a side's fingerprint and
 ``provenance.config_sha256`` are each computed with every secret form the
@@ -41,7 +41,7 @@ RANDOM = "X1y2Z3x4Y5z6X7y8Z9x0Y1z2X3y4Z5x6"
 RANDOM_OTHER = "Q9xW7mP2vL8nR4tY6bC1dF5gH0jKzA3s"
 WORDS = (SECRET, OTHER)
 
-# Each recognised form: the argument list as typed, ``{}`` standing for the secret, and the
+# Each recognized form: the argument list as typed, ``{}`` standing for the secret, and the
 # list the hash is taken over.
 FORMS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "credential-option": (
@@ -178,7 +178,7 @@ ESCAPED_FORM = (
 )
 
 # Differences that are no secret, so each still changes every hash: a path, a host, an
-# ordinary value, and a password given in no form the tool recognises.
+# ordinary value, and a password given in no form the tool recognizes.
 KEPT: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "path": (("/made/up/one/tool", "--size", "1"), ("/made/up/two/tool", "--size", "1")),
     "host": (

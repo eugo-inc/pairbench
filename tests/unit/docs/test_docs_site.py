@@ -87,13 +87,13 @@ ASTRO_CONFIG = f"const SITE = '{SITE}';\nconst BASE = '{BASE}';\n"
 # The structured data of a made-up site of four pages in two sections: the home page and one
 # more page in the first section, and in the second a section page and one page under it.
 LATEST = f"{SITE}{BASE}latest/"
-# The identifier of the organisation is the host's own, whatever the address of the site.
+# The identifier of the organization is the host's own, whatever the address of the site.
 ORGANIZATION = {"@id": "https://eugo.io/#organization"}
-# The organisation that publishes the software: the package's author, the citation's author
-# and the holder of the copyright in NOTICE and in the licence header.
+# The organization that publishes the software: the package's author, the citation's author
+# and the holder of the copyright in NOTICE and in the license header.
 PUBLISHER_NAME = "Eugo, Inc."
-# The organisation at the root of the host, as the home page defines it: the name, address
-# and logo the home page of the host gives the same organisation, and profiles of it.
+# The organization at the root of the host, as the home page defines it: the name, address
+# and logo the home page of the host gives the same organization, and profiles of it.
 ORGANIZATION_NODE = {
     "@type": "Organization",
     "@id": "https://eugo.io/#organization",

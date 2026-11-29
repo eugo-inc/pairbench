@@ -24,14 +24,14 @@ from pairbench.sides.base import KindBase
 from pairbench.sides.identity import KEY_FILES, KEY_FILES_SHA256, side_file_sha256
 
 # Launch settings that choose how an image is found. They have nothing to
-# honour on a file side and are not refused there.
+# honor on a file side and are not refused there.
 NOT_LAUNCH_SETTINGS: Final[tuple[str, ...]] = ("engine", "pull")
 
 CANNOT_REPEAT: Final = "a file side launches nothing, so it has no positive control"
 
 
 def refuse_file_settings(side: Side, settings: LaunchSettings) -> None:
-    """Refuse every launch setting a file side would have to honour by launching.
+    """Refuse every launch setting a file side would have to honor by launching.
 
     Every overridable setting that differs from its default is refused with
     ``E_ENGINE_UNSUPPORTED``, apart from ``engine`` and ``pull``.
@@ -43,7 +43,7 @@ def refuse_file_settings(side: Side, settings: LaunchSettings) -> None:
         if getattr(settings, key) != getattr(plain, key):
             raise Refusal(
                 "E_ENGINE_UNSUPPORTED",
-                f"side {side.name!r}: a file side launches nothing and cannot honour the "
+                f"side {side.name!r}: a file side launches nothing and cannot honor the "
                 f"launch setting {key}",
             )
 

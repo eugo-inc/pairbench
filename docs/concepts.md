@@ -95,7 +95,7 @@ Programs read the stable `outcome` and `reason` fields, never the display word. 
 
 A run writes one folder. The **capture**, `capture.jsonl`, is the raw, private record of the
 run, one record per line. It keeps the command line as typed, credentials included, so it is
-never shared. The **results**, `results.json`, are the analysed output of one or
+never shared. The **results**, `results.json`, are the analyzed output of one or
 more captures, meant to be shared: they hold no host name, user name, path outside the run
 folder or value of the environment, except an image reference you ask for and the forms that
 the [security policy](../SECURITY.md#known-limits-of-the-shown-command) lists as known limits

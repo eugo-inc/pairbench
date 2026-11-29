@@ -25,7 +25,7 @@ LOGO = "docs/readme/eugo-logo.svg"
 WIDTH = 1200
 HEIGHT = 630
 SIGNATURE = b"\x89PNG\r\n\x1a\n"
-# The header the script writes: its size, eight bits per sample, colour type 2 (RGB), standard
+# The header the script writes: its size, eight bits per sample, color type 2 (RGB), standard
 # compression and filtering, no interlace.
 HEADER = struct.pack(">IIBBBBB", WIDTH, HEIGHT, 8, 2, 0, 0, 0)
 # What the check of the committed file accepts and what it refuses, word for word.
@@ -39,7 +39,7 @@ CHECK_RULE = (
     "byte 0 (None). So the same rows compressed by another zlib compressor or at another "
     "level, or split across several IDAT chunks, are accepted. The same pixels saved with "
     "another row filter are refused, as are any other chunk (text, Exif data, a time or a "
-    "colour profile), another header, an IEND that holds data, a wrong CRC, a chunk cut "
+    "color profile), another header, an IEND that holds data, a wrong CRC, a chunk cut "
     "short, and bytes after IEND or after the end of the compressed rows."
 )
 NAME = "pairbench"
@@ -49,11 +49,11 @@ ALT = (
     "the line “Tells real benchmark differences from noise”, on a dark background under a "
     "violet-to-blue band, with the maker's logo in the top right corner."
 )
-# A PNG file that holds its header, its pixels and its end, and no text, date or colour
+# A PNG file that holds its header, its pixels and its end, and no text, date or color
 # profile beside them.
 CHUNKS = [b"IHDR", b"IDAT", b"IEND"]
 RGB_8_BIT = (8, 2)
-# Pixels of the mark, by column and row, and their colours. The top-left tile is violet,
+# Pixels of the mark, by column and row, and their colors. The top-left tile is violet,
 # shaded from #b26bff at its top to #a24bff at its bottom; the one below it is azure. Near its
 # top edge the white highlight shows, at 22 percent; under its bottom edge, in the gap
 # between the rows of tiles, its shadow darkens the ground (#160f3d); far below the mark the
@@ -67,7 +67,7 @@ MARK_PIXELS = {
     "the azure tile below it": ((197, 240), (115, 198, 255)),
     "the ground far below the mark": ((197, 330), (22, 15, 61)),
 }
-# Pixels of the maker's logo in the top right corner, by column and row, and their colours:
+# Pixels of the maker's logo in the top right corner, by column and row, and their colors:
 # the outlines of docs/readme/eugo-logo.svg, each in its own gradient, the mark from violet at
 # its left to blue at its right, and the name from violet at its first letter to blue at its
 # last.

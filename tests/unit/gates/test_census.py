@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026, Eugo, Inc.
-"""The neighbour census with a fake container engine and synthetic cgroup counters."""
+"""The neighbor census with a fake container engine and synthetic cgroup counters."""
 
 from __future__ import annotations
 

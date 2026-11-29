@@ -21,7 +21,7 @@ Tools:
 * ``results``: a results document, or the comparisons of one case, or of every case that a
   name given without its mark shows with one.
 * ``diagnostics``: a diagnostics document, or its findings.
-* ``compare``: analyse existing captures or result files of other tools.
+* ``compare``: analyze existing captures or result files of other tools.
 * ``explain``: one comparison, or one term, in plain words.
 * ``fill``: fill the figure tokens of a document.
 * ``selftest``: the known answers and the controls of the statistics.
@@ -111,7 +111,7 @@ KEPT_LINES: Final = 200
 # The explain answer writes the exact p-value fraction only when its denominator is
 # shorter than this; a longer one is left to p_raw_fraction in the results.
 SHORT_FRACTION: Final = 10**16
-# How long the server waits for a cancelled run to end when it stops.
+# How long the server waits for a canceled run to end when it stops.
 STOP_WAIT_S: Final = 60.0
 REFUSAL_LINE: Final = re.compile(r"^(E_[A-Z_]+): (.*)$")
 
@@ -256,7 +256,7 @@ GLOSSARY: Final[Mapping[str, str]] = {
     ),
     "capture": "The raw record of one run, capture.jsonl: append-only, one record per line.",
     "results": (
-        "The analysed output of one or more captures, results.json. It is meant to be shared "
+        "The analyzed output of one or more captures, results.json. It is meant to be shared "
         "and holds no host name, user name, path outside the run folder or value of the "
         "environment, except an image reference you ask for and the forms that SECURITY.md "
         "of the source lists under Known limits of the shown command."
@@ -666,7 +666,7 @@ class ToolServer:
     def call(self, tool: str, /, **arguments: Any) -> str:
         """Run one tool and return its answer as JSON text.
 
-        Calls that read or analyse are made one at a time, with standard
+        Calls that read or analyze are made one at a time, with standard
         output sent to standard error, so that nothing printed can reach
         the protocol stream. A refusal is an answer; any other error is
         answered as ``E_INTERNAL``. A surrogate in the answer, which UTF-8
@@ -953,7 +953,7 @@ class ToolServer:
         allow_mixed_machines: bool = False,
         assume_interleaved: bool = False,
     ) -> dict[str, Any]:
-        """Analyse captures, or result files of other tools, as ``pairbench compare`` does."""
+        """Analyze captures, or result files of other tools, as ``pairbench compare`` does."""
         import pairbench
         from pairbench import config as configs
         from pairbench.api import WriteResults, delegate
@@ -1332,7 +1332,7 @@ def tool_specs(server: ToolServer) -> list[ToolSpec]:
         ),
         "compare": ToolSpec(
             "compare",
-            "Analyse existing captures (captures: paths; reader: a capture reader), or result "
+            "Analyze existing captures (captures: paths; reader: a capture reader), or result "
             "files of other tools (sides: NAME=file:GLOB; driver: the driver that reads them; "
             "levels: the load level the files were made at, for a serving driver). "
             "baseline, rule, out (writes results.json and results.md there) and the switches "

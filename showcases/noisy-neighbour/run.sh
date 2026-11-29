@@ -5,8 +5,8 @@
 # Runs this showcase: ./run.sh [more options of pairbench run]
 # Each call writes into a new folder pairbench-runs/<UTC time>-<process id>:
 # first a run on the quiet machine into its quiet folder, then the same run
-# beside a busy neighbour into its noisy folder. PAIRBENCH_NEIGHBOUR_LOOPS sets
-# how many busy loops the neighbour runs (1 by default).
+# beside a busy neighbor into its noisy folder. PAIRBENCH_NEIGHBOUR_LOOPS sets
+# how many busy loops the neighbor runs (1 by default).
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 cd "$here"

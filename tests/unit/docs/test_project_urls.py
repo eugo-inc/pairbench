@@ -6,10 +6,10 @@ The package metadata, the citation, the README, ``llms.txt``, ``AGENTS.md``, the
 contributing, security and notices files, the documentation pages, the showcases
 and the agent skill may link to any other software. A link to the project
 itself, its repository, its documentation, its package, or any other repository
-or page of the same organisation, is one of three addresses: the repository on
+or page of the same organization, is one of three addresses: the repository on
 GitHub, the documentation site, or the package's page on the package index. The
 README, and the template it is filled from, may also link the home page of the
-organisation that makes the tool, in the line that names the maker.
+organization that makes the tool, in the line that names the maker.
 
 No page links to a hosted pipeline run. The README, and its template, may show
 badges: images from the badge service img.shields.io, and the status badge of a
@@ -72,7 +72,7 @@ BADGE = re.compile(
     r"https://img\.shields\.io/[^\s]+"
     r"|" + re.escape(REPOSITORY) + r"/actions/workflows/[\w.-]+\.ya?ml/badge\.svg(?:\?[^\s]*)?"
 )
-# The home page of the organisation that makes the tool, and the files whose line naming the
+# The home page of the organization that makes the tool, and the files whose line naming the
 # maker links it.
 MAKER_PAGE = "https://eugo.io"
 MAKER_FILES = BADGE_FILES
@@ -103,7 +103,7 @@ class AddressRule:
         return (urlsplit(self.docs_address).hostname or "").lower()
 
     def is_project(self, url: str) -> bool:
-        """Whether an address belongs to the project or its organisation."""
+        """Whether an address belongs to the project or its organization."""
         host = (urlsplit(url).hostname or "").lower()
         path = _path(url)
         owner = path[0] if path else ""
@@ -147,7 +147,7 @@ def scanned(repo_root: Path, kit: Any) -> list[Path]:
 def credited_page(url: str, name: str) -> bool:
     """Whether an address is the credited page (``CREDITED_PAGE``), in a document that credits it.
 
-    The page is the one other page of the organisation a document may link, and only the
+    The page is the one other page of the organization a document may link, and only the
     documents of ``CREDITED_IN`` name it.
     """
     address = url.split("#", 1)[0].rstrip("/")
@@ -476,7 +476,7 @@ def test_an_address_ends_where_the_markdown_around_it_ends() -> None:
     ]
 
 
-# The one page of the organisation outside the documentation site that the project names, and
+# The one page of the organization outside the documentation site that the project names, and
 # where: the NumPy showcase credits that page, once, for the names of the operations it times.
 # The two tests that check this name it once each.
 CREDITED_PAGE = "eugo.io/benchmarks"

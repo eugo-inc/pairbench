@@ -79,7 +79,7 @@ _SETTINGS: Final[dict[str, Any]] = {
 # What matplotlib would write into the file's metadata: nothing, and no date.
 _NO_METADATA: Final[dict[str, Any]] = {"Date": None, "Creator": None, "Format": None, "Type": None}
 
-# Colours. Each mark also carries a word or a shape, so colour is never the only cue.
+# Colors. Each mark also carries a word or a shape, so color is never the only cue.
 INK: Final = "#000000"
 BAND: Final = "#c8c8c8"
 PALETTE: Final[tuple[str, ...]] = (
@@ -201,15 +201,15 @@ def unit_of(results: Results, case: str) -> str:
 
 
 # ---------------------------------------------------------------------------
-# The ratio axis: logarithmic and centred at 1
+# The ratio axis: logarithmic and centered at 1
 # ---------------------------------------------------------------------------
 
 
 def log_limits(values: Iterable[float]) -> tuple[float, float]:
-    """Return the ends of a ratio axis that is logarithmic and centred at 1.
+    """Return the ends of a ratio axis that is logarithmic and centered at 1.
 
     The ends are ``1/h`` and ``h``, so a ratio and its inverse sit equally
-    far from the centre line: ``2x faster`` and ``2x slower`` alike. ``h``
+    far from the center line: ``2x faster`` and ``2x slower`` alike. ``h``
     reaches past the farthest positive value by a margin, is at least
     ``SMALLEST_REACH`` and at most ``LARGEST_REACH``; a value beyond that
     lies off the axis. Values of zero or less and values that are not

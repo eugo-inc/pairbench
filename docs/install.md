@@ -38,7 +38,7 @@ yourself:
 - The benchmark tools its drivers read: see the [guides](guides/index.md).
 
 None of them is bundled, downloaded or redistributed. See the
-[licence notes](licence.md).
+[license notes](licence.md).
 
 ## Check the install
 

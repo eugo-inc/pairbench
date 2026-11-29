@@ -3,7 +3,7 @@
 /* The palette, the type and the few places the gradient is used: the rule under the header,
    the primary buttons and the title of the home page. Starlight's dark theme is the default;
    its light theme is the one with data-theme="light". The palette has night and indigo
-   grounds and violet, hot violet and azure accents; every text colour reaches 4.5:1 on the
+   grounds and violet, hot violet and azure accents; every text color reaches 4.5:1 on the
    ground it sits on (3:1 for large text). */
 
 :root {

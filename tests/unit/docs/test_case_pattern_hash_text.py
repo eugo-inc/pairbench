@@ -7,7 +7,7 @@ or ``cases.groups``, as typed, while the shown command hides a credential in suc
 two configs whose patterns differ only in a credential have two hashes, and a guess at it can be
 checked against the hash. The security policy lists it among the known limits of the shown
 command with the advice to write the pattern as the results show the case, or with a ``*``;
-the pages that say the config's hash hides the recognised forms point at that limit.
+the pages that say the config's hash hides the recognized forms point at that limit.
 """
 
 from __future__ import annotations
@@ -31,7 +31,7 @@ ADVICE = (
     "write a case pattern as the results show the case (`--case 'test_api[token:<hidden>]'`) or "
     "with a `*` in place of the secret (`--case 'test_api*'`)."
 )
-# Each page that says the hash of the config hides the recognised forms, and the sentence on it
+# Each page that says the hash of the config hides the recognized forms, and the sentence on it
 # that names the case patterns as the exception.
 POINTERS = (
     (

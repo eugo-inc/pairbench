@@ -2,7 +2,7 @@
 
 <div align="center">
 
-<a href="https://pypi.org/project/pairbench/"><img alt="PyPI version" src="https://img.shields.io/pypi/v/pairbench?label=pypi&color=6a5cff&labelColor=160f3d"></a> <a href="https://github.com/eugo-inc/pairbench/blob/main/pyproject.toml"><img alt="Python versions" src="https://img.shields.io/pypi/pyversions/pairbench?label=python&color=1a74c4&labelColor=160f3d"></a> <a href="https://github.com/eugo-inc/pairbench/blob/main/LICENSE"><img alt="Licence: Apache-2.0" src="https://img.shields.io/badge/licence-Apache--2.0-55566b?labelColor=160f3d"></a> <a href="https://eugo.io/docs/pairbench/latest/"><img alt="Documentation" src="https://img.shields.io/badge/docs-latest-6a5cff?labelColor=160f3d"></a>
+<a href="https://pypi.org/project/pairbench/"><img alt="PyPI version" src="https://img.shields.io/pypi/v/pairbench?label=pypi&color=6a5cff&labelColor=160f3d"></a> <a href="https://github.com/eugo-inc/pairbench/blob/main/pyproject.toml"><img alt="Python versions" src="https://img.shields.io/pypi/pyversions/pairbench?label=python&color=1a74c4&labelColor=160f3d"></a> <a href="https://github.com/eugo-inc/pairbench/blob/main/LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-55566b?labelColor=160f3d"></a> <a href="https://eugo.io/docs/pairbench/latest/"><img alt="Documentation" src="https://img.shields.io/badge/docs-latest-6a5cff?labelColor=160f3d"></a>
 
 **Is one side really faster than another on this workload, on this machine, or is the difference noise?**
 
@@ -10,7 +10,7 @@
 
 </div>
 
-<p align="center"><img alt="A terminal recording with made-up values. pairbench plan prints the first lines of a plan for two command sides, new and old: the lineup with their twins, the positive control, sixteen rounds and the balance of the order. pairbench run then compares the two sides, reading the values a made-up benchmark prints through the lines driver, and ends on its verdict table: parse FASTER, encode TIE and resize SLOWER. The demo switches off the machine checks, so the footer under the table reads Machine state: unknown. The recording colours the verdict words; pairbench prints no colour." src="https://github.com/eugo-inc/pairbench/raw/main/docs/readme/demo.gif" width="100%"></p>
+<p align="center"><img alt="A terminal recording with made-up values. pairbench plan prints the first lines of a plan for two command sides, new and old: the lineup with their twins, the positive control, sixteen rounds and the balance of the order. pairbench run then compares the two sides, reading the values a made-up benchmark prints through the lines driver, and ends on its verdict table: parse FASTER, encode TIE and resize SLOWER. The demo switches off the machine checks, so the footer under the table reads Machine state: unknown. The recording colors the verdict words; pairbench prints no color." src="https://github.com/eugo-inc/pairbench/raw/main/docs/readme/demo.gif" width="100%"></p>
 
 <p align="center"><i>Made-up values from <a href="https://github.com/eugo-inc/pairbench/blob/main/docs/readme/demo/made_up_bench.py">a seeded generator</a>; the session is <a href="https://github.com/eugo-inc/pairbench/blob/main/docs/readme/demo/tape.sh">docs/readme/demo/tape.sh</a>.</i></p>
 
@@ -214,7 +214,7 @@ Container images run under docker or podman, which you install yourself; the
    the measured noise floor
    ([noise floor](https://eugo.io/docs/pairbench/latest/method/noise-floor/)).
 3. The values of a side and the baseline are paired round by round, and their ratio per
-   round is summarised by its median.
+   round is summarized by its median.
 4. An exact sign test counts the rounds in which the subject was lower and those in which
    it was higher ([sign test](https://eugo.io/docs/pairbench/latest/method/sign-test/)).
 5. The p-values are corrected for testing several cases at once
@@ -236,7 +236,7 @@ no twin, reads `NO VERDICT` with its reason.
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://github.com/eugo-inc/pairbench/raw/main/docs/readme/chart-dark.svg">
-    <img alt="The verdict chart of a run with made-up values, as pairbench run draws it with the plot extra: for each case, the median ratio of new to old as a dot on a log scale centred at 1, with the noise band around 1. parse lies left of the band and reads FASTER, encode sits inside it and reads TIE, resize lies right of it and reads SLOWER." src="https://github.com/eugo-inc/pairbench/raw/main/docs/readme/chart-light.svg" width="100%">
+    <img alt="The verdict chart of a run with made-up values, as pairbench run draws it with the plot extra: for each case, the median ratio of new to old as a dot on a log scale centered at 1, with the noise band around 1. parse lies left of the band and reads FASTER, encode sits inside it and reads TIE, resize lies right of it and reads SLOWER." src="https://github.com/eugo-inc/pairbench/raw/main/docs/readme/chart-light.svg" width="100%">
   </picture>
 </p>
 
@@ -328,7 +328,7 @@ its workload. No approved result is published for any of them yet.
 | Showcase | Compares |
 |---|---|
 | [numpy-pip-vs-conda](https://github.com/eugo-inc/pairbench/blob/main/showcases/numpy-pip-vs-conda/README.md) | NumPy from pip against NumPy from conda |
-| [noisy-neighbour](https://github.com/eugo-inc/pairbench/blob/main/showcases/noisy-neighbour/README.md) | one image against itself, quiet and beside a load generator |
+| [noisy-neighbor](https://github.com/eugo-inc/pairbench/blob/main/showcases/noisy-neighbour/README.md) | one image against itself, quiet and beside a load generator |
 | [pipeline-slowdown-check](https://github.com/eugo-inc/pairbench/blob/main/showcases/pipeline-slowdown-check/README.md) | two revisions of a small library, as a check in a pipeline |
 | [python-versions](https://github.com/eugo-inc/pairbench/blob/main/showcases/python-versions/README.md) | two Python versions |
 | [inference-server-versions](https://github.com/eugo-inc/pairbench/blob/main/showcases/inference-server-versions/README.md) | two versions of an inference server |
@@ -391,7 +391,7 @@ alpha of 5 percent.
 
 </details>
 
-## Cite, licence, contributing, security
+## Cite, license, contributing, security
 
 - Cite it with [CITATION.cff](https://github.com/eugo-inc/pairbench/blob/main/CITATION.cff).
 - Licensed under the Apache License 2.0:

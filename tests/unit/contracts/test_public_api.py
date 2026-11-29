@@ -523,7 +523,7 @@ def test_load_capture_refuses_a_file_no_reader_claims_and_a_file_it_cannot_read(
     file = tmp_path / "rows.txt"
     file.write_bytes(b"made-up")
     _readers(monkeypatch, jsonl=_Reader("jsonl", claims=False, captures=[]))
-    with pytest.raises(Refusal, match=r"no capture reader recognises rows\.txt") as unclaimed:
+    with pytest.raises(Refusal, match=r"no capture reader recognizes rows\.txt") as unclaimed:
         pairbench.load_capture(file)
     assert unclaimed.value.code == "E_USAGE"
     with pytest.raises(Refusal, match=r"cannot read absent\.txt") as absent:

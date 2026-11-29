@@ -29,7 +29,7 @@ SHOWCASES = (
     "vendor-container-vs-pip",
 )
 REQUIRED = ("README.md", "pairbench.toml", "run.sh", "sides.lock")
-# The workload files of each showcase, which honour the work factor.
+# The workload files of each showcase, which honor the work factor.
 WORKLOADS = {
     "numpy-pip-vs-conda": ("bench.py",),
     "noisy-neighbour": ("spin.py",),
@@ -702,7 +702,7 @@ def test_the_vendor_showcase_says_to_read_the_image_licence_before_publishing(
     text = (folder(repo_root, "vendor-container-vs-pip") / "README.md").read_text(encoding="utf-8")
 
     assert (
-        "Read the licence of the vendor container before you publish a result made with it."
+        "Read the license of the vendor container before you publish a result made with it."
         in " ".join(text.split())
     )
 

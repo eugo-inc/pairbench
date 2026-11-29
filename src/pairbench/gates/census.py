@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026, Eugo, Inc.
-"""The neighbour census: other running containers, the CPU each used over one
+"""The neighbor census: other running containers, the CPU each used over one
 second, and the CPUs each may use.
 
 1. A container that is not pinned to CPUs and uses more than
@@ -142,7 +142,7 @@ def _cgroup_counter(root: Root, pid: int) -> float | None:
 
 
 class CensusGate:
-    """The neighbour census (``api.Gate``)."""
+    """The neighbor census (``api.Gate``)."""
 
     name: Final = NAME
     api_version: Final = API_VERSION

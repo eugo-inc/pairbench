@@ -37,7 +37,7 @@ def plain(text: str) -> str:
     as ``?``: a control character, a line or paragraph separator, a Bidi_Control character
     and a surrogate that stands alone.
 
-    A case name or a message cannot then move the cursor, change the colours of a terminal,
+    A case name or a message cannot then move the cursor, change the colors of a terminal,
     break its line or change the order the line shows in, and the report always prints.
     """
     return "".join("?" if ord(ch) in ESCAPED_CHARACTERS else ch for ch in text)

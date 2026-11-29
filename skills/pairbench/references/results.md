@@ -1,6 +1,6 @@
 # Reading the results file
 
-`results.json` is the analysed document of a run. `pairbench schema results` prints its JSON
+`results.json` is the analyzed document of a run. `pairbench schema results` prints its JSON
 Schema. Read these fields; the display words beside them may change between versions. Within
 a schema version a later release may add a `reason` word, but never renames or removes one,
 so report a reason you do not know as it is written.

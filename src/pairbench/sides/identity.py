@@ -6,7 +6,7 @@ Every hash a side records is lower-case hexadecimal SHA-256, so that a results
 document can show it (``pairbench.model.HASH_PATTERN``). What would name a
 machine (a path, a prefix, the output of an ``identify`` command) stays in the
 capture under a key that is not in ``pairbench.model.PUBLIC_IDENTITY_KEYS``.
-The hash of the output of an ``identify`` command is taken with its recognised
+The hash of the output of an ``identify`` command is taken with its recognized
 secret forms hidden (``pairbench.model.hashed_output``).
 """
 
@@ -53,7 +53,7 @@ _CHUNK: Final = 1 << 20
 
 # Run by the interpreter of a Python environment side. It prints one JSON
 # object: the interpreter's prefix and its installed distributions as
-# ``name==version``, names normalised as package indexes compare them. It keeps
+# ``name==version``, names normalized as package indexes compare them. It keeps
 # to syntax that old interpreters read, so that an old one fails on the import
 # of ``importlib.metadata`` with a message, not on the syntax.
 PYTHON_IDENTITY_SCRIPT: Final = """\
@@ -150,7 +150,7 @@ def run_identify(
 
     The capture keeps the output as printed (``identify_output``); the
     results show only its hash (``identify_sha256``), taken over the output
-    as ``pairbench.model.hashed_output`` reads it, with the recognised secret
+    as ``pairbench.model.hashed_output`` reads it, with the recognized secret
     forms of each line hidden. Output that is empty or only white space,
     a non-zero exit, a timeout or a command that does not start is refused
     with ``E_SIDE_UNIDENTIFIED``.

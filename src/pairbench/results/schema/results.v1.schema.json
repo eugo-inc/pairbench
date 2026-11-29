@@ -3,7 +3,7 @@
   "$id": "pairbench/results/v1",
   "title": "pairbench results document",
   "type": "object",
-  "description": "The analysed output of one or more captures.",
+  "description": "The analyzed output of one or more captures.",
   "properties": {
     "schema": {
       "const": "pairbench/results/v1"

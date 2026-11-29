@@ -109,7 +109,7 @@ class CaptureReader(Protocol):
     def read(self, path: Path) -> list[Capture]: ...
 ```
 
-`sniff` says whether the reader recognises a file from its first bytes. `read` returns one
+`sniff` says whether the reader recognizes a file from its first bytes. `read` returns one
 capture per run the file holds; `Capture.from_rows` builds one from rows.
 
 ## A rule

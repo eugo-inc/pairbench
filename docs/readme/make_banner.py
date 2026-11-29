@@ -55,7 +55,7 @@ class Theme:
     border: str
     ink: str
     muted: str
-    # The stops of the gradient along the top, each a colour and its offset.
+    # The stops of the gradient along the top, each a color and its offset.
     rule: tuple[tuple[str, str], ...]
     # Each verdict's fill, border and text.
     verdicts: dict[str, tuple[str, str, str]]
@@ -221,10 +221,10 @@ def nested_logo() -> str:
 
 
 def banner(letters: Letters, theme_name: str) -> str:
-    """The banner of a theme: the wordmark, the line and the verdicts, each centred."""
+    """The banner of a theme: the wordmark, the line and the verdicts, each centered."""
     theme = THEMES[theme_name]
     # The wordmark: the mark, 1.1 times the size of the name high, a gap of 0.3 of that size,
-    # then the name in extra bold with a letter spacing of -0.03 of that size, both centred on
+    # then the name in extra bold with a letter spacing of -0.03 of that size, both centered on
     # the middle of the name's letters.
     name_size, line_size, pill_size = 88.0, 30.0, 16.0
     mark = 1.1 * name_size

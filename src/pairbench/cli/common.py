@@ -150,7 +150,7 @@ def command_shown_message() -> str:
     address = section_address(CONFIG_PAGE, SHARED_COMMAND_ANCHOR, TOOL_VERSION)
     return (
         "results.json, results.md and report.html show the command with each --side spec, "
-        "each --set value and the secret forms pairbench recognises hidden, and each absolute "
+        "each --set value and the secret forms pairbench recognizes hidden, and each absolute "
         "path cut to its last part (report.include_image_refs shows image references); put "
         f"secrets in environment variables: {address}"
     )

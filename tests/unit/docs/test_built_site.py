@@ -106,8 +106,8 @@ HOME_APPLICATION = {
     "license": LICENSE,
     "publisher": PUBLISHER,
 }
-# The organisation every publisher names, as the home page defines it: the name, address and
-# logo the home page of the host gives the same organisation, and profiles of it.
+# The organization every publisher names, as the home page defines it: the name, address and
+# logo the home page of the host gives the same organization, and profiles of it.
 HOME_ORGANIZATION = {
     "@type": "Organization",
     "@id": "https://eugo.io/#organization",
@@ -120,7 +120,7 @@ HOME_ORGANIZATION = {
         "https://www.wikidata.org/wiki/Q142294143",
     ],
 }
-# The home page of each folder defines the organisation; no other page does.
+# The home page of each folder defines the organization; no other page does.
 ORGANIZATION_PAGES = [f"{FOLDER}/index.html", f"{RELEASE}/index.html", "latest/index.html"]
 HOME_SOURCE = {
     "@type": "SoftwareSourceCode",

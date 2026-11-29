@@ -4,14 +4,14 @@ description: "The files of a run folder, the fields of results.json a program re
 
 # What is in a run folder and in results.json?
 
-A run folder holds the raw capture, the analysed `results.json`, the reports and, when asked
+A run folder holds the raw capture, the analyzed `results.json`, the reports and, when asked
 for, charts, profiles and the diagnostics; this page lists each file and the fields a program
 reads. A run writes these files into its folder:
 
 | File | Holds | Share it? |
 |---|---|---|
 | `capture.jsonl` | the raw record of the run, one JSON record per line, readable by its owner only (mode `0600`) | never share it: it keeps the command line as typed, credentials included, and details of the machine and the sides |
-| `results.json` | the analysed document, schema `pairbench/results/v1` | meant to be shared |
+| `results.json` | the analyzed document, schema `pairbench/results/v1` | meant to be shared |
 | `results.md` | the report in Markdown | meant to be shared |
 | `plan.tsv` | the planned rows: `round pos name side twin_of` | yes |
 | `report.html` | one self-contained page with the report, charts and flame graphs | holds names from your code when diagnostics ran |
@@ -162,7 +162,7 @@ Numbers in this example are made up.
   is never recorded.
 - The hashes of a side and of the config, `argv_sha256`, `args_sha256` and `identify_sha256`
   in `sides[].identity`, `sides[].fingerprint` and `provenance.config_sha256`, are computed
-  with the recognised secret forms hidden, and the output of an `identify` command with only
+  with the recognized secret forms hidden, and the output of an `identify` command with only
   its credentials hidden, line by line:
   each such value is replaced by `<hidden>` before hashing, so a guess at it cannot be
   checked against a hash, and two sides or captures that differ only in such a value have
@@ -183,7 +183,7 @@ Numbers in this example are made up.
   `sides_declared_identical`. A checksum, a build id or a
   version an `identify` command prints is in `identify_sha256` and the fingerprint, so captures
   that differ in one are not pooled either. Nor are captures whose shared workloads differ, read
-  as `provenance.config_sha256` reads them: a difference only in a credential pools. A value in a form the tool does not recognise is
+  as `provenance.config_sha256` reads them: a difference only in a credential pools. A value in a form the tool does not recognize is
   still in the hash, and someone who knows the rest of the command can confirm a guess at it
   by hashing the guess; give secrets to a side through the environment with `env_pass`, which
   no hash covers.
@@ -198,7 +198,7 @@ Numbers in this example are made up.
   and `provenance.config_sha256`) is taken over, rebuilt from the capture and checked against
   the results, so that `pairbench.model` of the same version recomputes those five from it.
   This page does not define how those inputs are written out before hashing. The sidecar
-  holds each side's whole command with only the recognised secret forms hidden, so it is
+  holds each side's whole command with only the recognized secret forms hidden, so it is
   private like the capture; see the run-folder table above.
   `tools/hash_inputs.py RUN_FOLDER --publish FOLDER` copies `results.json`, `results.md` and
   `report.html` into the folder, and the sidecar with them only when it can be shared;

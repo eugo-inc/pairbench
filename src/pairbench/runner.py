@@ -1460,7 +1460,7 @@ def gate_order(gates: GateSettings, known: Sequence[str]) -> list[str]:
     """The checks a run runs, in order.
 
     The CPU and quiet checks, then each readiness check whose key is set, in
-    the order of ``READINESS_GATES``, then the neighbour census, then each
+    the order of ``READINESS_GATES``, then the neighbor census, then each
     plug-in check. A readiness check that is off is not run.
     """
     cut = BUILTIN_GATES.index("quiet") + 1
@@ -1512,7 +1512,7 @@ def _cases_known(run: _Run, primaries: Mapping[str, frozenset[str]]) -> None:
 
     A pattern of ``cases.primary`` that matches no case is refused with
     ``E_USAGE``, naming the pattern, with the secrets a case id may hold
-    hidden as ``public_case`` hides them, and the cases there are: a misspelt
+    hidden as ``public_case`` hides them, and the cases there are: a misspelled
     pattern would otherwise leave nothing to judge, and a run with nothing to
     judge cannot fail. So is a pattern that matches only cases that are never
     primary, a resource case or a case whose ``better`` is ``none``, naming

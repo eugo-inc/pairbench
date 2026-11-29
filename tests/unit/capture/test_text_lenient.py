@@ -48,7 +48,7 @@ def _run(
     order: bool = True,
     contradicted: Sequence[int] = (),
 ) -> str:
-    """A run of four entries over the rounds labelled ``labels``, in a rotating order.
+    """A run of four entries over the rounds labeled ``labels``, in a rotating order.
 
     ``missing`` maps ``(label, side)`` cells to the text written in place of the value; a
     round in ``contradicted`` gives ``new`` a second position in a second row of the case

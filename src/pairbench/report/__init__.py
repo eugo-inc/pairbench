@@ -127,7 +127,7 @@ def case_label(case: str) -> str:
     """Return a case id as a report shows it, with the label it carries.
 
     An energy case, ``energy_j[gpu]``, ``mean_power_w[gpu]`` or
-    ``tokens_per_joule[gpu]`` alone or under a load level, is labelled
+    ``tokens_per_joule[gpu]`` alone or under a load level, is labeled
     ``GPU-only power``; a start-up case of a serving side ``warm start``.
     Any other case is shown as it is, also one whose name holds ``[gpu]``.
     """

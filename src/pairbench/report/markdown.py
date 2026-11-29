@@ -89,7 +89,7 @@ def printable(text: str) -> str:
     """Return a text with every control character shown as ``?``.
 
     The file can then be printed to a terminal without moving the cursor or
-    changing the colours.
+    changing the colors.
     """
     return "".join("?" if unicodedata.category(ch) == "Cc" else ch for ch in text)
 

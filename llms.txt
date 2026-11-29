@@ -28,7 +28,7 @@ The documentation is published at https://eugo.io/docs/pairbench/latest/, where 
 - [What do the diagnostics say about how two sides differ?](docs/method/diagnostics.md): Resource figures, hardware counters, sampled stacks and flame graphs: what a finding says, and what it never says.
 - [Can times to first token from two load tools be compared?](docs/method/first-token-definitions.md): No: each load tool starts and stops its first-token stopwatch at its own point; what each tool measures, read from its public source.
 - [How is energy per token measured?](docs/method/energy-per-token.md): GPU power sampled during the load phase, integrated over the window and divided into output tokens; what is measured, what is excluded, when no value is given.
-- [How does a benchmark fool its author?](docs/method/pitfalls.md): Common shapes of a misleading benchmark, such as a fixed order or a floor taken at another load: how to recognise each and what pairbench does about it.
+- [How does a benchmark fool its author?](docs/method/pitfalls.md): Common shapes of a misleading benchmark, such as a fixed order or a floor taken at another load: how to recognize each and what pairbench does about it.
 - [What should a published benchmark comparison state?](docs/method/reporting-checklist.md): The checklist for publishing a comparison: what was compared, where, how often, with what noise and which verdicts, so a reader can judge and repeat it.
 - [How often does the default rule give a wrong verdict?](docs/method/error-rates.md): How often the default rule gives each outcome in simulated experiments, with and without a true difference between two sides.
 
@@ -57,17 +57,17 @@ The documentation is published at https://eugo.io/docs/pairbench/latest/, where 
 - [Exit codes and text codes](docs/reference/exit-codes.md): What each exit code and each stable text code of a refusal means, with its cause and its fix.
 - [What is in a run folder and in results.json?](docs/reference/results-schema.md): The files of a run folder, the fields of results.json a program reads, the figure keys for documents, and diagnostics.json.
 - [Give pairbench rows written by hand or by another program](docs/reference/text-format.md): The text input format: rows of round, side, case and value, with host blocks, read by pairbench compare with the text reader.
-- [Use pairbench from Python](docs/reference/python-api.md): The Python API: plan, run, analyse, render, fill and the other functions, building sides, rows produced elsewhere, rules and the statistics primitives.
+- [Use pairbench from Python](docs/reference/python-api.md): The Python API: the functions that plan, run, analyze, render and fill, building sides, rows produced elsewhere, rules and the statistics primitives.
 - [Every public Python name](docs/reference/python-names.md): Every public name of pairbench and pairbench.stats, and the plug-in contract of pairbench.api, with its signature and its docstring, written from the source.
 - [Add a driver, reader, rule or other plug-in](docs/reference/plugin-api.md): How a package adds sides, drivers, capture readers, machine checks, rules, reporters or server launchers through entry points, and what each must do.
 - [Drive pairbench from an AI agent through the tool server](docs/reference/tool-server.md): pairbench mcp: a Model Context Protocol server over standard input and output, its tools, its answers and what an agent should read.
 
 ## Project
 
-- [Showcases: complete comparisons you can run](docs/showcases.md): Seven worked comparisons with configs, scripts and pinned images: pip against conda, a noisy neighbour, a pipeline gate, Python versions, servers and more.
+- [Showcases: complete comparisons you can run](docs/showcases.md): Seven worked comparisons with configs, scripts and pinned images: pip against conda, a noisy neighbor, a pipeline gate, Python versions, servers and more.
 - [Use pairbench as an AI agent](docs/agents.md): The loop for an agent: doctor, plan, run with --json, read outcome and reason from results.json, quote figures, and report a result.
 - [How does pairbench compare with other benchmarking tools?](docs/comparison.md): What hyperfine, pyperf, benchstat, Google Benchmark's compare.py and asv do, from their own documentation, and where pairbench differs in approach.
-- [Which licences apply to pairbench and what it runs?](docs/licence.md): pairbench is Apache-2.0; the programs, images, models and profilers it runs keep their own licences, and so do your results.
+- [Which licenses apply to pairbench and what it runs?](docs/licence.md): pairbench is Apache-2.0; the programs, images, models and profilers it runs keep their own licenses, and so do your results.
 - [Frequently asked questions](docs/faq.md): Short answers about launches, UNRESOLVED and NO VERDICT, pooling, busy machines, overhead, Python, results of other tools and your own statistics.
 - [Changelog](docs/changelog.md): What each release of pairbench added and changed, newest first.
 

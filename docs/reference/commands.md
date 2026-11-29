@@ -13,9 +13,9 @@ pairbench [--version] COMMAND [FLAGS]
 
 | Command | Purpose |
 |---|---|
-| [`run`](#run) | plan, check the machine, measure, analyse and write the run folder |
+| [`run`](#run) | plan, check the machine, measure, analyze and write the run folder |
 | [`plan`](#plan) | print the plan and exit; touches nothing |
-| [`compare`](#compare) | analyse or pool existing captures, or compare result files from other tools |
+| [`compare`](#compare) | analyze or pool existing captures, or compare result files from other tools |
 | [`report`](#report) | render a results file |
 | [`fill`](#fill) | fill a document's figure tokens from results files |
 | [`selftest`](#selftest) | run the known answers and the controls |
@@ -39,7 +39,7 @@ pairbench run --side NAME=KIND:SPEC --side NAME=KIND:SPEC [FLAGS] -- WORKLOAD...
 ```
 
 Plans the run, checks the sides and the machine, runs warm-up and the measured rounds,
-analyses them and writes the run folder. Every flag but `--side`, `--baseline`, `--config`
+analyzes them and writes the run folder. Every flag but `--side`, `--baseline`, `--config`
 and `--set` sets one [config key](config.md), shown beside it.
 
 ### Sides and workload
@@ -156,18 +156,18 @@ with the code of a refusal it can find without launching anything.
 pairbench compare [CAPTURE...] [FLAGS]
 ```
 
-Analyses one capture, pools several, or compares result files of another tool.
+Analyzes one capture, pools several, or compares result files of another tool.
 
 | Flag | Meaning |
 |---|---|
-| `CAPTURE...` | capture files to analyse; several are pooled |
+| `CAPTURE...` | capture files to analyze; several are pooled |
 | `--baseline NAME` | the side every other side is compared against |
 | `--rule NAME` | the verdict rule |
 | `--fail-on better\|worse\|unresolved\|no_verdict` | exit 1 when a primary case has this outcome, repeated for more |
 | `--case GLOB` | show only these cases; the correction still counts every primary case |
 | `--out DIR` | write `results.json` and `results.md` here; with `file` sides, the run folder |
 | `--json` | print the results document |
-| `--allow-incomplete` | analyse the complete rounds of a capture with no end record; a last round that lacks a launch or an observation, or whose file ends in a torn line, is left out with a `torn_round_left_out` note; the results are stamped |
+| `--allow-incomplete` | analyze the complete rounds of a capture with no end record; a last round that lacks a launch or an observation, or whose file ends in a torn line, is left out with a `torn_round_left_out` note; the results are stamped |
 | `--allow-mixed-machines` | pool captures from different machines; the results are stamped |
 | `--assume-interleaved` | treat the result files of `file` sides as produced in alternating order; stamped |
 | `--side NAME=file:GLOB` | result files of another tool, one per round, repeated for each side |
@@ -184,7 +184,7 @@ Analyses one capture, pools several, or compares result files of another tool.
 With `--matching`, compare reads every file as one text of the
 [text input format](text-format.md#matching-reading), runs the
 [pool checks of that mode](text-format.md#pool-checks-of-a-matching-read) in their order, and
-analyses the two-sided view of `--subject` against `--baseline` as one capture. Only the runs
+analyzes the two-sided view of `--subject` against `--baseline` as one capture. Only the runs
 that give that capture a paired round, a round label of the run that holds both sides, state
 its unit and its direction. When their `unit=` lines state more than one unit, or their
 `better=` lines more than one direction, compare is refused with `E_USAGE`, naming each value
@@ -329,7 +329,7 @@ that does not exist, or a value of the wrong type such as `gates.quiet.max_busy_
 wins over the file and the variables; a flag and `--set` that give one key different values are
 a usage error, as in `run`. A side table that names no kind of side, because the command line
 of `run` gives it, is read for its `baseline` and `launch` keys; its other keys are left to
-`run`, and a key that no kind of side takes, such as a misspelt `lauch`, is refused with
+`run`, and a key that no kind of side takes, such as a misspelled `lauch`, is refused with
 `E_CONFIG`. When every side of the config is a result file, nothing is launched: the checks use
 the shared launch settings, and a loud note says so.
 
@@ -393,7 +393,7 @@ On an image side the profiler runs inside the container, in front of the image's
 line (its entrypoint and its command), so the image must hold it. A missing profiler is
 refused and named (`E_PROFILER_MISSING`), on the host or in the image. pairbench does not
 include, download or redistribute any profiler; see the
-[licence notes](../licence.md#profilers).
+[license notes](../licence.md#profilers).
 
 ## mcp
 

@@ -5,8 +5,8 @@
 Each row shows the measured ratio of the subject's median to the
 baseline's, the noise band (the bar a gap must exceed) around a ratio of 1,
 the change in words and the verdict word. The axis is logarithmic in the
-ratio and centred at 1, so ``2x faster`` and ``2x slower`` sit equally far
-from the centre line, which is labelled ``no difference``.
+ratio and centered at 1, so ``2x faster`` and ``2x slower`` sit equally far
+from the center line, which is labeled ``no difference``.
 """
 
 from __future__ import annotations
@@ -134,7 +134,9 @@ def draw(chart_rows: Sequence[VerdictRow]) -> bytes:
         right.set_ticks(
             range(count), labels=[f"{row.change}   {row.verdict}" for row in chart_rows]
         )
-        axes.set_xlabel("ratio of the subject's median to the baseline's (log scale, centred at 1)")
+        axes.set_xlabel(
+            "ratio of the subject's median to the baseline's (log scale, centered at 1)"
+        )
         axes.set_title("Verdict of each primary case")
         handles = [
             Line2D([], [], marker="o", linestyle="none", color=INK),

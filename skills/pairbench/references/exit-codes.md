@@ -7,7 +7,7 @@
 | 2 | usage or config error (`E_USAGE`, `E_CONFIG`) | fix the command or the config |
 | 3 | a side was refused in preflight | read the text code: an image not found, two sides that are the same, a side that cannot be identified |
 | 4 | the machine was refused: a check under `enforce`, or a lock | wait, or run with `--gates warn` and say so in the report |
-| 5 | a launch failed; the capture is kept and marked | read the launch's output in the run folder; `pairbench compare --allow-incomplete` analyses the complete rounds |
+| 5 | a launch failed; the capture is kept and marked | read the launch's output in the run folder; `pairbench compare --allow-incomplete` analyzes the complete rounds |
 | 6 | the analysis was refused | read the text code, such as `E_TOO_FEW_ROUNDS` or `E_GRID` |
 | 7 | `fill`: a figure is missing | every missing key is listed |
 | 8 | internal error | report it as a bug |

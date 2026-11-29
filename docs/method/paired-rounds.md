@@ -73,7 +73,7 @@ Two checks guard the order after the run:
 The [positive control](positive-control.md) runs last in every round, at the position one
 past the lineup's length. The lineup, its balance and every round count are the same with
 and without it. The entry that follows the control is the first entry of the next round; at a
-balanced count every lineup entry holds that position equally often, so the control favours
+balanced count every lineup entry holds that position equally often, so the control favors
 no side.
 
 ## Warm-up

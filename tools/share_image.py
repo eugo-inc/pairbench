@@ -9,7 +9,7 @@ and one line on what it does, on the dark ground of the site, with the maker's l
 right corner, drawn from ``docs/readme/eugo-logo.svg`` as the README's banner nests it: its
 outlines, each filled with its own gradient. The mark is drawn as its file draws it: a soft
 shadow straight down under all four tiles, each tile shaded from top to bottom in its own
-colour, and a faint white line just inside each tile's edge that fades out before the middle of
+color, and a faint white line just inside each tile's edge that fades out before the middle of
 the tile.
 
 The drawing uses only the standard library and arithmetic that gives the same result on
@@ -57,11 +57,11 @@ ALT = (
 Point = tuple[float, float]
 Stroke = list[Point]
 Colour = tuple[int, int, int]
-# The colour of a layer at a pixel, given its column and its row.
+# The color of a layer at a pixel, given its column and its row.
 Paint = Callable[[int, int], Colour]
 
 # The dark palette of the site: its ground, its text, a softer text, and the stops of its
-# gradient, each a colour and the share of the width where it falls, in hundredths.
+# gradient, each a color and the share of the width where it falls, in hundredths.
 BACKGROUND: Colour = (0x16, 0x0F, 0x3D)
 NAME_COLOUR: Colour = (0xFF, 0xFF, 0xFF)
 LINE_COLOUR: Colour = (0xD6, 0xD3, 0xEE)
@@ -73,7 +73,7 @@ GRADIENT: tuple[tuple[Colour, int], ...] = (
 BAND_HEIGHT = 10
 
 # The mark of ``docs/readme/mark-dark.svg``, in its 64-unit space. Each tile is shaded from
-# its top colour to its bottom one.
+# its top color to its bottom one.
 VIOLET: tuple[Colour, Colour] = ((0xB2, 0x6B, 0xFF), (0xA2, 0x4B, 0xFF))
 AZURE: tuple[Colour, Colour] = ((0x4D, 0xB6, 0xFF), (0x2A, 0xA6, 0xFF))
 MARK_UNITS = 64.0
@@ -136,7 +136,7 @@ def direction(degrees: int) -> Point:
 
 
 def _between(a: Point, b: Point, t: float) -> Point:
-    """A point on the unit circle between two unit vectors, by a normalised straight mix."""
+    """A point on the unit circle between two unit vectors, by a normalized straight mix."""
     x = a[0] + (b[0] - a[0]) * t
     y = a[1] + (b[1] - a[1]) * t
     length = math.sqrt(x * x + y * y)
@@ -251,7 +251,7 @@ def text_strokes(text: str, left: float, baseline: float, unit: float) -> list[S
 
 
 class Layer:
-    """How much of each pixel one colour covers, from 0 to 1."""
+    """How much of each pixel one color covers, from 0 to 1."""
 
     def __init__(self, width: int, height: int) -> None:
         self.width = width
@@ -313,7 +313,7 @@ class Layer:
         self, left: float, top: float, width: float, height: float, radius: float, thickness: float
     ) -> None:
         """Draw the outline of a box with rounded corners, a line ``thickness`` pixels wide
-        centred on the box's edge, smoothed at its sides."""
+        centered on the box's edge, smoothed at its sides."""
         half = thickness / 2
         cx, cy = left + width / 2, top + height / 2
         hx, hy = width / 2 - radius, height / 2 - radius
@@ -418,7 +418,7 @@ def box_widths(deviation: float, passes: int = BLUR_PASSES) -> list[int]:
 
 
 def _box_pass(values: list[int], width: int) -> list[int]:
-    """The sums of a box ``width`` values wide centred on each value, with nothing beyond
+    """The sums of a box ``width`` values wide centered on each value, with nothing beyond
     the ends: whole numbers, so the same on every machine."""
     half = width // 2
     count = len(values)
@@ -463,7 +463,7 @@ def blurred_shadow(source: Layer, box: tuple[int, int, int, int], deviation: flo
 
 def shade(ends: tuple[Colour, Colour], tops: Sequence[float], height: float) -> Paint:
     """The paint of tiles shaded from top to bottom: at a row, the tile whose top is the last
-    one at or above the row's middle, its colour mixed from its two ends in a straight line
+    one at or above the row's middle, its color mixed from its two ends in a straight line
     from its top to its bottom, rounded to the nearest whole value."""
     (r0, g0, b0), (r1, g1, b1) = ends
 
@@ -482,7 +482,7 @@ def shade(ends: tuple[Colour, Colour], tops: Sequence[float], height: float) -> 
 
 
 def gradient(x: int, width: int = WIDTH) -> Colour:
-    """The colour of the gradient at a column: between the two stops around the column, each
+    """The color of the gradient at a column: between the two stops around the column, each
     channel goes from the first stop's to the second's in a straight line, rounded to the
     nearest whole value. Only whole numbers are used, so it is the same on every machine."""
     last = width - 1
@@ -505,7 +505,7 @@ def gradient(x: int, width: int = WIDTH) -> Colour:
 # --- the maker's logo ----------------------------------------------------------------------
 
 # A gradient of the logo file: its line, from (x1, y1) to (x2, y2) in shares of the bounds of the
-# outline it fills, and its stops, each its place along that line and its colour.
+# outline it fills, and its stops, each its place along that line and its color.
 LogoGradient = tuple[tuple[float, float, float, float], tuple[tuple[float, Colour], ...]]
 
 
@@ -581,7 +581,7 @@ def outline_contours(d: str, place: Callable[[float, float], Point]) -> list[lis
 def along(gradient: LogoGradient, box: tuple[float, float, float, float]) -> Paint:
     """The paint of a logo gradient over the bounds (left, top, width, height) of the outline it
     fills, as SVG lays a gradient in the units of those bounds: at a pixel, how far along the line
-    its middle lies, then the colour mixed from the two stops around that place, rounded to
+    its middle lies, then the color mixed from the two stops around that place, rounded to
     the nearest whole value."""
     (x1, y1, x2, y2), stops = gradient
     left, top, width, height = box
@@ -631,8 +631,8 @@ def compose(
     width: int, height: int, layers: Sequence[tuple[Layer, Colour | Paint | None]]
 ) -> bytes:
     """The rows of the image, each led by the byte of PNG's filter 0, layers drawn in order.
-    A layer whose colour is ``None`` is drawn in the colour of the gradient at each column,
-    and a layer whose colour is a paint in the colour the paint gives at each pixel."""
+    A layer whose color is ``None`` is drawn in the color of the gradient at each column,
+    and a layer whose color is a paint in the color the paint gives at each pixel."""
     rows = bytearray()
     for y in range(height):
         rows.append(0)
@@ -726,7 +726,7 @@ def render() -> bytes:
 # --- PNG -----------------------------------------------------------------------------------
 
 SIGNATURE = b"\x89PNG\r\n\x1a\n"
-# Eight bits per sample, colour type 2 (RGB), standard compression, filter and no interlace.
+# Eight bits per sample, color type 2 (RGB), standard compression, filter and no interlace.
 HEADER_LAYOUT = ">IIBBBBB"
 HEADER = struct.pack(HEADER_LAYOUT, WIDTH, HEIGHT, 8, 2, 0, 0, 0)
 HEADER_FIELDS = (
@@ -920,7 +920,7 @@ def is_current(path: Path) -> bool:
 
     So the same rows compressed by another zlib compressor or at another level, or split
     across several IDAT chunks, are accepted. The same pixels saved with another row filter
-    are refused, as are any other chunk (text, Exif data, a time or a colour profile),
+    are refused, as are any other chunk (text, Exif data, a time or a color profile),
     another header, an IEND that holds data, a wrong CRC, a chunk cut short, and bytes after
     IEND or after the end of the compressed rows.
     """

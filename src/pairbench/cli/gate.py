@@ -119,8 +119,8 @@ def _with_kind(name: str, table: Any) -> Any:
     """A side table as the gate commands read it: one without a kind stands in as a command.
 
     Each key of a table without a kind is checked first against the keys
-    some kind of side takes, so a misspelt key is refused, not dropped; an
-    empty table under a misspelt name is refused too.
+    some kind of side takes, so a misspelled key is refused, not dropped; an
+    empty table under a misspelled name is refused too.
     """
     from pairbench.config import SIDE_KIND_KEYS, dict_leaves
     from pairbench.model import CONFIG_KEYS

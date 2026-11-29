@@ -9,7 +9,7 @@ every comparison of every subject with the baseline, graded under a
 on numbers only, so the analysis of captures and the simulation of error
 rates grade by the same code.
 
-Every option of the rule is honoured:
+Every option of the rule is honored:
 
 * ``scale``: the median of the per-round ratios, or of the per-round percent
   differences ``100 * (S - B) / B``; floors, bars and gaps are in the unit of
@@ -190,7 +190,7 @@ def is_unbalanced(order_split: tuple[int, int]) -> bool:
 class Grid:
     """The plain values of an experiment.
 
-    ``rounds`` are the rounds analysed, ascending; several captures pooled
+    ``rounds`` are the rounds analyzed, ascending; several captures pooled
     are numbered across the captures. ``values`` maps ``(entry, case)`` to
     the entry's value in each round. ``positions`` maps ``(round, entry)``
     to the position the entry ran in, or ``None`` where no order was

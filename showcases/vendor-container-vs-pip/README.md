@@ -11,7 +11,7 @@ installed from pip:
 Both images are pinned by digest in [`sides.lock`](sides.lock) and
 [`pairbench.toml`](pairbench.toml). This showcase ships its recipe only: the commands, the
 config and the shape of the output, with no numbers from a run. Its [`expected/`](expected/)
-folder holds no result. Read the licence of the vendor container before you publish a result
+folder holds no result. Read the license of the vendor container before you publish a result
 made with it.
 
 ## Run it
@@ -38,7 +38,7 @@ pairbench report pairbench-runs/<run>/results.json
 
 [`bench.py`](bench.py) times six operations on the GPU and prints one
 [`lines`](../../docs/guides/lines.md) case for each: float32 and bfloat16 matrix products of
-4096 x 4096, a 3x3 convolution, a softmax, a layer norm and a GELU. The GPU is synchronised
+4096 x 4096, a 3x3 convolution, a softmax, a layer norm and a GELU. The GPU is synchronized
 before each reading of the clock. Each value is the median of seven timed calls after three
 untimed calls. The positive control runs `bench.py` with `PAIRBENCH_WORK_FACTOR=2`
 (`controls.positive_via = "factor"`), so each timed call runs its operation twice.
@@ -101,7 +101,7 @@ Values read by driver lines.
 The run folder holds:
 
 - `capture.jsonl`: the raw record of every launch.
-- `results.json`: the analysed document.
+- `results.json`: the analyzed document.
 - `results.md`: the report as Markdown.
 - `plan.tsv`: the schedule of the run.
 - `report.html`: the report page.

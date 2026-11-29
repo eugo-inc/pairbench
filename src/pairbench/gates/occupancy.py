@@ -331,7 +331,7 @@ class NvmlSource:
         self._wanted: tuple[int, ...] = ()
 
     def _ready(self) -> Any:
-        """The module, imported and initialised once; raises when it cannot be."""
+        """The module, imported and initialized once; raises when it cannot be."""
         if self._library is None:
             nvml = self._module or importlib.import_module("pynvml")
             self._module = nvml

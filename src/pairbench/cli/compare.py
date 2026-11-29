@@ -1,17 +1,17 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026, Eugo, Inc.
-"""``pairbench compare``: analyse or pool captures, or compare result files from other tools.
+"""``pairbench compare``: analyze or pool captures, or compare result files from other tools.
 
 Captures are named as arguments; each file may hold several runs, and all
 of them are pooled. With ``--matching`` the files are text capture files,
 read together as one text in the matching mode of the text reader; their
 runs pass the pool checks of that mode, and the two-sided view of the side
-``--subject`` names against the side ``--baseline`` names is analysed as one
+``--subject`` names against the side ``--baseline`` names is analyzed as one
 capture, in the unit and the direction the files give for it or that
 ``--unit`` and ``--better`` name. Result files of other tools are sides of kind ``file``
 (``--side NAME=file:GLOB``, with ``--driver``, and ``--levels`` for a
 driver that reads a result file as one load level): they are read into a
-run folder, launching nothing, and analysed. The results say ``off`` for the
+run folder, launching nothing, and analyzed. The results say ``off`` for the
 explain step and the charts, which ``compare`` never runs. When it writes
 results files or prints the results document, also those of a refusal, it
 prints the note on what the shared files show of the command, as ``run``
@@ -43,7 +43,7 @@ CHECK_PAIRED_ROUNDS = "paired_rounds"
 
 def add_arguments(parser: argparse.ArgumentParser) -> None:
     """The flags of ``compare``: the capture files, ``--reader`` and the rest."""
-    parser.add_argument("captures", nargs="*", metavar="FILE", help="capture files to analyse")
+    parser.add_argument("captures", nargs="*", metavar="FILE", help="capture files to analyze")
     parser.add_argument("--baseline", action="append", default=[], metavar="NAME")
     parser.add_argument("--rule", metavar="NAME")
     parser.add_argument(
@@ -510,7 +510,7 @@ def _analysed(
     baseline: str | None,
     matching: MatchingInfo | None = None,
 ) -> int:
-    """Analyse the captures, write and show the results, and return the exit code."""
+    """Analyze the captures, write and show the results, and return the exit code."""
     import pairbench
     from pairbench.api import ReportOptions, WriteResults, delegate
 

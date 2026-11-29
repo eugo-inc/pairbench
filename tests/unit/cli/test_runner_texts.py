@@ -3,7 +3,7 @@
 """Through ``plan``: a runner's shell text tells two programs apart, and two passwords not.
 
 A side runs a runner whose text a shell runs: ``tmux`` given its command as
-one argument, ``watch -c`` (its colour option), ``hyperfine`` next to a
+one argument, ``watch -c`` (its color option), ``hyperfine`` next to a
 command that holds ``-N`` of its own, and the ``-c`` or ``--command`` text of
 ``su``, ``runuser``, ``flock``, ``script`` and ``fish``. A credential's value
 there ends at the operator after it, so two sides that run two programs after

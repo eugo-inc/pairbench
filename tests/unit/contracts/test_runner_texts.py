@@ -6,7 +6,7 @@
 ``respawn-window``, ``respawn-pane`` and their short names as one argument
 in a shell, blanks or none, and a
 command given as several arguments with no shell, each word one argument.
-``watch -c`` is ``watch``'s colour option, so the word after it is
+``watch -c`` is ``watch``'s color option, so the word after it is
 ``watch``'s command, read as a shell text. Only a whole word of the
 command turns ``hyperfine``'s shell off (``-N``, ``--shell=none``,
 ``-S none``): the same letters inside one of its commands, as the ``-N`` of

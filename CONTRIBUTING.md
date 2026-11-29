@@ -45,6 +45,10 @@ python3 tools/api_reference.py      # writes docs/reference/python-names.md from
 python3 tools/share_image.py        # draws site/public/share.png, the image of a shared page
 ```
 
+The pages are written in American English (color, behavior, analyze, neighbor, license). Code,
+identifiers, URLs, file names, proper nouns and text quoted verbatim from a third party stay as
+they are.
+
 The build checks in three steps:
 
 1. Before it removes, writes or installs anything: the pages and their front matter, the
@@ -181,7 +185,7 @@ Everything here is public. A change is accepted only if it keeps it that way.
    except an image reference you ask for and the forms that
    [SECURITY.md](SECURITY.md#known-limits-of-the-shown-command) lists as known limits of the shown command,
    and tests check that.
-3. Every new source file starts with the licence header:
+3. Every new source file starts with the license header:
 
    ```
    # SPDX-License-Identifier: Apache-2.0
@@ -245,7 +249,7 @@ A pull request needs:
    needs.
 2. The checks under Setting up, passing.
 3. The style the checks enforce: `ruff` for lint and format, `mypy` for types, Python 3.11
-   syntax, the licence header on new source files.
+   syntax, the license header on new source files.
 4. Public documentation updated in the same pull request when the change alters what a user
    sees. `README.md` and `llms.txt` are generated: edit their sources and regenerate them.
 

@@ -31,7 +31,7 @@ DOCS_LINE = "pairbench: see https://eugo.io/docs/pairbench/0.3/reference/exit-co
 # of the command, and where secrets belong.
 COMMAND_NOTE = (
     "pairbench: note: command_shown: results.json, results.md and report.html show the command "
-    "with each --side spec, each --set value and the secret forms pairbench recognises hidden, "
+    "with each --side spec, each --set value and the secret forms pairbench recognizes hidden, "
     "and each absolute path cut to its last part (report.include_image_refs shows image "
     "references); put secrets in environment variables: "
     "https://eugo.io/docs/pairbench/0.3/reference/config/#what-the-shared-files-hide\n"

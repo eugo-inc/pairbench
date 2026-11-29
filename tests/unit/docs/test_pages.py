@@ -27,7 +27,7 @@ GUIDE_VERBS = ("Compare", "Build", "Choose", "Run", "Read", "Use", "Add", "Give"
 API_PAGE = "reference/python-names.md"
 HOME_PAGE = "index.md"
 # What the first sentence of the home page names: what kind of tool pairbench is, under
-# which licence, and the question it answers.
+# which license, and the question it answers.
 WHAT_IT_IS = ("open-source", "Apache-2.0", "Python", "command-line", "real or noise")
 
 # One term per idea: the term the pages use, and the words that would name the same idea.

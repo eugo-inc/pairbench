@@ -128,7 +128,7 @@ failures follow from a floor taken elsewhere:
   tie.
 
 Twins share every round with the sides they measure, so they see the same drift, the same
-neighbours and the same positions. When the machine is busier, the twins drift apart more
+neighbors and the same positions. When the machine is busier, the twins drift apart more
 and the floor widens. That is why pairbench can keep running on a busy machine under the
 default `warn` mode: the bar widens with the noise instead of the run being void.
 

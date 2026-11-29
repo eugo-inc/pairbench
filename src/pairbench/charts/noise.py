@@ -156,7 +156,7 @@ def draw(chart_rows: Sequence[NoiseRow]) -> bytes:
         axes.set_ylim(count - 0.5, -0.5)
         right = axes.secondary_yaxis("right")
         right.set_ticks(range(count), labels=["" if r is None else r.text for _, r in lines])
-        axes.set_xlabel("ratio of the side's median to its twin's (log scale, centred at 1)")
+        axes.set_xlabel("ratio of the side's median to its twin's (log scale, centered at 1)")
         axes.set_title("Noise: each side against its twin")
         handles = [
             Line2D([], [], marker="D", linestyle="none", color=PALETTE[0], markeredgecolor=INK),

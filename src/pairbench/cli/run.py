@@ -258,7 +258,7 @@ def run_to_end(experiment: Experiment) -> int:
 
     8. One note on standard error (``NOTE_COMMAND_SHOWN``): the shared files
        show the command with each ``--side`` spec, each ``--set`` value and
-       the secret forms the tool recognises hidden, and each absolute path
+       the secret forms the tool recognizes hidden, and each absolute path
        cut to its last part; secrets belong in environment variables.
 
     A failure in step 4, 5 or 7 is a loud note and never fails the run. An

@@ -2,7 +2,7 @@
 
 Seven complete experiments. Each folder holds a `README.md`, a `pairbench.toml`, a `run.sh`
 that runs it with one command, a `sides.lock` with the image digests, the workload files, and
-`expected/`. Every image is public and pinned by digest. Every workload honours
+`expected/`. Every image is public and pinned by digest. Every workload honors
 `PAIRBENCH_WORK_FACTOR`. A container a `run.sh` starts itself, outside pairbench, gets
 `--memory-swap` at the value of its `--memory`, so it has no swap beyond its memory limit.
 
@@ -27,7 +27,7 @@ folder that holds it or `pairbench-runs`, each with its own line on standard err
 | # | Showcase | Sides | Driver |
 |---|---|---|---|
 | 1 | [NumPy from pip against NumPy from conda](numpy-pip-vs-conda/README.md) | `python:3.13-slim` with pip; `condaforge/miniforge3` with conda | `lines` |
-| 2 | [A noisy neighbour](noisy-neighbour/README.md) | `python:3.13-slim` against itself, quiet and beside a busy loop | `wall` |
+| 2 | [A noisy neighbor](noisy-neighbour/README.md) | `python:3.13-slim` against itself, quiet and beside a busy loop | `wall` |
 | 3 | [A slowdown check in a pipeline](pipeline-slowdown-check/README.md) | two revisions of a small library on `python:3.13-slim` | `pytest-benchmark` |
 | 4 | [Two Python versions](python-versions/README.md) | `python:3.13-slim` and `python:3.14-slim` | `lines` |
 | 5 | [Two versions of an inference server](inference-server-versions/README.md) | two release tags of `vllm/vllm-openai`, a small Apache-2.0 model | `guidellm` |

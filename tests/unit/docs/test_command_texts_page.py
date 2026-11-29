@@ -357,7 +357,7 @@ def test_the_section_names_the_command_texts_a_shell_runs(repo_root: Path) -> No
     ) in text
     assert model.COMMAND_TEXT_RUNNERS["watch"].flags == ("-c",)
     assert (
-        "The `-c` of `watch` is its colour option, also last in a group of short options "
+        "The `-c` of `watch` is its color option, also last in a group of short options "
         "(`watch -tc`), so the word after it is the command"
     ) in text
     assert [name for name, runner in runners.items() if runner.spaced] == ["tmux"]

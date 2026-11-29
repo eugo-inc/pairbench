@@ -10,7 +10,7 @@ Astro project with Starlight in ``site/``. One build runs three steps:
    its front matter, its links made into addresses of the site, an anchor for
    every config key and flag on the reference pages, a link to its Markdown
    copy, and its structured data (schema.org JSON-LD: the software and the
-   organisation that publishes it on the home page, an article on every other
+   organization that publishes it on the home page, an article on every other
    page, and the breadcrumbs of the sidebar);
    write ``site/src/generated/site.json`` with the sidebar and the tags that name
    the share image. Before it removes or writes anything it checks the pages, the
@@ -144,19 +144,19 @@ SHARE_IMAGE = "share.png"
 SHARE_SOURCE = "site/public/share.png"
 SHARE_TOOL = "tools/share_image.py"
 TOOLS = Path(__file__).resolve().parent
-# The structured data of the pages, in schema.org terms: the vocabulary, the licence's
+# The structured data of the pages, in schema.org terms: the vocabulary, the license's
 # address, the page that describes the software, and the characters of JSON escaped inside
 # a script element.
 SCHEMA = "https://schema.org"
 LICENSE_ADDRESS = "https://www.apache.org/licenses/LICENSE-2.0"
 # The systems the software runs on, the ones its package classifiers name.
 OPERATING_SYSTEMS = "Linux, macOS"
-# The organisation that publishes the software: the package's author, the citation's author
-# and the holder of the copyright in NOTICE and in the licence header. The home page defines
+# The organization that publishes the software: the package's author, the citation's author
+# and the holder of the copyright in NOTICE and in the license header. The home page defines
 # it at the root of the host, by the name below.
 PUBLISHER = "Eugo, Inc."
-# The organisation as the structured data names it: the identifier, name, address and logo the
-# home page of the host gives the same organisation, and profiles of it, among them its item in
+# The organization as the structured data names it: the identifier, name, address and logo the
+# home page of the host gives the same organization, and profiles of it, among them its item in
 # Wikidata, so that a search or answer engine takes the publisher of these pages and of the
 # host for one company. The identifier is the host's own, whatever the address of this site.
 ORGANIZATION_NAME = "Eugo"
@@ -180,7 +180,7 @@ HERO_ACTIONS = (
     ("Source", SOURCE, "minimal", "external"),
 )
 # The badges of the home page, drawn by the build from the package's own metadata into
-# BADGES under the base folder: each its file, its label and its colour. Nothing is fetched.
+# BADGES under the base folder: each its file, its label and its color. Nothing is fetched.
 BADGES = "badges"
 BADGE_COLOURS = {"version": "#6a5cff", "python": "#1a74c4", "licence": "#55566b"}
 BADGE_LABEL_COLOUR = "#160f3d"
@@ -1208,10 +1208,10 @@ def _breadcrumbs(build: Build, page: Page) -> list[dict[str, object]]:
 def structured_data(build: Build, page: Page) -> dict[str, object]:
     """What a page says of itself in schema.org terms, for search and answer engines.
 
-    The home page describes the software, its source code and the organisation that
+    The home page describes the software, its source code and the organization that
     publishes them, at the root of the host; every other page is a technical article about
     the software. Every page carries its breadcrumbs, and names the publisher by the
-    identifier of the organisation the home page defines. Each address is the page's address
+    identifier of the organization the home page defines. Each address is the page's address
     in the latest folder, so a release's copy of a page says the same.
     """
     home = _absolute(build, HOME_PAGE)
@@ -1411,8 +1411,8 @@ class Badge:
 
 
 def read_badges(repo: Path = REPO) -> list[Badge]:
-    """The version, the Python versions and the licence, read from ``pyproject.toml``: the
-    version, the minor versions its classifiers name, and its licence expression."""
+    """The version, the Python versions and the license, read from ``pyproject.toml``: the
+    version, the minor versions its classifiers name, and its license expression."""
     with (repo / "pyproject.toml").open("rb") as file:
         project = tomllib.load(file)["project"]
     prefix = "Programming Language :: Python :: "
@@ -1439,7 +1439,7 @@ def _badge_text(x: float, width: float, text: str) -> str:
 
 
 def badge_svg(badge: Badge) -> str:
-    """A badge as SVG: its label on the dark part, its value on its colour, the text in white
+    """A badge as SVG: its label on the dark part, its value on its color, the text in white
     in a font every system has, drawn to a width that depends on the text alone."""
     label_text = len(badge.label) * BADGE_CHARACTER
     value_text = len(badge.value) * BADGE_CHARACTER
@@ -2404,7 +2404,7 @@ def rename_scripts(folder: Path, changed: Iterable[Path]) -> None:
 # The version picker in the header of a page: the latest pages and every version folder of the
 # built site, newest first, each a link to its home page, the version of the page marked. It
 # sits at the end of the header's title wrapper, which shows on every screen size, with its
-# style in the page's head, made of the colours of the site's theme.
+# style in the page's head, made of the colors of the site's theme.
 PICKER = re.compile(r'<details class="pb-versions">.*?</details>', re.DOTALL)
 PICKER_STYLE = (
     "<style data-pb-versions>"
@@ -2786,7 +2786,7 @@ def _check_ref(
             return f"fetches from another host: {ref}"
         return None
     if not fetched and tag in ("a", "md") and parts.path == "/" and not parts.query:
-        # The home page of the organisation that makes the tool, at the root of the host:
+        # The home page of the organization that makes the tool, at the root of the host:
         # the line under every page names it, and it is not part of the site.
         return None
     if not parts.path.startswith(address.base):

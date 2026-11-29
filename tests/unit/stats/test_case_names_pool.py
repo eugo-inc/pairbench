@@ -169,7 +169,7 @@ def test_two_cases_whose_marks_clash_in_the_pool_are_refused(
     assert refused.message == (
         "two different cases of the captures synthetic-a and synthetic-b would have the name "
         "'run x +0a0a0a0a' in the pool: the marks pairbench adds to names whose cut dropped "
-        "words clash; analyse the captures apart"
+        "words clash; analyze the captures apart"
     )
 
 

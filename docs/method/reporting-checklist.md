@@ -47,7 +47,7 @@ rounds, the noise floor, the verdicts with their p-values, and how to run it aga
 - [ ] An UNRESOLVED or NO VERDICT with its reason, and without calling it a win or a loss.
 - [ ] Figures filled into the text from the results by `pairbench fill`, never typed by
       hand.
-- [ ] Energy figures labelled as GPU-only power.
+- [ ] Energy figures labeled as GPU-only power.
 - [ ] A time to first token named with the tool and version that measured it.
 
 ## What to publish beside it

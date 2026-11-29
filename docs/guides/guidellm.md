@@ -91,7 +91,7 @@ At the highest level, `ttft_ms_median`, `itl_ms_median`, `output_tokens_per_s` a
 present, `tokens_per_joule[gpu]` are primary; everything else is secondary. pairbench computes
 the percentiles from the per-request records by linear interpolation between closest ranks.
 
-The start-up cases are secondary and labelled "warm start": the image and the model weights are
+The start-up cases are secondary and labeled "warm start": the image and the model weights are
 already on the machine. Every serving launch gives `startup/ready_s` and
 `startup/first_answer_s`, and each phase of `serve.phases` whose line the server prints gives
 `startup/<phase>_s`. Without `serve.phases` the phases are built-in patterns for the lines the

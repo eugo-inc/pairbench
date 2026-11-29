@@ -4,7 +4,7 @@
 
 A results document shows hashes of each side and of the config: ``argv_sha256``,
 ``args_sha256`` and ``identify_sha256`` in ``sides[].identity``, ``sides[].fingerprint`` and
-``provenance.config_sha256``. Each is the SHA-256 of a value with the recognised secret forms
+``provenance.config_sha256``. Each is the SHA-256 of a value with the recognized secret forms
 hidden (``pairbench.model``: ``hashed_argv``, ``hashed_output``, ``fingerprint_inputs`` and
 ``config_inputs``). The sidecar holds those values, so a reader can recompute these five hashes
 with ``pairbench.model`` of the same version and see what each covers::
@@ -22,7 +22,7 @@ results show before anything is written; a value that does not give its hash is 
 
 The sidecar is private, as the capture is. It holds the commands, the settings and the output
 of the identify commands that the results hide (``results.json`` shows each side's spec as
-``KIND:<hidden>``), with only the recognised secret forms hidden. A sidecar can be shared only
+``KIND:<hidden>``), with only the recognized secret forms hidden. A sidecar can be shared only
 when the shared files show each value it holds. A value passes when it is of one of these
 kinds (``PASSING_KINDS``), matched exactly, never by its shape and never as a part of a longer
 value:

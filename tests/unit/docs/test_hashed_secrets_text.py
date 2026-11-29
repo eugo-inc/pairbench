@@ -3,10 +3,10 @@
 """What the pages say about the hashes the shared files show and the secrets in them.
 
 The security policy and the results reference each say three things: the hashes are computed
-with the recognised secret forms hidden, a value in a form the tool does not recognise is still
+with the recognized secret forms hidden, a value in a form the tool does not recognize is still
 in the hash and can be confirmed by guessing, and secrets belong in the environment through
-``launch.env_pass``. The page that lists the recognised forms says the first two. The hashed
-forms they promise are checked against the code: a secret in a recognised form leaves the hash
+``launch.env_pass``. The page that lists the recognized forms says the first two. The hashed
+forms they promise are checked against the code: a secret in a recognized form leaves the hash
 as it is, a value in another form changes it.
 """
 
@@ -24,9 +24,9 @@ from pairbench.sides.identity import argv_sha256
 ROOT = Path(__file__).resolve().parents[3]
 # Each ends a code span: `fingerprint` and `sides[].fingerprint` both name the field.
 HASHES = ("argv_sha256`", "args_sha256`", "fingerprint`", "config_sha256`")
-HIDDEN_IN_HASH = "computed with the recognised secret forms hidden"
+HIDDEN_IN_HASH = "computed with the recognized secret forms hidden"
 GUESS_CHECKED = "a guess at it cannot be checked against a hash"
-UNRECOGNISED = "A value in a form the tool does not recognise is still in the hash"
+UNRECOGNISED = "A value in a form the tool does not recognize is still in the hash"
 CONFIRMED = "can confirm a guess at it by hashing the guess"
 ENV_PASS = "env_pass`"
 CONFIG_HIDDEN = (

@@ -26,12 +26,12 @@ and report is as their own documentation describes it:
   (https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/cdi-support.html,
   read for toolkit 1.18).
 
-A request the engine cannot honour, such as a CPU set on an engine that
+A request the engine cannot honor, such as a CPU set on an engine that
 cannot pin, is refused with the reason.
 
 Lifecycle. The pull policy applies in ``resolve`` and nowhere else. A launch
 starts the image by its ID with pulling disabled, in a container named with
-``api.container_name`` and labelled with the run id, with the launch's folder
+``api.container_name`` and labeled with the run id, with the launch's folder
 mounted at ``api.ARTIFACTS_IN_CONTAINER``. After it exits the engine is asked
 for the container's state, and the container is removed, also after a
 timeout, a failure or an interrupt. Leftover containers carry the label and
@@ -370,7 +370,7 @@ def engine_reads(name: str) -> bool:
 
 
 def refuse_image_settings(side: Side, settings: LaunchSettings, facts: EngineFacts) -> None:
-    """Refuse a launch setting the engine cannot honour, with the reason."""
+    """Refuse a launch setting the engine cannot honor, with the reason."""
     private = sorted(name for name in settings.env_pass if engine_reads(name))
     if private:
         raise Refusal(
@@ -398,7 +398,7 @@ def _cannot(side: Side, facts: EngineFacts, setting: str, controller: str) -> st
     why = f" (it runs rootless without the {controller} controller)" if facts.rootless else ""
     return (
         f"side {side.name!r}: the {facts.name} engine cannot {what} here{why}, "
-        f"so the launch setting {setting} cannot be honoured"
+        f"so the launch setting {setting} cannot be honored"
     )
 
 

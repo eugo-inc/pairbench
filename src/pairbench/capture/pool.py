@@ -3,7 +3,7 @@
 """What pooling several captures needs at the level of files.
 
 ``load_captures`` reads every file of a list, each with the reader named or
-the one that recognises it, and keeps where each capture came from.
+the one that recognizes it, and keeps where each capture came from.
 ``shared_source`` says what makes two captures one and the same: the same
 capture id, or the same file path or file hash and, for runs a reader split
 a file into, the same run. The analysis decides

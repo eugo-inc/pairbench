@@ -131,7 +131,7 @@ def test_the_licence_note_says_the_users_own_licence_governs_it() -> None:
     assert NsightSystems().licence_note == (
         "nsys: pairbench does not include, download or redistribute NVIDIA Nsight Systems; "
         "it runs the copy you installed. Your use of it, and what you may publish from its "
-        "output, is governed by the licence you accepted with it."
+        "output, is governed by the license you accepted with it."
     )
     assert NsightCompute().licence_note.startswith(
         "ncu: pairbench does not include, download or redistribute NVIDIA Nsight Compute;"

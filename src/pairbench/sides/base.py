@@ -319,7 +319,7 @@ GPU_VARIABLE: Final = "CUDA_VISIBLE_DEVICES"
 GPU_ORDER_VARIABLE: Final = "CUDA_DEVICE_ORDER"
 GPU_ORDER: Final = "PCI_BUS_ID"
 
-# Launch settings a process on the host cannot honour.
+# Launch settings a process on the host cannot honor.
 HOST_REFUSED_SETTINGS: Final[tuple[str, ...]] = ("memory", "mounts", "network")
 
 
@@ -592,7 +592,7 @@ class PinningFailed(OSError):
 class Watchdog:
     """Stops the process of a launch when the launch runs into its timeout.
 
-    It is armed before the first clock read and cancelled after the second, so
+    It is armed before the first clock read and canceled after the second, so
     the launch never polls for it. Between the reads the launch only tells it
     which process is running.
     """
@@ -817,7 +817,7 @@ def parse_cpu_list(text: str, *, side: str = "") -> frozenset[int]:
 
 
 def refuse_host_settings(side: Side, settings: LaunchSettings) -> None:
-    """Refuse a launch setting a process on the host cannot honour.
+    """Refuse a launch setting a process on the host cannot honor.
 
     ``memory``, ``mounts`` and ``network`` are refused with
     ``E_ENGINE_UNSUPPORTED`` whenever they are set, to an empty text as
@@ -831,7 +831,7 @@ def refuse_host_settings(side: Side, settings: LaunchSettings) -> None:
         if getattr(settings, key) not in (None, ()):
             raise Refusal(
                 "E_ENGINE_UNSUPPORTED",
-                f"side {side.name!r}: a {side.kind} side runs on the host and cannot honour "
+                f"side {side.name!r}: a {side.kind} side runs on the host and cannot honor "
                 f"the launch setting {key}; it applies to container sides only",
             )
     if settings.cpus is not None:
@@ -839,7 +839,7 @@ def refuse_host_settings(side: Side, settings: LaunchSettings) -> None:
             raise Refusal(
                 "E_ENGINE_UNSUPPORTED",
                 f"side {side.name!r}: this platform does not let a process choose its CPUs, "
-                "so the launch setting cpus cannot be honoured",
+                "so the launch setting cpus cannot be honored",
             )
         parse_cpu_list(settings.cpus, side=side.name)
     if settings.gpus is not None and GPU_VARIABLE in settings.env:

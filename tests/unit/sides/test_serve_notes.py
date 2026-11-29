@@ -496,10 +496,10 @@ print("0.0.1-made-up")
 PROFILER_NOTICES = {
     "nsys": "nsys: pairbench does not include, download or redistribute NVIDIA Nsight Systems; "
     "it runs the copy you installed. Your use of it, and what you may publish from its output, "
-    "is governed by the licence you accepted with it.",
+    "is governed by the license you accepted with it.",
     "ncu": "ncu: pairbench does not include, download or redistribute NVIDIA Nsight Compute; "
     "it runs the copy you installed. Your use of it, and what you may publish from its output, "
-    "is governed by the licence you accepted with it.",
+    "is governed by the license you accepted with it.",
 }
 
 

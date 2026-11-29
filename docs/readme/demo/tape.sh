@@ -11,7 +11,7 @@
 #   run, no explain launches after it, no note on the two core types of a machine that has them,
 #   and a busy-core limit for the disturbance witness that no machine reaches;
 # - it leaves out the lines pairbench prints on standard error;
-# - it colours the prompt and the verdict words; pairbench itself prints no colour.
+# - it colors the prompt and the verdict words; pairbench itself prints no color.
 set -euo pipefail
 
 export PAIRBENCH__GATES__MODE=off
@@ -33,8 +33,8 @@ type_line() {
   printf '\n'
 }
 
-# Colours each verdict word where the verdict column has it: FASTER in cyan, SLOWER in red,
-# TIE in magenta, UNRESOLVED in yellow and NO VERDICT in grey.
+# Colors each verdict word where the verdict column has it: FASTER in cyan, SLOWER in red,
+# TIE in magenta, UNRESOLVED in yellow and NO VERDICT in gray.
 highlight() {
   sed -E \
     -e $'s/  FASTER$/  \e[1;36mFASTER\e[0m/' \

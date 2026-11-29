@@ -527,7 +527,7 @@ PLOTS_STATUSES: Final[tuple[str, ...]] = get_args(PlotsStatus)
 PLOTS_REASONS: Final[tuple[str, ...]] = get_args(PlotsReason)
 
 # The outcomes of a case that judges, and of a case whose ``better`` is
-# ``none``: it describes, so its outcomes name a direction and no judgement.
+# ``none``: it describes, so its outcomes name a direction and no judgment.
 OUTCOMES_JUDGED: Final[tuple[str, ...]] = ("better", "worse", "tie", "unresolved", "no_verdict")
 OUTCOMES_DESCRIBED: Final[tuple[str, ...]] = ("higher", "lower", "tie", "unresolved", "no_verdict")
 
@@ -888,7 +888,7 @@ _D = TypeVar("_D")
 
 
 def canonical_json(value: Any) -> str:
-    """Serialise to the one JSON text used wherever a hash is taken."""
+    """Serialize to the one JSON text used wherever a hash is taken."""
     return json.dumps(_encode(value), sort_keys=True, separators=(",", ":"), allow_nan=False)
 
 
@@ -1827,7 +1827,7 @@ def fingerprint_of(identity: Mapping[str, Any], launch: Mapping[str, Any]) -> st
 
 
 def fingerprint_inputs(identity: Mapping[str, Any], launch: Mapping[str, Any]) -> dict[str, Any]:
-    """Return what a side's fingerprint is the hash of, with the recognised secrets hidden.
+    """Return what a side's fingerprint is the hash of, with the recognized secrets hidden.
 
     The value is ``{"identity": ..., "launch": ...}``. The identity is kept
     as it is, except four keys: its ``identify_output``, read as
@@ -2224,7 +2224,7 @@ class ServeSpec(_Model):
     def from_json(cls, data: Mapping[str, Any]) -> Self:
         """Build from the JSON form; an unknown key, here or in ``ready`` or ``probe``, is refused.
 
-        A serving spec is what the user declared, so a misspelt key is an
+        A serving spec is what the user declared, so a misspelled key is an
         error rather than a setting silently left at its default.
         """
         if isinstance(data, Mapping):
@@ -2806,7 +2806,7 @@ class QuietSettings(_Model):
 
 @dataclass(frozen=True)
 class CensusSettings(_Model):
-    """The neighbour census."""
+    """The neighbor census."""
 
     LIMITS: ClassVar[Mapping[str, Mapping[str, Any]]] = {"max_busy_cores": {"minimum": 0}}
 
@@ -11044,7 +11044,7 @@ def _hidden_code_here(
 # The random-looking rule: a value this long or longer may be hidden by its shape alone.
 RANDOM_MIN_LENGTH: Final = 32
 # A random-looking value changes kind of character (capital, small letter,
-# digit) between neighbours at least once in this many characters.
+# digit) between neighbors at least once in this many characters.
 RANDOM_CHANGE_EVERY: Final = 3
 # A random-looking value has a capital followed by another capital or a digit
 # at least this many times; many words written in CamelCase have none.
@@ -11154,7 +11154,7 @@ def looks_random(value: str, before: str = "") -> bool:
     ``before`` ends with a name of ``DIGEST_NAMES`` and a ``:``, ``=``, ``/``
     or ``-`` (``sha256:...``). Any other value is hidden when it holds both
     capitals and small letters, changes kind of character between
-    neighbours at least once in every ``RANDOM_CHANGE_EVERY`` characters,
+    neighbors at least once in every ``RANDOM_CHANGE_EVERY`` characters,
     has a capital followed by another capital or a digit at least
     ``RANDOM_MIN_CAPITAL_PAIRS`` times, and has less than
     ``RANDOM_WORDS_SHOWN_PERCENT`` percent of its characters in words: a
@@ -13049,7 +13049,7 @@ def _hashed_text(
     command: bool = False,
     code: bool = False,
 ) -> str:
-    """Return one argument or text with its recognised secrets hidden, and nothing else changed.
+    """Return one argument or text with its recognized secrets hidden, and nothing else changed.
 
     The secrets ``public_command`` hides are replaced by ``HIDDEN`` in the
     same way: a credential-like name given a value in a program's text
@@ -13603,7 +13603,7 @@ def hidden_difference(one: Mapping[str, Any] | None, two: Mapping[str, Any] | No
     """Say whether two setups of ``side_setup`` differ in more than a credential.
 
     Each setup is read twice: as the published hashes read it, with every
-    recognised secret and every value hidden for its shape hidden (a
+    recognized secret and every value hidden for its shape hidden (a
     random-looking value, a run of hexadecimal digits in a path, a run that
     ``public_command`` hides whole), and with only the credentials
     themselves hidden. In the second reading a value the hashes hide whole
@@ -13686,7 +13686,7 @@ def workload_difference(
     read it under its own config and the sides its capture records
     (``config_inputs``): alone, after what each side runs before it and
     after what each recorded image side's image runs before it
-    (``one_sides``, ``two_sides``), with every recognised secret and every
+    (``one_sides``, ``two_sides``), with every recognized secret and every
     value hidden for its shape hidden. The answer is the 1-based place of
     the first argument at which the two readings differ, and the text the
     shown command shows of that argument in each workload, read after the
@@ -14907,8 +14907,8 @@ class Capture(_Coerced):
 
         A round is any whole number: round numbers are labels that pair the
         rows of a round. The capture numbers its rounds 1, 2, 3 and on in the
-        order of the labels (``round_numbers``), so rows labelled from 3 give
-        the capture rows labelled from 1 give, and a label no row holds is no
+        order of the labels (``round_numbers``), so rows labeled from 3 give
+        the capture rows labeled from 1 give, and a label no row holds is no
         round. ``positions`` is keyed by the labels as given. When the labels
         are not 1, 2, 3 and on, the capture's ``source`` keeps them, so that a
         refusal names a round by the label the rows gave it.
@@ -15089,7 +15089,7 @@ STRICT: Final = Rule(
 class Floors(_Coerced):
     """Noise floors measured elsewhere: one value for all sides, or one per side name.
 
-    A value is in the unit of the scale of the rule it is analysed under: a
+    A value is in the unit of the scale of the rule it is analyzed under: a
     fraction under scale ``ratio``, where 0.012 means 1.2 percent, and percent
     under scale ``percent``, where 1.2 means 1.2 percent.
     """
@@ -15981,7 +15981,7 @@ class DiagnosticsState(_Model):
 
 @dataclass(frozen=True)
 class Results(_Model):
-    """The analysed output of one or more captures.
+    """The analyzed output of one or more captures.
 
     ``schema`` is the schema id; a document that names another one is refused.
 
@@ -16063,7 +16063,7 @@ class Results(_Model):
         """Return the document of the first write of a run.
 
         The explain step and the charts have not run yet: both say
-        ``pending``. Everything else is as analysed.
+        ``pending``. Everything else is as analyzed.
         """
         return dataclasses.replace(
             self,

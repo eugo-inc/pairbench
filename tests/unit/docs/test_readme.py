@@ -45,7 +45,7 @@ SECTIONS = (
     "For AI agents",
     "How it relates to other tools",
     "Limits",
-    "Cite, licence, contributing, security",
+    "Cite, license, contributing, security",
 )
 NATIVE = "Why pairbench is not written in native code"
 # The six points of the section on native code, in order, each by words it holds.

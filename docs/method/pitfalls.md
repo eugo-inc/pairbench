@@ -1,11 +1,11 @@
 ---
-description: "Common shapes of a misleading benchmark, such as a fixed order or a floor taken at another load: how to recognise each and what pairbench does about it."
+description: "Common shapes of a misleading benchmark, such as a fixed order or a floor taken at another load: how to recognize each and what pairbench does about it."
 ---
 
 # How does a benchmark fool its author?
 
 In a few common shapes, such as a fixed run order, a noise floor taken at a different load, or
-a difference claimed inside the noise. Each section says what goes wrong, how to recognise it,
+a difference claimed inside the noise. Each section says what goes wrong, how to recognize it,
 and what pairbench does about it.
 
 ## A fixed run order

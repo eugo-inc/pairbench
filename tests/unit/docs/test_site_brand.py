@@ -31,10 +31,10 @@ MAKER_LOGO = "site/src/assets/eugo-logo.svg"
 README_LOGO = "docs/readme/eugo-logo.svg"
 # The grounds the site shows the logo on: the page and the header of the light theme, then of
 # the dark theme (Starlight's header is its gray-7 on the light theme and its gray-6 on the
-# dark one). Every colour of the logo reaches 3:1 on each, the least a graphic needs.
+# dark one). Every color of the logo reaches 3:1 on each, the least a graphic needs.
 MAKER_LOGO_GROUNDS = ("#ffffff", "#fbfaff", "#160f3d", "#291f66")
 MAKER_LOGO_CONTRAST = 3.0
-# The points of each stretch between two stops of a gradient at which its colour is checked.
+# The points of each stretch between two stops of a gradient at which its color is checked.
 GRADIENT_SAMPLES = 64
 GRADIENT = re.compile(r'<linearGradient id="([^"]+)"[^>]*>(.*?)</linearGradient>')
 STOP = re.compile(r'<stop offset="[^"]+" stop-color="(#[0-9a-f]{6})"/>')
@@ -47,7 +47,7 @@ MARK_DRAWINGS = (
 )
 BANNERS = ("docs/readme/banner-light.svg", "docs/readme/banner-dark.svg")
 # The shadow's filter: its region is the whole 64 by 64 drawing in the drawing's own units, and
-# it works on the colours as they are written, in sRGB.
+# it works on the colors as they are written, in sRGB.
 SHADOW_FILTER = (
     'filterUnits="userSpaceOnUse" x="0" y="0" width="64" height="64" '
     'color-interpolation-filters="sRGB"'
@@ -127,7 +127,7 @@ def _contrast(first: str, second: str) -> float:
 
 
 def _between(first: str, second: str, share: float) -> str:
-    """The colour a share of the way from one colour to another, as a browser mixes a gradient."""
+    """The color a share of the way from one color to another, as a browser mixes a gradient."""
     channels = (
         int(first[at : at + 2], 16) * (1 - share) + int(second[at : at + 2], 16) * share
         for at in (1, 3, 5)

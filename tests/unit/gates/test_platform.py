@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026, Eugo, Inc.
-"""CPU lists, the kernel-file reader, the cgroup CPU set and the behaviour table."""
+"""CPU lists, the kernel-file reader, the cgroup CPU set and the behavior table."""
 
 from __future__ import annotations
 
@@ -146,12 +146,12 @@ def test_where_a_check_runs(platform: Platform, where: str) -> None:
 
 def test_the_behaviour_table_says_what_each_check_does_where_it_runs() -> None:
     assert BEHAVIOUR["quiet"]["macos"] == "load average only, degraded"
-    assert BEHAVIOUR["quiet"]["container"] == "machine-wide view, labelled"
+    assert BEHAVIOUR["quiet"]["container"] == "machine-wide view, labeled"
     assert BEHAVIOUR["quiet"]["ci"] == "recorded; not waited on unless asked"
     assert BEHAVIOUR["cpus"]["container"] == "limited to the container's own CPUs"
     assert BEHAVIOUR["cpus"]["macos"] == "refused with the reason"
     assert BEHAVIOUR["census"]["container"] == "unavailable without the engine socket"
-    assert BEHAVIOUR["census"]["macos"] == "scoped to the engine's virtual machine, labelled"
+    assert BEHAVIOUR["census"]["macos"] == "scoped to the engine's virtual machine, labeled"
     assert BEHAVIOUR["disturbed_rounds"]["macos"] == "off: no independent witness"
     assert {BEHAVIOUR["locks"][w] for w in BEHAVIOUR["locks"]} == {"full"}
     assert Platform("linux", ci=True).behaviour("cpus") == "full"

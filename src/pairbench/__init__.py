@@ -218,12 +218,12 @@ def analyse(
     allow_mixed_machines: bool = False,
     assume_interleaved: bool = False,
 ) -> Results:
-    """Analyse one capture, or pool several captures of the same experiment.
+    """Analyze one capture, or pool several captures of the same experiment.
 
     ``rule`` is the name of a rule or a ``Rule``. ``baseline`` names another
     baseline than the recorded one. ``floors`` supplies noise floors measured
     elsewhere. The three switches lift a refusal or a missing verdict and
-    stamp the results: ``allow_incomplete`` analyses the complete rounds of a
+    stamp the results: ``allow_incomplete`` analyzes the complete rounds of a
     capture that has no end record, ``allow_mixed_machines`` pools captures
     of different machines, ``assume_interleaved`` grades rows whose order was
     not recorded.
@@ -398,7 +398,7 @@ def load_capture(
             if not strict:
                 return _read_leniently(candidate, name, file)
             return candidate.read(file)
-    raise Refusal("E_USAGE", f"no capture reader recognises {file.name}; name one with a reader")
+    raise Refusal("E_USAGE", f"no capture reader recognizes {file.name}; name one with a reader")
 
 
 def read_text_matching(
@@ -479,7 +479,7 @@ def render(
 
 
 def explain(experiment: Experiment, results: Results, *, out: Path) -> Diagnostics:
-    """Run the explain step for an analysed run and return the diagnostics document.
+    """Run the explain step for an analyzed run and return the diagnostics document.
 
     Each subject and the baseline is launched again under instruments,
     untimed. ``out`` is the run folder: it receives ``diagnostics.json`` and
@@ -559,7 +559,7 @@ def fill(template: str | Path, results: Results | Mapping[str, Results]) -> str:
 
 
 def _finish(results: Results) -> Results:
-    """Add the figures and the plug-in counts to analysed results."""
+    """Add the figures and the plug-in counts to analyzed results."""
     from pairbench import registry
     from pairbench.api import WithFigures, delegate
 

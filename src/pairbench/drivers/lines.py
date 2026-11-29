@@ -15,7 +15,7 @@ byte order mark at the start of the output is no part of the first line.
 Refused as output that cannot be read (``E_LAUNCH_FAILED``): no such line at
 all, a line whose JSON does not parse, is nested too deeply or holds a number
 with more digits than Python converts, or is no object, a key other than the
-four above (a misspelt ``better`` would turn a verdict round), a case named
+four above (a misspelled ``better`` would turn a verdict round), a case named
 twice in one launch, a value that is no finite number.
 
 A case's metric is ``value`` and its kind is ``time`` when its unit is a unit

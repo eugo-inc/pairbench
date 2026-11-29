@@ -1,5 +1,5 @@
 ---
-description: "The Python API: plan, run, analyse, render, fill and the other functions, building sides, rows produced elsewhere, rules and the statistics primitives."
+description: "The Python API: the functions that plan, run, analyze, render and fill, building sides, rows produced elsewhere, rules and the statistics primitives."
 ---
 
 # Use pairbench from Python
@@ -33,7 +33,7 @@ def fill(template: str | Path, results: Results | Mapping[str, Results]) -> str
 
 - `plan` lays out the order of every launch and launches nothing.
 - `run` runs an experiment and returns its capture.
-- `analyse` analyses one capture, or pools several of the same experiment. Refusals are
+- `analyse` analyzes one capture, or pools several of the same experiment. Refusals are
   raised as `pairbench.errors.Refusal`, which carries the text code and the exit code.
 - `check_pool` runs the checks that pooling the captures in one analysis makes, and returns
   what they refuse instead of raising it. See [checking a pool](#checking-a-pool).
@@ -41,7 +41,7 @@ def fill(template: str | Path, results: Results | Mapping[str, Results]) -> str
   format and returns every refusal; `refuse_matching_pool` raises the first. See
   [checking a pool of a matching read](#checking-a-pool-of-a-matching-read).
 - `load_capture` reads the captures in a file, one per run it holds, with the reader named or
-  the one that recognises the file. `strict=False` reads it with the
+  the one that recognizes the file. `strict=False` reads it with the
   [lenient mode](text-format.md#lenient-reading) of the text reader: a value that is not a
   finite number is a missing cell, which the capture notes as `value_not_finite`, one note per
   cell, and which `analyse` leaves unpaired while it grades the rest. Another reader is refused

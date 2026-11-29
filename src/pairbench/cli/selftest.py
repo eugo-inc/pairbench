@@ -4,7 +4,7 @@
 
 Every control is printed with its result. ``--live`` adds a tiny real run on
 this machine: two command sides that print their own values, one twice the
-other, measured, analysed and checked against that factor. Any control
+other, measured, analyzed and checked against that factor. Any control
 that fails makes the exit code 1.
 """
 

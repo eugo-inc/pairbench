@@ -31,12 +31,12 @@ def analyse(
 ) -> Results
 ```
 
-Analyse one capture, or pool several captures of the same experiment.
+Analyze one capture, or pool several captures of the same experiment.
 
 `rule` is the name of a rule or a `Rule`. `baseline` names another
 baseline than the recorded one. `floors` supplies noise floors measured
 elsewhere. The three switches lift a refusal or a missing verdict and
-stamp the results: `allow_incomplete` analyses the complete rounds of a
+stamp the results: `allow_incomplete` analyzes the complete rounds of a
 capture that has no end record, `allow_mixed_machines` pools captures
 of different machines, `assume_interleaved` grades rows whose order was
 not recorded.
@@ -160,7 +160,7 @@ handed to `note` as `(code, message)` when one is given.
 def explain(experiment: Experiment, results: Results, *, out: Path) -> Diagnostics
 ```
 
-Run the explain step for an analysed run and return the diagnostics document.
+Run the explain step for an analyzed run and return the diagnostics document.
 
 Each subject and the baseline is launched again under instruments,
 untimed. `out` is the run folder: it receives `diagnostics.json` and
@@ -637,8 +637,8 @@ zero or less is kept; an analysis gives its case no verdict.
 
 A round is any whole number: round numbers are labels that pair the
 rows of a round. The capture numbers its rounds 1, 2, 3 and on in the
-order of the labels (`round_numbers`), so rows labelled from 3 give
-the capture rows labelled from 1 give, and a label no row holds is no
+order of the labels (`round_numbers`), so rows labeled from 3 give
+the capture rows labeled from 1 give, and a label no row holds is no
 round. `positions` is keyed by the labels as given. When the labels
 are not 1, 2, 3 and on, the capture's `source` keeps them, so that a
 refusal names a round by the label the rows gave it.
@@ -1045,7 +1045,7 @@ class Floors:
 
 Noise floors measured elsewhere: one value for all sides, or one per side name.
 
-A value is in the unit of the scale of the rule it is analysed under: a
+A value is in the unit of the scale of the rule it is analyzed under: a
 fraction under scale `ratio`, where 0.012 means 1.2 percent, and percent
 under scale `percent`, where 1.2 means 1.2 percent.
 
@@ -1421,7 +1421,7 @@ class Results:
     schema: Literal['pairbench/results/v1'] = SCHEMA_RESULTS
 ```
 
-The analysed output of one or more captures.
+The analyzed output of one or more captures.
 
 `schema` is the schema id; a document that names another one is refused.
 
@@ -1469,7 +1469,7 @@ def pending(self) -> Results
 Return the document of the first write of a run.
 
 The explain step and the charts have not run yet: both say
-`pending`. Everything else is as analysed.
+`pending`. Everything else is as analyzed.
 
 #### <span id="pairbench.Results.finished"></span>`Results.finished`
 
@@ -1628,7 +1628,7 @@ def from_json(cls, data: Mapping[str, Any]) -> Self
 
 Build from the JSON form; an unknown key, here or in `ready` or `probe`, is refused.
 
-A serving spec is what the user declared, so a misspelt key is an
+A serving spec is what the user declared, so a misspelled key is an
 error rather than a setting silently left at its default.
 
 ### <span id="pairbench.Side"></span>`pairbench.Side`
@@ -2273,7 +2273,7 @@ refuses:
   It finds the engine with `find_engine`, not `choose_engine`;
 * an executable, an interpreter, an environment or a result file that
   does not exist: refused with `E_SIDE_UNRESOLVED`;
-* a launch setting the kind cannot honour: refused with
+* a launch setting the kind cannot honor: refused with
   `E_ENGINE_UNSUPPORTED`;
 * a side that exists but whose identity cannot be read, such as an
   interpreter that gives no version: refused with
@@ -2344,7 +2344,7 @@ Required of an implementation:
   started by image ID with pulling disabled, named with
   `container_name` and has the artifact folder mounted at
   `ARTIFACTS_IN_CONTAINER`. Values of `env_pass` variables are
-  forwarded and never recorded. A setting the kind cannot honour is
+  forwarded and never recorded. A setting the kind cannot honor is
   refused with `E_ENGINE_UNSUPPORTED`, never dropped;
 * a non-zero exit or a timeout is reported in the outcome, not raised:
   the runner decides what a failed launch means;

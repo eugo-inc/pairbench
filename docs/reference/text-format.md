@@ -5,7 +5,7 @@ description: "The text input format: rows of round, side, case and value, with h
 # Give pairbench rows written by hand or by another program
 
 Write the rows in the text input format, one value per line with its round, side and case, and
-analyse them with the built-in reader `text`:
+analyze them with the built-in reader `text`:
 
 ```
 pairbench compare results.txt --reader text
@@ -73,7 +73,7 @@ pairbench compare results.txt --reader text --lenient
 From Python, `pairbench.load_capture(path, reader="text", strict=False)` reads the same way, and
 so does `pairbench.capture.pool.load_captures(paths, reader="text", strict=False)`. Another
 reader has no lenient mode and is refused with `E_USAGE`, also when it was the one that
-recognised the file.
+recognized the file.
 
 | Input | Strict, the default | Lenient |
 |---|---|---|
@@ -85,7 +85,7 @@ recognised the file.
 round, so the grid of rounds and sides stays whole, and the cell has no value. The capture
 holds one `value_not_finite` note for each missing cell, printed on standard error when the
 file is read, naming the side, the round by its label, the case and the capture; when the
-capture numbers the round otherwise than its label, as it numbers rounds labelled 3 to 18
+capture numbers the round otherwise than its label, as it numbers rounds labeled 3 to 18
 from 1, the note also gives that number, as `in round 9 (the capture's round 7)`. The notes are
 part of the capture's records, so a capture written to `capture.jsonl` (`Capture.to_jsonl`) and read again keeps
 them and prints them on standard error again, and the results list them in `notes[]`, one
@@ -281,7 +281,7 @@ of them together as one text, and compare two sides of it:
    rows. A refusal ends `compare` with exit code 6, and the results list its text code, with
    its detail and `check` under `matching.refusal`.
 2. The two-sided view of the side `--subject` names, as its first side, and the side
-   `--baseline` names, as its second, is analysed as one capture, as `view.capture()` gives
+   `--baseline` names, as its second, is analyzed as one capture, as `view.capture()` gives
    it with the unit and the direction of item 3: a round is a run and a round label, and the
    later row of a cell wins within a run. Every other side is left out.
 3. The unit and the better direction are found each on its own, from the `unit=` and
@@ -335,7 +335,7 @@ kept rows, and the rows the view left out.
 
 Round numbers are labels used for pairing: any integer is valid, 0 included, and they need not
 start at 1. Within a run, the rounds from any start are numbered 1, 2, 3 and on in the order of
-their labels, which keeps the order and the pairing. Rounds labelled 3 to 18 are analysed as
+their labels, which keeps the order and the pairing. Rounds labeled 3 to 18 are analyzed as
 rounds 1 to 16 are. A number that no row of the run holds is no round. A refusal names a round
 by the label the file gave it: when label 9 lacks a side, `E_GRID` says `missing 9 old`.
 
@@ -350,7 +350,7 @@ with the same bytes. Two runs that hold identical rows are refused with
 `E_POOL_IDENTICAL_ROWS`. A capture whose rows are a contiguous stretch of another's is refused with
 `E_POOL_TRUNCATED_COPY`, and so is a torn copy: one whose last row has the round, side and case
 of the row that follows the stretch, with another value. Rows are compared by side, case, value
-and where each round begins, not by round number, so relabelling the rounds of a copy does not
+and where each round begins, not by round number, so relabeling the rounds of a copy does not
 hide it.
 
 Without a `sides=` line, the last side a run's rows name first is its baseline, so two files
@@ -406,7 +406,7 @@ its index, because every banner counts.
 - **The copy checks of the kept rows** compare each pair of runs that kept rows, in index
   order, in two or three orders of their rows, each with and then without the rows whose value is not
   finite, before the next pair. Rows are compared by side, case, value and where each round begins, as for text
-  captures. So runs that differ only in suite, a copy with its rounds relabelled, and a copy
+  captures. So runs that differ only in suite, a copy with its rounds relabeled, and a copy
   with a value written another way (`100` and `1e2`) are refused. Two NaN values compare equal
   here, however each is written (`nan`, `NaN`, `-nan`), so a copy that holds a NaN row is
   refused like any other. A pair's rows are taken first in the order of the text, then in the

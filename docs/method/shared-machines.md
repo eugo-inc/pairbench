@@ -72,7 +72,7 @@ That is what the witnesses are for.
 - **Every side applies it.** A side that cannot apply a pinned set at launch is refused
   before the run (`E_PIN_UNSUPPORTED`, exit 4).
 
-## Neighbour census
+## Neighbor census
 
 The census lists the other running containers and, over one second, how much CPU each used
 and which CPUs it may use. An unpinned container using more than
@@ -224,9 +224,9 @@ disturbed; in the second case the machine state is `busy`.
 
 | Check | Linux host | Inside a container | macOS | Automated pipelines |
 |---|---|---|---|---|
-| Quiet wait | full | machine-wide view, labelled | load average only, `degraded` | recorded; not waited on unless asked |
+| Quiet wait | full | machine-wide view, labeled | load average only, `degraded` | recorded; not waited on unless asked |
 | Pinning and core types | full | limited to the container's own CPUs | refused with the reason | full |
-| Neighbour census | full | `unavailable` without the engine socket | scoped to the engine's virtual machine, labelled | full |
+| Neighbor census | full | `unavailable` without the engine socket | scoped to the engine's virtual machine, labeled | full |
 | Locks | full | full | full | full |
 | Stop file | full | the container's own files | full | full |
 | Free GPU memory | full | the GPUs the container sees | `unavailable` | full |

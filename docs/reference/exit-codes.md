@@ -77,7 +77,7 @@ pairbench: see https://eugo.io/docs/pairbench/0.3/reference/exit-codes/#e_usage
 | `E_TOO_FEW_ROUNDS` | 6 | experiment | fewer rounds are planned than can give a verdict (allow with `--allow-underpowered`) |
 | `E_CASES_DIFFER` | 6 | experiment | the sides produce different sets of primary cases |
 | `E_BUDGET` | 6 | experiment | no balanced round count fits the time budget |
-| `E_CAPTURE_INCOMPLETE` | 6 | experiment | a capture has no end record (analyse the complete rounds with `--allow-incomplete`) |
+| `E_CAPTURE_INCOMPLETE` | 6 | experiment | a capture has no end record (analyze the complete rounds with `--allow-incomplete`) |
 | `E_GRID` | 6 | experiment | the observed grid of rounds and lineup entries does not match the lineup; every missing, duplicated and unexpected cell is listed |
 | `E_TWIN_ORPHAN` | 6 | experiment | a twin's side is absent |
 | `E_ORDER_NOT_VARIED` | 6 | experiment | a compared pair ran in the same order every round |
@@ -157,7 +157,7 @@ read, or a side changed during the run. The run stops, and the capture is kept a
 `failed`.
 
 **Fix.** Run the workload by hand on the failing side to see its error. The rounds that
-completed can still be analysed with `pairbench compare --allow-incomplete`.
+completed can still be analyzed with `pairbench compare --allow-incomplete`.
 
 ### Exit code 6
 
@@ -191,7 +191,7 @@ reports for a program a signal ends (143 for `SIGTERM`, 129 for `SIGHUP`, 131 fo
 `SIGQUIT`): the tool catches the signal and ends the command itself. A script that stops
 pairbench with `kill` sees 130, as after Ctrl-C.
 
-**Fix.** Run again. The rounds that completed can be analysed with `pairbench compare
+**Fix.** Run again. The rounds that completed can be analyzed with `pairbench compare
 --allow-incomplete`.
 
 ## What each text code means
@@ -483,7 +483,7 @@ Exit code 6.
 
 **Cause.** A capture has no end record: the run that wrote it did not finish.
 
-**Fix.** Run again, or analyse the complete rounds with `pairbench compare --allow-incomplete`.
+**Fix.** Run again, or analyze the complete rounds with `pairbench compare --allow-incomplete`.
 
 ### E_GRID
 
@@ -653,14 +653,14 @@ Exit code 130.
 **Cause.** The run was interrupted by Ctrl-C, a termination request, a hangup or a quit
 request.
 
-**Fix.** Run again, or analyse the complete rounds with `pairbench compare --allow-incomplete`.
+**Fix.** Run again, or analyze the complete rounds with `pairbench compare --allow-incomplete`.
 
 ## After a refusal
 
 A run writes its folder even when it ends in a refusal after the capture was opened. A launch
 that fails stops the run at once: the capture is kept with the status `failed`, and the
 results are written with the refusal and no comparisons. The rounds that completed can still
-be analysed with `pairbench compare --allow-incomplete`.
+be analyzed with `pairbench compare --allow-incomplete`.
 
 On an interrupt, the current launch is torn down, the capture's end record says
 `interrupted`, and the exit code is 130. Ctrl-C, a termination request (`SIGTERM`), a

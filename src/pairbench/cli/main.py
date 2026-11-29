@@ -38,12 +38,12 @@ VALUE_FLAGS_BEFORE_SEPARATOR: Final[tuple[str, ...]] = ("--side", "--set")
 COMMANDS: Final[dict[str, tuple[str, str]]] = {
     "run": (
         "pairbench.cli.run",
-        "plan, check the machine, measure, analyse and write the run folder",
+        "plan, check the machine, measure, analyze and write the run folder",
     ),
     "plan": ("pairbench.cli.plan", "print the plan and exit; touches nothing"),
     "compare": (
         "pairbench.cli.compare",
-        "analyse or pool existing captures, or compare result files from other tools",
+        "analyze or pool existing captures, or compare result files from other tools",
     ),
     "report": ("pairbench.cli.report", "render a results file"),
     "fill": ("pairbench.cli.fill", "fill a document's figure tokens from results files"),

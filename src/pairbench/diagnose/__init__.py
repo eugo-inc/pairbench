@@ -2,7 +2,7 @@
 # Copyright (c) 2026, Eugo, Inc.
 """Diagnostics and flame graphs: the explain step of a run.
 
-After a run is analysed and its results are written, the explain step
+After a run is analyzed and its results are written, the explain step
 launches each subject and the baseline once more under instruments: hardware
 counters with ``perf stat``, sampled call stacks with ``perf record``, or the
 standard-library sampler of ``pystacks`` for a Python workload where ``perf``

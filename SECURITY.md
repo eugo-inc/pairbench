@@ -36,7 +36,7 @@ letter, as a plain argument or in the path of an address. A host or a user writt
 scheme is shown too, and a case id keeps a host and a user, as the
 [known limits](#known-limits-of-the-shown-command) say. The hashes a results document
 shows of each side and of the config, `argv_sha256`, `args_sha256`, `identify_sha256`,
-`fingerprint` and `config_sha256`, are computed with the recognised secret forms hidden: each
+`fingerprint` and `config_sha256`, are computed with the recognized secret forms hidden: each
 such value is replaced by `<hidden>` before hashing, so a guess at it cannot be checked
 against a hash. The case patterns of the config are the exception the
 [known limits](#known-limits-of-the-shown-command) name: `config_sha256` takes them as typed.
@@ -46,7 +46,7 @@ as it is, a secret in a case id the file holds included, as the
 The output of a side's `identify` command is read line by line for its credentials
 only: a checksum, a build id or another long value it prints is in the hash as printed, since
 it is what tells one build of a side from another. A
-value in a form the tool does not recognise is still in the hash, and someone who knows the
+value in a form the tool does not recognize is still in the hash, and someone who knows the
 rest of the command can confirm a guess at it by hashing the guess. So give a side a secret
 through the environment with `env_pass`, listing its name under `launch.env_pass`: no file
 records its value and no hash covers it. The capture and the diagnostics are for the person
@@ -83,7 +83,7 @@ A line pairbench prints on standard error (a refusal, a note, a machine check th
 pass) and the text of `pairbench plan` escape what they show of an input, such as a side, case
 or file name: a control character is written as `\n` or `\x1b`, a line or paragraph separator,
 a Bidi_Control character or a lone surrogate as `\uNNNN`, and a backslash as `\\`. Such a name
-then cannot move the cursor, change the colours, start a line that looks like one of the tool's
+then cannot move the cursor, change the colors, start a line that looks like one of the tool's
 own or change the order a line shows in, and each printed line stands for one text only. A name
 that a message quotes keeps the escapes of its quoting, so their backslashes show doubled. The
 terminal report shows a control character, a separator, a Bidi_Control character or a lone
@@ -491,11 +491,11 @@ of names are not read as you may mean them:
   capture keeps the key and hashes of each id; the shared files hold neither. An id whose
   folders or secret alone differ from one launch or side to the next is read as the same case,
   and so are the ids of pooled captures that differ only in a folder or only in a secret, which
-  a note names by the case. A mark is made with its run's key, so captures analysed apart can
+  a note names by the case. A mark is made with its run's key, so captures analyzed apart can
   show one case with different marks: each new run and each new compare of result files draws
   a new key, a pool shows the marks of the first capture named, and `pairbench fill` refuses
   with exit 7 a document filled from one capture when it is filled from the results of another
-  analysed apart. Pool the captures with one `pairbench compare`, or fill from the results of
+  analyzed apart. Pool the captures with one `pairbench compare`, or fill from the results of
   the same capture. A case that
   `hyperfine` names after its command is cleaned as the shown command is, but for the name of a
   home folder, which it keeps as any case id does
@@ -621,7 +621,7 @@ server one key on its command line.
 
 `tools/hash_inputs.py` of this repository writes `hash_inputs.json` into a run folder: the
 values each published hash is taken over, rebuilt from the capture. It holds each side's whole
-command with only the recognised secret forms hidden, so it is private like the capture: the
+command with only the recognized secret forms hidden, so it is private like the capture: the
 script writes it owner-only and says so on standard error, unless `results.json` and
 `results.md` show every value it holds. A value passes only as one of these kinds, matched
 exactly, never by its shape and never as a part of a longer value:

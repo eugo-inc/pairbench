@@ -38,7 +38,7 @@ ADDRESS = "https://eugo.io/docs/pairbench/0.3/reference/config/#what-the-shared-
 NOTE = (
     "pairbench: note: command_shown: results.json, results.md and report.html show the "
     "command with each --side spec, each --set value and the secret forms pairbench "
-    "recognises hidden, and each absolute path cut to its last part "
+    "recognizes hidden, and each absolute path cut to its last part "
     "(report.include_image_refs shows image references); put secrets in environment "
     f"variables: {ADDRESS}"
 )

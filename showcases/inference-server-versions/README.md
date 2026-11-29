@@ -9,9 +9,9 @@ GuideLLM drives the same load against each:
 | `new` | `vllm/vllm-openai:v0.33.0` |
 
 The model is [Qwen2.5-0.5B-Instruct](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct), under
-the Apache-2.0 licence, at revision `7ae557604adf67be50417f59c2c2f167def9a775`. The images are
+the Apache-2.0 license, at revision `7ae557604adf67be50417f59c2c2f167def9a775`. The images are
 pinned by digest in [`sides.lock`](sides.lock) and [`pairbench.toml`](pairbench.toml); the
-model revision is pinned in [`run.sh`](run.sh). Read the licence of each image and of the
+model revision is pinned in [`run.sh`](run.sh). Read the license of each image and of the
 model before you publish a result made with them.
 
 ## Run it
@@ -36,7 +36,7 @@ the server. The [`guidellm`](../../docs/guides/guidellm.md) driver reads, at eac
   [first-token definitions](../../docs/method/first-token-definitions.md));
 - the inter-token latency and the output token rate;
 - tokens per joule, from GPU power sampled during the load (`[energy] enabled = true`); this
-  counts the GPU only, and is labelled `[gpu]`.
+  counts the GPU only, and is labeled `[gpu]`.
 
 The start-up phases of each server (model loading, engine start, first answer) are recorded as
 `startup/` cases. The cases at the highest level count toward the verdict.

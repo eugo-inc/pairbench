@@ -336,7 +336,7 @@ def test_a_two_sided_view_keeps_the_labels_of_the_rounds_it_keeps(tmp_path: Path
 
 
 def test_a_two_sided_view_of_rows_numbered_from_one_keeps_the_labels_of_its_rounds() -> None:
-    # Rows labelled 1 to 4 need no labels of their own; old has no recorded
+    # Rows labeled 1 to 4 need no labels of their own; old has no recorded
     # order in round 3, so the view keeps rounds 1, 2 and 4 as its 1, 2, 3.
     sides = ("new", "mid", "old")
     rows = [

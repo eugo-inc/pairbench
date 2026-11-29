@@ -47,8 +47,8 @@ note names the launch that stopped the run.
 
 `controls.positive_via = "factor"` asks the workload to double itself instead: the control
 launch runs the workload once, with `PAIRBENCH_WORK_FACTOR=2` in its environment. A workload
-that honours the variable does twice the work inside its own timing; one that ignores it
-reads 1.0x and the control fails. The [showcase](../showcases.md) workloads honour it.
+that honors the variable does twice the work inside its own timing; one that ignores it
+reads 1.0x and the control fails. The [showcase](../showcases.md) workloads honor it.
 
 ## What it checks
 
@@ -64,7 +64,7 @@ correctly.
 The control is not part of the rotated lineup. It runs last in every round, after the
 measured entries. The lineup, its balance and every round count are the same with and
 without it. The entry after the control is the first of the next round, and at a balanced
-round count every lineup entry holds that position equally often, so the control favours no
+round count every lineup entry holds that position equally often, so the control favors no
 side. Its own order never varies; it is not a compared pair, so the refusal of an order that
 never changes does not apply to it. It gets no warm-up launch, no explain launch and no
 resource cases.

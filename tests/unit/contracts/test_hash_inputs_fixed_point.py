@@ -3,8 +3,8 @@
 """What a published hash is taken over is a fixed point of the hiding.
 
 ``hashed_argv``, ``hashed_output``, ``fingerprint_inputs`` and ``config_inputs`` return the
-values a published hash is the SHA-256 of, with the recognised secret forms hidden. Hiding
-those values again changes nothing, for every recognised form. That is what lets a check of a
+values a published hash is the SHA-256 of, with the recognized secret forms hidden. Hiding
+those values again changes nothing, for every recognized form. That is what lets a check of a
 kept results file tell inputs written after hiding from inputs that still hold a secret.
 """
 
@@ -28,7 +28,7 @@ from pairbench.model import (
 
 SECRET = "kiwi7"
 RANDOM = "X1y2Z3x4Y5z6X7y8Z9x0Y1z2X3y4Z5x6"
-# Each recognised form, as an argument list with ``{}`` standing for the secret.
+# Each recognized form, as an argument list with ``{}`` standing for the secret.
 FORMS: dict[str, tuple[str, ...]] = {
     "credential-option": ("made-up-tool", "--password", "{}"),
     "credential-option-with-equals": ("made-up-tool", "--api-key={}"),

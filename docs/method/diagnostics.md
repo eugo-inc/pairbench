@@ -95,7 +95,7 @@ difference graph per subject. A click on a frame zooms to it, one control leads 
 search marks the matching frames, and pointing at a frame shows its full name and its share
 of samples. A graph makes no network request and loads no outside script, font or style
 sheet; it works opened as a file and embedded in `report.html`. The difference graph shows
-the subject's stacks, coloured by the change in share between the subject and the baseline,
+the subject's stacks, colored by the change in share between the subject and the baseline,
 with a legend in words; stacks that only the baseline has are listed under it.
 
 A web page that strips scripts from pictures shows the graph without the interaction.

@@ -479,7 +479,7 @@ def test_run_status_answers_the_state_and_the_exit_code_from_one_reading(
 
 
 # The answers of run_cancel to a run that ended with exit code 1 whose state and exit code
-# come from one reading: still running when read, and cancelled, or ended.
+# come from one reading: still running when read, and canceled, or ended.
 CANCEL_ANSWERS = {("cancelling", None), ("finished", 1)}
 
 

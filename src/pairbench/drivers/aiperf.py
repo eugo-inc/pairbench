@@ -32,7 +32,7 @@ of their names, is refused with ``E_USAGE``.
 
 ``read`` takes each level's ``profile_export.jsonl``, one JSON object per
 line: the records whose ``metadata.benchmark_phase`` is ``profiling``, that
-were not cancelled (``metadata.was_cancelled``) and carry no ``error``. Each
+were not canceled (``metadata.was_cancelled``) and carry no ``error``. Each
 gives a time to first token (``metrics.time_to_first_token``), an inter-token
 latency (``metrics.inter_token_latency``, absent for a request of one output
 token), its output tokens (``metrics.output_sequence_length``, else

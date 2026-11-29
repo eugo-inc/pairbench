@@ -2980,7 +2980,7 @@ def test_a_shown_word_matches_only_as_written(writer: ModuleType) -> None:
     assert writer.hidden_values(results, "", sidecar) == ["a", "made-up-word"]
 
 
-# A key of a table the user names, spelt like a key the sidecar, an identity, a launch or the
+# A key of a table the user names, spelled like a key the sidecar, an identity, a launch or the
 # config schema is written with, and where it sits; each is a value, which the results hide.
 USER_NAMED_KEYS = {
     "a-variable-of-the-launch": (

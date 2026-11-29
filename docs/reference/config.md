@@ -293,11 +293,11 @@ so in a `case_named_apart` note for any other case. Give such cases names that d
 the path, or put the path in quotes: `python3 "/made/up/run.py" fast data/x` shows
 `python3 "run.py" fast data/x`.
 
-**What a mark does not do.** A mark is made with its run's key, so captures analysed apart can
+**What a mark does not do.** A mark is made with its run's key, so captures analyzed apart can
 show one case with different marks: each new run, and each new compare of result files, draws a
 new key, and a pool shows the marks of the first capture named. `pairbench fill` refuses with
 exit 7 (`E_FIGURE_MISSING`) a token whose case carries a mark the results it reads do not show,
-as when the document was filled from one capture and is filled again from another analysed
+as when the document was filled from one capture and is filled again from another analyzed
 apart: pool the captures with one `pairbench compare`, or fill from the results of the same
 capture. A pattern given with `--case`, `cases.primary` or `cases.groups` matches a name with or
 without its mark; a mark copied from another run's results matches no case of this run, so give
@@ -404,7 +404,7 @@ util-linux 2.41, whose
 [`script` source](https://github.com/util-linux/util-linux/blob/v2.41/term-utils/script.c) runs
 its command with the shell's `-c`). So `tmux new -d 'API_KEY=VALUE&&./bench-old'` shows
 `tmux new -d 'API_KEY=<hidden>&&./bench-old'`, and `su bench -c 'API_KEY=VALUE&&./bench-old'`
-shows `su bench -c 'API_KEY=<hidden>&&./bench-old'`. The `-c` of `watch` is its colour option,
+shows `su bench -c 'API_KEY=<hidden>&&./bench-old'`. The `-c` of `watch` is its color option,
 also last in a group of short options (`watch -tc`), so the word after it is the command:
 `watch -c 'API_KEY=VALUE&&./bench-old'` shows `watch -c 'API_KEY=<hidden>&&./bench-old'`. The
 `-c` of `su`, `runuser`, `flock`, `script` and `fish` counts last in a group of short options
@@ -1118,7 +1118,7 @@ other run is judged part by part: each part between two `/`, then
 each part of letters and digits, then, when nothing in it is hidden and it holds a `/`, the whole
 run. A run with a `+` or `=` padding that does not start with `/` is hidden whole when any part
 of it is, so no part of a base64 value shows beside a hidden one. In that last
-judgement a part made only of digits, as a number argument is written, and a group name of small
+judgment a part made only of digits, as a number argument is written, and a group name of small
 letters and digits that holds a `_` or `-` are left out of the share of words in test 5, each with
 its `/`; every other test reads the whole run. So `BM_Crc32BatchNormMapTensorPut/4096/4` and
 `tree_parse/MapMaxHTTP2PopCopyCopy/16/64` stay shown as `BM_Crc32BatchNormMapTensorPut/64` does,
@@ -1127,7 +1127,7 @@ random-looking when:
 
 1. it is at least 32 characters long (`RANDOM_MIN_LENGTH`), and is not made of digits only;
 2. it holds both capitals and small letters;
-3. its kind of character (capital, small letter, digit) changes between two neighbours at least
+3. its kind of character (capital, small letter, digit) changes between two neighbors at least
    once in every 3 characters (`RANDOM_CHANGE_EVERY`): the number of changes times 3 is at
    least the length;
 4. a capital is followed by another capital or by a digit at least 1 time
@@ -1300,7 +1300,7 @@ ready = { http = "/health", timeout = "15m" }
 
 `[launch]` applies to every side; `[sides.NAME.launch]` overrides a setting for one side.
 Every difference between sides is printed in the plan under "sides differ in" and recorded.
-A setting a kind of side cannot honour is refused, never dropped: `memory`, `mounts` and
+A setting a kind of side cannot honor is refused, never dropped: `memory`, `mounts` and
 `network` on command and Python environment sides.
 
 | Key | Default | Meaning |

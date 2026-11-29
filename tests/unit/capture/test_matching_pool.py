@@ -1283,7 +1283,7 @@ _ROUNDS = [
     "s\tnew\t3\tc\t119",
 ]
 _MARKED_RUN = _text("## host", *_ROUNDS)
-# The same rounds labelled 4, 5 and 6.
+# The same rounds labeled 4, 5 and 6.
 _MARKED_RELABELLED = _text(
     "## host",
     *[

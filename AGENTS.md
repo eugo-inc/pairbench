@@ -50,7 +50,7 @@ an external program, a container engine or a GPU skip visibly and say what they 
 
 ## Rules
 
-1. Every source file starts with the licence header:
+1. Every source file starts with the license header:
    `# SPDX-License-Identifier: Apache-2.0` and `# Copyright (c) 2026, Eugo, Inc.`
 2. Fixtures are synthetic, or from a real run of a public tool on a public image, and each has
    a `*.provenance.json` sidecar written by a generator under `tests/fixtures/_gen/`.

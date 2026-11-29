@@ -129,7 +129,7 @@ CRATES_HEADING = "| Crate and version |"
 # What the programs name that is no crate of the lock file: the compiler and its standard
 # library, and the tools in their producers section.
 SEARCH_PROGRAM_TOOLS = ("rustc", "std", "walrus", "wasm-bindgen")
-# The crates compiled into the search programs, each with its version and the licence its own
+# The crates compiled into the search programs, each with its version and the license its own
 # Cargo.toml.orig states at that version. They are the crates Pagefind's own crate
 # ``pagefind_web`` depends on for the WebAssembly target, as Pagefind 1.6.0 gives them in
 # https://github.com/Pagefind/pagefind/blob/v1.6.0/pagefind_web/Cargo.toml and
@@ -165,7 +165,7 @@ COMPILED_CRATES = {
     "wasm-bindgen-shared": ("0.2.129", "MIT OR Apache-2.0"),
     "write-json": ("0.1.4", "MIT OR Apache-2.0"),
 }
-# Where a crate's licence is read: its Cargo.toml.orig as published at that version.
+# Where a crate's license is read: its Cargo.toml.orig as published at that version.
 CRATE_SOURCE = "<https://docs.rs/crate/{name}/{version}/source/Cargo.toml.orig>"
 # Pagefind builds the programs with -Z build-std=panic_abort,std
 # (https://github.com/Pagefind/pagefind/blob/v1.6.0/pagefind_web/local_build.sh) and no
@@ -195,7 +195,7 @@ STD_KEPT = (
     "A crate compiled in is listed even where the files do not show that the programs keep any "
     "of its code."
 )
-# Snowball writes the stemmer's word tables; its licence is in its COPYING file at
+# Snowball writes the stemmer's word tables; its license is in its COPYING file at
 # the release the generated files name ("Generated from english.sbl by Snowball 3.0.0").
 SNOWBALL_COPYING = "<https://github.com/snowballstem/snowball/blob/v3.0.0/COPYING>"
 STEMMER_NOTICES = "<https://docs.rs/crate/pagefind_stem/1.0.0/source/src/lib.rs>"

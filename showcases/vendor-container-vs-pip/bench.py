@@ -3,7 +3,7 @@
 """PyTorch operations on one GPU, each printed as one ``lines`` case.
 
 Each case is the median of seven timed calls, after three untimed calls. The
-GPU is synchronised before the clock is read at the start and at the end, so
+GPU is synchronized before the clock is read at the start and at the end, so
 each value covers the queued work to its end. TF32 is turned off for matrix
 products and convolutions on both sides. With ``PAIRBENCH_WORK_FACTOR=N``
 each timed call runs the operation N times.

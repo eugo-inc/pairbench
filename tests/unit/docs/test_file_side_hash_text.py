@@ -7,7 +7,7 @@ is, and its fingerprint covers those hashes and the absolute path of each file. 
 result file holds, such as a password in a case id that the results show hidden, is in both, and
 the same files in two folders give two fingerprints. The security policy says so where it says
 what results may hold and under the known limits of the hashes, and the results reference and the
-config page say so where they say the hashes hide the recognised secret forms. The rows below
+config page say so where they say the hashes hide the recognized secret forms. The rows below
 check what the pages say against the code with two made-up hyperfine exports.
 """
 
@@ -46,7 +46,7 @@ SECURITY_LIMIT = (
     "writes into its result files, as hyperfine's `--command-name` gives a case a name of your "
     "choosing."
 )
-# The results reference, after it says the hashes hide the recognised secret forms.
+# The results reference, after it says the hashes hide the recognized secret forms.
 RESULTS_EXCEPTION = (
     "A file side is the exception: its `files_sha256` and its fingerprint cover each result file "
     "as it is, a secret in a case id included, and its fingerprint covers the absolute path of "

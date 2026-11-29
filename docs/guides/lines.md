@@ -29,8 +29,8 @@ Every other line of the output is ignored.
 
 A launch is refused as unreadable (`E_LAUNCH_FAILED`) when it prints no such line at all, a
 line whose JSON does not parse or is no object, a key other than the four above, the same
-case twice, or a value that is not a finite number. A misspelt key is refused rather than
-ignored, because a misspelt `better` would turn a verdict around.
+case twice, or a value that is not a finite number. A misspelled key is refused rather than
+ignored, because a misspelled `better` would turn a verdict around.
 
 ## Example
 

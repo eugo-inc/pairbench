@@ -1757,7 +1757,7 @@ def test_the_fixture_writer_refuses_a_third_benchmark_with_zero_states(tmp_path:
 
 
 # NVBench's own summary texts kept word for word in the fixture, under the
-# NVBench program in the notices, with the licence NVBench's repository states.
+# NVBench program in the notices, with the license NVBench's repository states.
 NVBENCH_ROW = (
     "| NVBench | the `nvbench` driver reads its JSON output | Apache-2.0 with LLVM exceptions "
     "| <https://github.com/NVIDIA/nvbench> |"

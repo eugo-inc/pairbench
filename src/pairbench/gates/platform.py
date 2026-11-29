@@ -29,7 +29,7 @@ from pairbench.model import GateRecord, GateStatus
 
 System = Literal["linux", "darwin", "other"]
 
-# Where a check runs, as the columns of the behaviour table name it.
+# Where a check runs, as the columns of the behavior table name it.
 WHERE_HOST: Final = "linux_host"
 WHERE_CONTAINER: Final = "container"
 WHERE_MACOS: Final = "macos"
@@ -41,7 +41,7 @@ WHERE_OTHER: Final = "other"
 BEHAVIOUR: Final[Mapping[str, Mapping[str, str]]] = {
     "quiet": {
         WHERE_HOST: "full",
-        WHERE_CONTAINER: "machine-wide view, labelled",
+        WHERE_CONTAINER: "machine-wide view, labeled",
         WHERE_MACOS: "load average only, degraded",
         WHERE_CI: "recorded; not waited on unless asked",
         WHERE_OTHER: "unavailable",
@@ -56,7 +56,7 @@ BEHAVIOUR: Final[Mapping[str, Mapping[str, str]]] = {
     "census": {
         WHERE_HOST: "full",
         WHERE_CONTAINER: "unavailable without the engine socket",
-        WHERE_MACOS: "scoped to the engine's virtual machine, labelled",
+        WHERE_MACOS: "scoped to the engine's virtual machine, labeled",
         WHERE_CI: "full",
         WHERE_OTHER: "unavailable",
     },
@@ -101,7 +101,7 @@ class Platform:
 
     @property
     def where(self) -> str:
-        """The column of the behaviour table this platform falls under.
+        """The column of the behavior table this platform falls under.
 
         A platform other than Linux and macOS comes first, then macOS, then
         inside a container, then an automated pipeline, then a Linux host.

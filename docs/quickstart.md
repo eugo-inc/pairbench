@@ -92,7 +92,7 @@ the results into a document.
    - **footer**: the rounds, the rule, the machine state, the baseline and the positive control.
 
    The run folder, `pairbench-runs/<time>-<id>/`, holds `capture.jsonl` (the raw record),
-   `results.json` (the analysed document), `results.md`, `plan.tsv`, `report.html`, `artifacts/`
+   `results.json` (the analyzed document), `results.md`, `plan.tsv`, `report.html`, `artifacts/`
    (what each launch printed and the files its tool wrote), and, when the explain step ran,
    `diagnostics.json` and `profiles/`.
 

@@ -2,7 +2,7 @@
 # Copyright (c) 2026, Eugo, Inc.
 """Sides that differ only in a secret the tool hides have one fingerprint.
 
-The fingerprint is taken with every recognised secret form hidden, so two
+The fingerprint is taken with every recognized secret form hidden, so two
 command sides that differ only in a password after ``--password`` are the
 same side to ``plan`` and ``run``: ``E_SAME_SIDE``. Sides that differ in a
 path or an ordinary value are two sides. ``run``, ``compare`` and the explain

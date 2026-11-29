@@ -23,7 +23,7 @@ characters that would let a name read as a reference (``=``, ``(``, ``)``
 and ``@``); a character XML cannot hold becomes U+FFFD.
 
 The difference graph shows the subject's stacks: the subject sets the
-widths. Each frame is coloured by the change in its share of samples, the
+widths. Each frame is colored by the change in its share of samples, the
 subject's share minus the baseline's share of the same stack prefix: red
 where the subject has the larger share, blue where the baseline has it,
 paler for a smaller change. The text shown for a frame gives both shares.
@@ -87,7 +87,7 @@ def fit(name: str, width: float) -> str:
 
 
 def fill_of(name: str) -> str:
-    """Return the colour of a frame of the plain graph: a warm colour fixed by the name."""
+    """Return the color of a frame of the plain graph: a warm color fixed by the name."""
     value = zlib.crc32(name.encode("utf-8", "surrogatepass"))
     red = 200 + value % 56
     green = 90 + (value >> 8) % 140
@@ -96,11 +96,11 @@ def fill_of(name: str) -> str:
 
 
 def change_fill(change: float, largest: float) -> str:
-    """Return the colour of a frame of the difference graph for a change in share.
+    """Return the color of a frame of the difference graph for a change in share.
 
     Red where the subject has the larger share, blue where the baseline has
-    it, grey for no change; the larger the change against the largest change
-    of the graph, the stronger the colour.
+    it, gray for no change; the larger the change against the largest change
+    of the graph, the stronger the color.
     """
     strength = min(1.0, abs(change) / largest) if largest > 0 else 0.0
     pale = round(235 - 180 * strength)
@@ -359,15 +359,15 @@ def flame_diff_svg(
     """Return the difference graph of a subject against the baseline as the text of an SVG file.
 
     Both sides' stacks come from the same instrument. The subject's stacks
-    set the widths; a frame's colour is the change in its share of samples.
+    set the widths; a frame's color is the change in its share of samples.
     """
     own, other = _tree(subject_stacks), _tree(baseline_stacks)
     body = _header(f"Difference graph of side {subject} against side {baseline}", instrument)
     legend = [
         f"Widths are the samples of {subject}. Red: the frame has a larger share of samples "
         f"on {subject} than on {baseline}.",
-        f"Blue: the frame has a larger share of samples on {baseline}. Grey: the same share. "
-        "A paler colour is a smaller change.",
+        f"Blue: the frame has a larger share of samples on {baseline}. Gray: the same share. "
+        "A paler color is a smaller change.",
     ]
     y = TOP
     if own.count:

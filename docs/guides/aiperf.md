@@ -40,7 +40,7 @@ with `E_USAGE`.
 ## What it reads
 
 Each level's `profile_export.jsonl`, one JSON object per line: the records whose
-`metadata.benchmark_phase` is `profiling`, that were not cancelled and carry no error. Each
+`metadata.benchmark_phase` is `profiling`, that were not canceled and carry no error. Each
 gives a time to first token, an inter-token latency, its output tokens and its start and end.
 A level without the per-request file falls back to AIPerf's own summary, with the reducer
 `tool_summary`.

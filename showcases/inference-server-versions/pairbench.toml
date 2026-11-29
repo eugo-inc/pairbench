@@ -1,5 +1,5 @@
 # Two release tags of the vLLM OpenAI-compatible server image, one small model
-# under the Apache-2.0 licence, and GuideLLM as the load tool. run.sh downloads
+# under the Apache-2.0 license, and GuideLLM as the load tool. run.sh downloads
 # the model once into models/ and mounts that folder at /models, read-only.
 
 [workload]

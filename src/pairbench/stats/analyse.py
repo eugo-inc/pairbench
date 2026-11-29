@@ -624,7 +624,7 @@ def _named_alike(captures: Sequence[Capture]) -> tuple[Capture, ...]:
                     "E_USAGE",
                     f"two different cases of the captures {known[1]} and {capture.capture_id} "
                     f"would have the name {name!r} in the pool: the marks pairbench adds to names "
-                    "whose cut dropped words clash; analyse the captures apart",
+                    "whose cut dropped words clash; analyze the captures apart",
                 )
     return named
 
@@ -759,7 +759,7 @@ def _check_complete(capture: Capture, allow_incomplete: bool, notes: list[Note])
         Note(
             code=NOTE_ALLOW_INCOMPLETE,
             message=f"the capture {capture.capture_id} {why}; its complete rounds were "
-            "analysed because incomplete captures were allowed",
+            "analyzed because incomplete captures were allowed",
         )
     )
 
@@ -921,7 +921,7 @@ def _analysed_rounds(captures: Sequence[Capture], rounds: Sequence[int] | None) 
 def _check_grid(capture: Capture, notes: list[Note]) -> int:
     """Refuse a grid of rounds and entries that does not match the lineup.
 
-    Returns the number of rounds analysed. A capture that did not complete
+    Returns the number of rounds analyzed. A capture that did not complete
     loses the rounds ``_kept_rounds`` does not keep, loudly.
     """
     lineup = capture.lineup
@@ -1338,7 +1338,7 @@ def _include_image_refs(capture: Capture) -> bool:
 
 
 def _run_info(captures: Sequence[Capture], rounds: Sequence[int] | None = None) -> RunInfo:
-    """The run entry; each capture's ``rounds`` is the number of rounds analysed."""
+    """The run entry; each capture's ``rounds`` is the number of rounds analyzed."""
     if not captures:
         return RunInfo(id="no-capture", started_at=None, finished_at=None, captures=())
     first, last = captures[0], captures[-1]
@@ -1487,7 +1487,7 @@ def _undecided_in(capture: Capture, rounds: int) -> int:
 
 
 def _undecided(captures: Sequence[Capture], rounds: Sequence[int] | None) -> int:
-    """The launches the busy-core witness could not judge, in the rounds analysed.
+    """The launches the busy-core witness could not judge, in the rounds analyzed.
 
     A round an analysis leaves out, as a torn last round, is not counted.
     """
@@ -1507,7 +1507,7 @@ def _machine_state(
 ) -> MachineState:
     """The state of the machine during the run.
 
-    It is busy when a check failed or more than half the analysed rounds
+    It is busy when a check failed or more than half the analyzed rounds
     were set aside; quiet when at least one check ran, every check passed
     and the busy-core witness judged every launch; unknown otherwise. A
     launch the witness could not judge does not mark its round as disturbed
@@ -1553,7 +1553,7 @@ def _machine_state(
 
 
 def _undecided_notes(captures: Sequence[Capture], rounds: Sequence[int]) -> list[Note]:
-    """One note when the busy-core witness could not judge a launch of the rounds analysed.
+    """One note when the busy-core witness could not judge a launch of the rounds analyzed.
 
     None when a capture already holds that note, as a run writes it.
     """
@@ -1752,7 +1752,7 @@ def _twin_plain(family_size: int) -> str:
 def _given(captures: Iterable[Capture], rule: Rule, floors: Floors | None) -> tuple[Capture, ...]:
     given = tuple(captures)
     if not given:
-        raise Refusal("E_USAGE", "there is no capture to analyse")
+        raise Refusal("E_USAGE", "there is no capture to analyze")
     if any(not isinstance(c, Capture) for c in given):
         raise Refusal("E_USAGE", "analyse takes captures")
     if not isinstance(rule, Rule):
@@ -1772,10 +1772,10 @@ def analyse_captures(
     allow_mixed_machines: bool = False,
     assume_interleaved: bool = False,
 ) -> Results:
-    """Analyse one capture, or pool several, into the results document.
+    """Analyze one capture, or pool several, into the results document.
 
     Raises ``Refusal`` for every refusal of a whole analysis, with exit code 6
-    for a capture that cannot be analysed and 2 for a call that is invalid.
+    for a capture that cannot be analyzed and 2 for a call that is invalid.
     """
     given = _given(captures, rule, floors)
     notes: list[Note] = []

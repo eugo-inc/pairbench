@@ -70,7 +70,7 @@ class NsightProfiler:
         return (
             f"{self.name}: pairbench does not include, download or redistribute "
             f"{self.title}; it runs the copy you installed. Your use of it, and what "
-            "you may publish from its output, is governed by the licence you accepted with it."
+            "you may publish from its output, is governed by the license you accepted with it."
         )
 
     def find(self) -> str | None:

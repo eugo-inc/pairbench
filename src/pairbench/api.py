@@ -149,7 +149,7 @@ USAGE_KEYS: Final[tuple[str, ...]] = (
 )
 
 # The variable a launch of the positive control carries under ``factor``: a
-# workload that honours it does twice the work inside its own timing.
+# workload that honors it does twice the work inside its own timing.
 WORK_FACTOR_VARIABLE: Final = "PAIRBENCH_WORK_FACTOR"
 WORK_FACTOR: Final = "2"
 # The variable that pads the environment of a launch when its size is varied.
@@ -1513,7 +1513,7 @@ class ResolvedSide(Protocol):
       started by image ID with pulling disabled, named with
       ``container_name`` and has the artifact folder mounted at
       ``ARTIFACTS_IN_CONTAINER``. Values of ``env_pass`` variables are
-      forwarded and never recorded. A setting the kind cannot honour is
+      forwarded and never recorded. A setting the kind cannot honor is
       refused with ``E_ENGINE_UNSUPPORTED``, never dropped;
     * a non-zero exit or a timeout is reported in the outcome, not raised:
       the runner decides what a failed launch means;
@@ -1628,7 +1628,7 @@ class SideKind(Protocol):
       It finds the engine with ``find_engine``, not ``choose_engine``;
     * an executable, an interpreter, an environment or a result file that
       does not exist: refused with ``E_SIDE_UNRESOLVED``;
-    * a launch setting the kind cannot honour: refused with
+    * a launch setting the kind cannot honor: refused with
       ``E_ENGINE_UNSUPPORTED``;
     * a side that exists but whose identity cannot be read, such as an
       interpreter that gives no version: refused with
@@ -2590,7 +2590,7 @@ class OpenExplain(Protocol):
 class ExplainRun(Protocol):
     """``pairbench.diagnose.explain:explain_run``. Runs the explain step of one run.
 
-    ``results`` is the analysed run and ``out`` its run folder. The step
+    ``results`` is the analyzed run and ``out`` its run folder. The step
     launches each subject and the baseline again under the instruments,
     through the session of ``OpenExplain``, and never a twin or the positive
     control. It writes ``diagnostics.json`` and the files under

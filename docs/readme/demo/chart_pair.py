@@ -5,7 +5,7 @@
     python3 chart_pair.py RUN/charts/verdict.svg docs/readme
 
 The light file is the chart as ``pairbench run`` drew it, byte for byte. The dark file is the
-same chart with each colour replaced by one from a fixed map, and a default fill for text,
+same chart with each color replaced by one from a fixed map, and a default fill for text,
 which the drawn chart leaves black.
 """
 
@@ -15,7 +15,7 @@ import re
 import sys
 from pathlib import Path
 
-# Each colour the chart is drawn with, and its colour on a dark page. The outcome colours
+# Each color the chart is drawn with, and its color on a dark page. The outcome colors
 # keep their hue and are lightened where they would read too dark.
 DARK = {
     "#ffffff": "#0d1117",
@@ -35,7 +35,7 @@ COLOUR = re.compile("|".join(DARK))
 
 
 def dark(light: str) -> str:
-    """The dark form of a chart's SVG text: every colour mapped in one pass."""
+    """The dark form of a chart's SVG text: every color mapped in one pass."""
     text = COLOUR.sub(lambda found: DARK[found.group(0)], light)
     return text.replace("<defs>", f"<defs>\n  {TEXT_FILL}", 1)
 

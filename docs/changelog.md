@@ -105,7 +105,7 @@ it, and a matching reading mode of the text format, from Python and from
   refusal names the first pair of runs, in index order, that is a copy.
 - **Comparing with the matching mode**:
   `pairbench compare --matching --subject NAME --baseline NAME` reads every text capture file
-  it is given as one text in the matching mode, runs the pool checks of that mode, and analyses
+  it is given as one text in the matching mode, runs the pool checks of that mode, and analyzes
   the two-sided view of the two sides as one capture. A refusal of a pool check, a view
   without a round that holds both sides, refused with `E_GRID`, and a view whose two sides
   ran in one order in every paired round, refused by the analysis with `E_ORDER_NOT_VARIED`,
@@ -309,7 +309,7 @@ The first release.
   rounds that can only downgrade a verdict.
 - **Drivers**: `wall`, `lines`, `gbench`, `nvbench`, `pytest-benchmark`,
   `hyperfine`, `perf`, `llama-bench`, `guidellm`, `aiperf` and `vllm-bench` (experimental).
-- **Energy**: GPU power sampling and energy per token, labelled as GPU-only.
+- **Energy**: GPU power sampling and energy per token, labeled as GPU-only.
 - **Diagnostics**: resource figures for every launch, an explain step with counters and
   sampled stacks, and interactive flame graphs written by the package itself.
 - **Outputs**: `results.json`, meant to be shared, with the known limits the

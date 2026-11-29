@@ -330,7 +330,7 @@ same way, as is one with a part that is a link leading to no folder.
 ### `PAIRBENCH_NEIGHBOUR_LOOPS`
 
 Defined by pairbench.
-How many busy loops the neighbour container of the noisy neighbour showcase runs. `1` when
+How many busy loops the neighbor container of the noisy neighbor showcase runs. `1` when
 unset.
 
 ### `PAIRBENCH_TEST_GPU`

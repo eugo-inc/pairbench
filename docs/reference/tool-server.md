@@ -47,7 +47,7 @@ None of these messages shows a path.
 | `run_cancel` | `handle` | interrupts a run as Ctrl-C does: the current launch is torn down, the capture is marked interrupted, the exit code is 130 |
 | `results` | `path`, `case`, `subject` | a results document (`results.json` or its run folder), or the comparisons of one case; a name given without its mark gives those of every case that name shows with a mark |
 | `diagnostics` | `path`, `findings_only` | a diagnostics document, or only its findings |
-| `compare` | `captures`, `reader`, `sides`, `driver`, `levels`, `baseline`, `rule`, `out`, `allow_incomplete`, `allow_mixed_machines`, `assume_interleaved` | analyse existing captures or result files of other tools; `levels` names the load level of serving result files |
+| `compare` | `captures`, `reader`, `sides`, `driver`, `levels`, `baseline`, `rule`, `out`, `allow_incomplete`, `allow_mixed_machines`, `assume_interleaved` | analyze existing captures or result files of other tools; `levels` names the load level of serving result files |
 | `explain` | `term`, or `results`, `case`, `subject` | a plain-language explanation of a term, or of the comparisons of one case; a name given without its mark explains those of every case that name shows with a mark |
 | `fill` | `template`, `results`, `output`, `check` | fill a document's figure tokens; without `output` the text is returned |
 | `selftest` | none | run the known answers and the controls; launches nothing |
