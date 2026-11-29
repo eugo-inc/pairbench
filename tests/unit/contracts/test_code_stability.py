@@ -354,14 +354,12 @@ def test_the_changelog_is_read_by_the_rule_and_its_newest_entry_is_this_release(
     entry = newest_entry(_real_changelog())
     assert entry is not None
     assert entry[0] == _version(pairbench.__version__)
-    assert "`run_status` and `run_cancel` take the state of a run" in entry[1]
+    assert "`pairbench.analyse` is now `pairbench.analyze`" in entry[1]
     assert "## " not in entry[1]
 
 
 # The real changelog with one more line in its newest entry, after the line that ends it.
-REAL_LAST_LINE = (
-    "- **Unchanged**: the text codes, the results format and the command line are as in 0.3.0.\n"
-)
+REAL_LAST_LINE = "  in 0.3.1.\n"
 
 
 def _real_with(line: str) -> str:

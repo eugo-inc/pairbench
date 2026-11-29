@@ -6,6 +6,27 @@ description: "What each release of pairbench added and changed, newest first."
 
 This page lists what each release of pairbench added and changed, newest first.
 
+## 0.4.0
+
+`analyze` in place of `analyse`, the pages, docstrings, help and messages in American English,
+and a type check that passes on macOS.
+
+- **Breaking, `analyse` renamed to `analyze`**: `pairbench.analyse` is now `pairbench.analyze`,
+  the module `pairbench.stats.analyse` is `pairbench.stats.analyze`, and its
+  `analyse_captures` and `AnalyseCaptures` are `analyze_captures` and `AnalyzeCaptures`. The
+  old names are gone, with no alias. To migrate, call `pairbench.analyze` with the same
+  arguments, imported as `from pairbench import analyze`.
+- **American English**: the pages, the README, docstrings, help text and messages are written
+  in American English, such as color, behavior, license, neighbor and recognize. The text
+  codes and the exit codes are unchanged, but the text of some messages changed, so a script
+  that matches the old text of a message must match the new one.
+- **Fixed**: the type check passes on macOS, where Python has no calls to read or set the CPUs
+  of a process. The host process seam reaches those calls only where the platform has them,
+  and a pin that reaches it on a platform without them is refused as CPUs that cannot be
+  pinned, not stopped by an error from Python.
+- **Unchanged**: the text codes, the results format and the commands and their options are as
+  in 0.3.1.
+
 ## 0.3.1
 
 The pages of earlier versions kept on the documentation site, with a version picker on every

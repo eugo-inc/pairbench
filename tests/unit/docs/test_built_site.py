@@ -57,7 +57,7 @@ REPO = Path(__file__).resolve().parents[3]
 ROOT = "https://eugo.io/docs/pairbench/"
 BASE = "/docs/pairbench/"
 LATEST = f"{ROOT}latest/"
-FOLDER = "0.3"
+FOLDER = "0.4"
 # The release's own folder, beside the folder of its minor version.
 RELEASE = TOOL_VERSION
 BUILD_TIMEOUT_S = 600
