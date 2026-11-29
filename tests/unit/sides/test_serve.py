@@ -66,7 +66,7 @@ from pairbench.sides.serve import (
 )
 
 FAKE_SERVER = r"""
-import json, os, signal, subprocess, sys, time
+import json, os, signal, socketserver, subprocess, sys, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 port = int(sys.argv[1])
@@ -152,7 +152,16 @@ class Handler(BaseHTTPRequestHandler):
         self.send(200, text, "text/event-stream")
 
 
-ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()
+class Server(ThreadingHTTPServer):
+    def server_bind(self):
+        # HTTPServer.server_bind also looks the address up by name (socket.getfqdn), and that
+        # lookup can wait tens of seconds on a machine whose resolver has no quick answer for
+        # the loopback address, as on macOS; the handler never uses the name.
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
+
+Server(("127.0.0.1", port), Handler).serve_forever()
 """
 
 # Start-up lines of the server, matching the built-in phase patterns.
