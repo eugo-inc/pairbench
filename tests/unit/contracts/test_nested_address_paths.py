@@ -720,8 +720,9 @@ def test_a_random_looking_folder_of_a_nested_path_is_hidden_in_the_command_and_t
 # The lengths timed: one address of each shape, and one eight times as long.
 SHORT = 16_000
 LONG = 128_000
-# The longest one cleaner may take on the long address, in seconds of CPU.
-LONG_LIMIT_S = 1.0
+# A try that takes longer than this, in seconds of CPU, is the last try of a call: no other
+# try comes near it, and the best is then that try.
+LAST_TRY_S = 4.0
 # How many times as long the long address may take as the short one: eight times as long is
 # in proportion, and sixty-four times would be the square.
 RATIO_LIMIT = 24.0
@@ -786,12 +787,11 @@ def test_a_long_address_with_nested_paths_is_cleaned_in_proportion_to_its_length
     name: str, shape: str, cpu_times: Callable[..., list[tuple[float, str]]]
 ) -> None:
     (short, short_shown), (long, long_shown) = _shaped(shape, SHORT), _shaped(shape, LONG)
-    answers = cpu_times([(name, short), (name, long)], TRIES, 4 * LONG_LIMIT_S, TIME_LIMIT_S)
+    answers = cpu_times([(name, short), (name, long)], TRIES, LAST_TRY_S, TIME_LIMIT_S)
     (short_s, short_text), (long_s, long_text) = answers
 
     assert short_text == _expected(name, short_shown)
     assert long_text == _expected(name, long_shown)
-    assert long_s < LONG_LIMIT_S
     assert long_s / max(short_s, TIMER_GRAIN_S) < RATIO_LIMIT
 
 
@@ -802,12 +802,11 @@ def test_a_long_relative_path_with_absolute_paths_in_it_is_cleaned_in_proportion
 ) -> None:
     before, piece = INSIDE_SHAPES[outer]
     short, long = (before + piece * ((n - len(before)) // len(piece)) for n in (SHORT, LONG))
-    answers = cpu_times([(name, short), (name, long)], TRIES, 4 * LONG_LIMIT_S, TIME_LIMIT_S)
+    answers = cpu_times([(name, short), (name, long)], TRIES, LAST_TRY_S, TIME_LIMIT_S)
     (short_s, short_text), (long_s, long_text) = answers
 
     assert short_text == _expected(name, before + "a/../b:/d=")
     assert long_text == _expected(name, before + "a/../b:/d=")
-    assert long_s < LONG_LIMIT_S
     assert long_s / max(short_s, TIMER_GRAIN_S) < RATIO_LIMIT
 
 
@@ -823,10 +822,9 @@ def test_a_long_case_id_with_query_parameters_cut_whole_is_cleaned_in_proportion
     piece, cut = CASE_WHOLE_PIECE
     short, long = (piece * (n // len(piece)) for n in (SHORT, LONG))
     calls = [("public_case", short), ("public_case", long)]
-    answers = cpu_times(calls, TRIES, 4 * LONG_LIMIT_S, TIME_LIMIT_S)
+    answers = cpu_times(calls, TRIES, LAST_TRY_S, TIME_LIMIT_S)
     (short_s, short_text), (long_s, long_text) = answers
 
     assert short_text == cut * (SHORT // len(piece))
     assert long_text == cut * (LONG // len(piece))
-    assert long_s < LONG_LIMIT_S
     assert long_s / max(short_s, TIMER_GRAIN_S) < RATIO_LIMIT
