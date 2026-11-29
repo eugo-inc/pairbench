@@ -1213,6 +1213,10 @@ def test_a_host_launch_reports_the_server_s_cpu_time_and_first_process(
     assert outcome.timing[api.TIMING_LAUNCH_S] >= outcome.timing[api.TIMING_RUN_S] > 0.0
 
 
+# The session's figures are read from /proc, which macOS does not have.
+@pytest.mark.skipif(
+    not Path("/proc/self/stat").is_file(), reason="needs /proc, where the session's figures are"
+)
 def test_a_host_launch_gives_the_session_s_figures_of_the_load_phase(
     script: Path, tmp_path: Path
 ) -> None:
@@ -1226,6 +1230,19 @@ def test_a_host_launch_gives_the_session_s_figures_of_the_load_phase(
         "ctx_involuntary",
     }
     assert "rss_peak_bytes" not in outcome.usage
+
+
+def test_a_host_launch_where_proc_cannot_be_read_gives_no_session_figures(
+    script: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    missing = tmp_path / "no-proc"
+    real = serve.session_figures
+    monkeypatch.setattr(serve, "session_figures", lambda session: real(session, missing))
+    side, _port = host_side(script, {})
+    outcome = host_kind().resolve(side, ctx()).launch(request(tmp_path, load=Load()))
+    assert outcome.rc == 0
+    assert set(outcome.timing) == {"run_s", "launch_s"}
+    assert outcome.usage == {}
 
 
 def test_a_server_command_that_cannot_start_reports_127(script: Path, tmp_path: Path) -> None:
