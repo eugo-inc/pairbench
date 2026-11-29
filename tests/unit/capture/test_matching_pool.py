@@ -24,7 +24,7 @@ from pairbench.capture.matching import MatchingRead, MatchingRow, MatchingRun, P
 from pairbench.capture.text import TextReader
 from pairbench.errors import Refusal
 from pairbench.model import round_numbers
-from pairbench.stats.analyse import _rows
+from pairbench.stats.analyze import _rows
 
 EXIT_ANALYSIS = 6
 EXIT_USAGE = 2

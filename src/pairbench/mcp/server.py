@@ -1016,7 +1016,7 @@ class ToolServer:
             folder = Path(out) if out else None
         write_results: WriteResults = delegate("write_results")
         try:
-            analysed = pairbench.analyse(
+            analyzed = pairbench.analyze(
                 found,
                 rule=rule or "strict",
                 baseline=chosen_baseline,
@@ -1030,9 +1030,9 @@ class ToolServer:
             raise
         answer: dict[str, Any] = {}
         if folder is not None:
-            analysed = write_results(analysed, folder)
+            analyzed = write_results(analyzed, folder)
             answer["folder"] = str(folder)
-        answer["results"] = json.loads(pairbench.render(analysed, "json"))
+        answer["results"] = json.loads(pairbench.render(analyzed, "json"))
         return answer
 
     def explain(

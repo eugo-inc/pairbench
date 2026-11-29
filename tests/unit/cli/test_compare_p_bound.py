@@ -71,7 +71,7 @@ def drifting_twin(entry: str, case: str, round_: int, u: float) -> float:
 
 
 def test_the_note_of_a_twin_that_differs_says_the_bound() -> None:
-    results = pairbench.analyse(synthetic_capture(drifting_twin, rounds=ROUNDS))
+    results = pairbench.analyze(synthetic_capture(drifting_twin, rounds=ROUNDS))
     notes = [n.message for n in results.notes if n.code == NOTE_TWIN_DIFFERS]
     assert len(notes) == 2
     words = (

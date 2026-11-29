@@ -264,7 +264,7 @@ def test_a_control_whose_shell_is_refused_its_output_file_stops_and_the_rounds_c
     for name in ("new", "new~same", "old", "old~same"):
         rounds = [x.round for x in capture.launches if x.phase == "round" and x.name == name]
         assert rounds == list(range(1, 9))
-    results = pairbench.analyse(capture)
+    results = pairbench.analyze(capture)
     assert results.controls.positive.status == "not_run"
     assert results.controls.positive.entry == "old~twice"
     assert [n.message for n in results.notes if n.code == NOTE_CONTROL_NOT_JUDGED] == [
@@ -312,7 +312,7 @@ def test_a_control_refused_without_naming_its_file_stops_the_run_and_compare_nam
         "primary case has the 6 paired rounds of the control and the baseline that judging "
         "it needs"
     )
-    results = pairbench.analyse(pairbench.load_capture(capture), allow_incomplete=True)
+    results = pairbench.analyze(pairbench.load_capture(capture), allow_incomplete=True)
     assert results.controls.positive.status == "not_run"
     assert results.controls.positive.entry == "old~twice"
     assert [n.message for n in results.notes if n.code == NOTE_CONTROL_NOT_JUDGED] == [expected]

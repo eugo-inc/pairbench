@@ -18,7 +18,7 @@ import pytest
 import pairbench
 from pairbench.errors import Refusal
 from pairbench.model import STRICT, Capture, CpuRecord, Source
-from pairbench.stats.analyse import analyse_captures
+from pairbench.stats.analyze import analyze_captures
 from pairbench.stats.selftest import MATMUL, synthetic_capture
 
 
@@ -139,7 +139,7 @@ FIRST_CODE: dict[str, str] = {
 
 def _raised(captures: Sequence[Capture]) -> Refusal:
     with pytest.raises(Refusal) as caught:
-        analyse_captures(tuple(captures), rule=STRICT)
+        analyze_captures(tuple(captures), rule=STRICT)
     return caught.value
 
 
@@ -270,7 +270,7 @@ def test_an_incomplete_capture_is_refused_by_the_analysis_before_the_later_check
         "the capture synthetic-b has no end record",
     )
     with pytest.raises(Refusal) as caught:
-        analyse_captures((a, b), rule=STRICT, allow_incomplete=True)
+        analyze_captures((a, b), rule=STRICT, allow_incomplete=True)
     assert _shape(found[0]) == _shape(caught.value)
 
 

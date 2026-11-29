@@ -60,7 +60,7 @@ def _reload(path: Path, data: bytes) -> Capture:
 
 def _refusal(capture: Capture) -> Refusal:
     with pytest.raises(Refusal) as caught:
-        pairbench.analyse(capture)
+        pairbench.analyze(capture)
     return caught.value
 
 
@@ -72,7 +72,7 @@ def test_a_complete_capture_written_from_its_records_reads_back_complete(tmp_pat
     assert back.end.status == "complete"
     assert back.end.rounds_completed == ROUNDS
     assert back.source is not None and back.source.torn is False
-    assert pairbench.analyse(back).comparisons == pairbench.analyse(capture).comparisons
+    assert pairbench.analyze(back).comparisons == pairbench.analyze(capture).comparisons
 
 
 def test_to_jsonl_gives_the_bytes_of_the_records_and_reads_back_complete(tmp_path: Path) -> None:
@@ -180,7 +180,7 @@ def test_a_capture_pooled_with_its_reloaded_copy_is_refused(tmp_path: Path) -> N
         ("E_POOL_SAME", EXIT_ANALYSIS, f"the capture {capture.capture_id} is given twice")
     ]
     with pytest.raises(Refusal) as caught:
-        pairbench.analyse([capture, back])
+        pairbench.analyze([capture, back])
     assert (caught.value.code, caught.value.message) == (
         "E_POOL_SAME",
         f"the capture {capture.capture_id} is given twice",

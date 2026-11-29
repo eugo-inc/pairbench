@@ -71,7 +71,7 @@ def test_a_control_that_raises_is_reported_failed_and_the_self_test_goes_on(
     def broken(*args: object, **kwargs: object) -> object:
         raise ValueError("x")
 
-    monkeypatch.setattr(selftest, "analyse_captures", broken)
+    monkeypatch.setattr(selftest, "analyze_captures", broken)
     results = run_selftest()
     by_id = {r.id: r for r in results}
     assert tuple(by_id) == IDS

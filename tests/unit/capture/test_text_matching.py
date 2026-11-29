@@ -413,7 +413,7 @@ def test_a_round_whose_cells_come_from_rows_of_two_orders_has_no_order() -> None
         **dict.fromkeys(range(7, 13), (1, 2)),
     }
     with pytest.raises(Refusal) as caught:
-        pairbench.analyse(capture, floors=pairbench.Floors(0.01))
+        pairbench.analyze(capture, floors=pairbench.Floors(0.01))
     assert (caught.value.code, caught.value.exit_code) == ("E_ORDER_NOT_VARIED", 6)
     assert caught.value.message == "new ran before old in every one of 6 rounds"
 
@@ -426,7 +426,7 @@ def test_a_reversed_pass_cut_inside_a_round_leaves_that_round_without_an_order()
         6: (None, None),
         **dict.fromkeys(range(7, 13), (1, 2)),
     }
-    results = pairbench.analyse(capture, floors=pairbench.Floors(0.01))
+    results = pairbench.analyze(capture, floors=pairbench.Floors(0.01))
     graded = [(c.case, c.outcome, "order_not_recorded" in c.reasons) for c in results.comparisons]
     assert graded == [("c1", "no_verdict", True), ("c2", "no_verdict", True)]
 
@@ -438,7 +438,7 @@ def test_a_round_whose_cells_all_come_from_one_pass_keeps_that_order() -> None:
         **dict.fromkeys(range(1, 7), (2, 1)),
         **dict.fromkeys(range(7, 13), (1, 2)),
     }
-    results = pairbench.analyse(capture, floors=pairbench.Floors(0.01))
+    results = pairbench.analyze(capture, floors=pairbench.Floors(0.01))
     assert [(c.case, c.outcome, c.order_split) for c in results.comparisons] == [
         ("c1", "better", (6, 6)),
         ("c2", "better", (6, 6)),
@@ -852,10 +852,10 @@ def _rounds(count: int, *, nan_round: int | None = None) -> str:
     return text(*lines)
 
 
-def test_the_view_as_a_capture_is_analysed() -> None:
+def test_the_view_as_a_capture_is_analyzed() -> None:
     capture = read(_rounds(12)).two_sided("new", "old").capture(unit="ms")
 
-    results = pairbench.analyse(capture, floors=pairbench.Floors(0.01))
+    results = pairbench.analyze(capture, floors=pairbench.Floors(0.01))
 
     (comparison,) = results.comparisons
     assert (comparison.subject, comparison.baseline, comparison.case) == ("new", "old", "c1")
@@ -871,7 +871,7 @@ def test_a_value_that_is_not_finite_is_a_missing_cell_of_the_capture(
     assert capsys.readouterr() == ("", "")
     assert (3, "new", "c1") not in {(o.round, o.name, o.case) for o in capture.observations}
     assert [n.code for n in capture.notes if n.code == "value_not_finite"] == ["value_not_finite"]
-    results = pairbench.analyse(capture, floors=pairbench.Floors(0.01))
+    results = pairbench.analyze(capture, floors=pairbench.Floors(0.01))
     (comparison,) = results.comparisons
     assert comparison.n_unpaired == 1
     assert results.refusals == ()
@@ -899,7 +899,7 @@ def test_the_capture_refuses_a_side_name_a_capture_cannot_hold() -> None:
     assert (caught.value.code, caught.value.exit_code) == ("E_USAGE", 2)
 
 
-def test_a_capture_with_a_case_that_ends_like_the_mark_of_a_run_is_refused_by_analyse() -> None:
+def test_a_capture_with_a_case_that_ends_like_the_mark_of_a_run_is_refused_by_analyze() -> None:
     case = "t +1a2b3c4d"
     capture = (
         read(text("pass_order=new old", row("new", 1, case, 110), row("old", 1, case, 100)))
@@ -909,7 +909,7 @@ def test_a_capture_with_a_case_that_ends_like_the_mark_of_a_run_is_refused_by_an
 
     assert {o.case for o in capture.observations} == {case}
     with pytest.raises(Refusal) as caught:
-        pairbench.analyse(capture)
+        pairbench.analyze(capture)
     assert (caught.value.code, caught.value.exit_code) == ("E_USAGE", 2)
 
 

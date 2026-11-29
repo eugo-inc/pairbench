@@ -121,7 +121,7 @@ __all__ = [
     "ServeSpec",
     "Side",
     "__version__",
-    "analyse",
+    "analyze",
     "check_matching_pool",
     "check_pool",
     "draw",
@@ -208,7 +208,7 @@ def run(experiment: Experiment, *, out: Path | None = None) -> Capture:
         raise
 
 
-def analyse(
+def analyze(
     captures: Capture | Sequence[Capture],
     *,
     rule: str | Rule = "strict",
@@ -233,15 +233,15 @@ def analyse(
     listed. Every note the analysis adds is also printed on standard error.
     """
     from pairbench import registry
-    from pairbench.api import AnalyseCaptures, delegate
+    from pairbench.api import AnalyzeCaptures, delegate
     from pairbench.errors import Refusal
     from pairbench.model import Capture
 
-    analyse_captures: AnalyseCaptures = delegate("analyse")
+    analyze_captures: AnalyzeCaptures = delegate("analyze")
     chosen = registry.rule(rule) if isinstance(rule, str) else rule
     given = (captures,) if isinstance(captures, Capture) else tuple(captures)
     try:
-        results = analyse_captures(
+        results = analyze_captures(
             given,
             rule=chosen,
             baseline=baseline,
@@ -262,7 +262,7 @@ def analyse(
 def check_pool(captures: Sequence[Capture], *, allow_mixed_machines: bool = False) -> list[Refusal]:
     """Run the checks that pooling ``captures`` in one analysis makes, and return what they refuse.
 
-    The checks and their refusals are those of ``analyse``, which runs the
+    The checks and their refusals are those of ``analyze``, which runs the
     same code: the same capture, file or bytes given twice, or of a file a
     reader splits into runs the same run (``E_POOL_SAME``), identical rows
     (``E_POOL_IDENTICAL_ROWS``), a truncated copy (``E_POOL_TRUNCATED_COPY``),
@@ -273,12 +273,12 @@ def check_pool(captures: Sequence[Capture], *, allow_mixed_machines: bool = Fals
     listed with ``allow_mixed_machines``) and names a run marked that cannot
     be read alike (``E_USAGE``). Each is a ``Refusal`` with its text code,
     exit code, scope, message and detail, returned, not raised, in the order
-    the analysis meets them. The first is the one ``analyse`` raises for the
+    the analysis meets them. The first is the one ``analyze`` raises for the
     captures in the same order when each is complete or incomplete captures
-    are allowed; ``analyse`` refuses an incomplete capture with
+    are allowed; ``analyze`` refuses an incomplete capture with
     ``E_CAPTURE_INCOMPLETE`` once the first three checks pass. An empty list
     says the captures pool. Nothing is printed. Completeness and the grid of
-    each capture are checked by ``analyse`` alone.
+    each capture are checked by ``analyze`` alone.
     """
     from pairbench.api import CheckPool, delegate
     from pairbench.errors import Refusal
@@ -306,7 +306,7 @@ def check_matching_pool(read: MatchingRead) -> list[Refusal]:
       ``original_run``, ``copy_rows``, ``original_rows``, ``start_row``,
       ``last_row``, ``torn`` and ``rows_matched`` say where.
     - ``identical_rows`` (``E_POOL_IDENTICAL_ROWS``) and ``truncated_copy``
-      (``E_POOL_TRUNCATED_COPY``): the copy checks of ``analyse`` over the
+      (``E_POOL_TRUNCATED_COPY``): the copy checks of ``analyze`` over the
       kept rows of two runs, compared by side, case, value and where each
       round begins, two NaN values equal however each is written; ``runs``
       gives the two run indices. Each pair of runs, in index order, is
@@ -372,7 +372,7 @@ def load_capture(
     ``strict=False`` reads the file with the lenient mode of the text
     reader: a value that is no finite number is a missing cell, which the
     capture notes as ``value_not_finite``, one note per cell, and which
-    ``analyse`` leaves unpaired while it grades the rest; ``refusals`` stays
+    ``analyze`` leaves unpaired while it grades the rest; ``refusals`` stays
     empty. A round whose order contradicts itself is read with its order not
     recorded. A reader that has no lenient mode is refused with ``E_USAGE``.
     """

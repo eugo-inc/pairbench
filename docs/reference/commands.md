@@ -210,7 +210,7 @@ in its `reasons` in every case. Each case also gets the loud note `view_without_
 on standard error and kept in the results' `notes`, which says so. The command line has no
 option that supplies noise floors, and no rule gives a verdict without one, so `--rule` does
 not change this. For a verdict, read the files with `pairbench.read_text_matching` in Python,
-take the view's capture, and give `pairbench.analyse` noise floors measured elsewhere, as
+take the view's capture, and give `pairbench.analyze` noise floors measured elsewhere, as
 [rows produced elsewhere](python-api.md#rows-produced-elsewhere) shows for a capture without twins.
 
 With `file` sides, compare reads the files into a run folder, as `run` does: `capture.jsonl`,

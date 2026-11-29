@@ -12,7 +12,7 @@ The result types below are frozen. A read is a ``MatchingRead``: its kept
 rows (``MatchingRow``) in the order of the text, and one ``MatchingRun`` per
 run. ``MatchingRead.two_sided`` gives a ``MatchingView`` of two of its sides,
 and ``MatchingView.capture`` gives that view as a capture, which
-``pairbench.analyse`` takes.
+``pairbench.analyze`` takes.
 """
 
 from __future__ import annotations
@@ -219,7 +219,7 @@ class MatchingView:
     left_out_other_sides: int
 
     def capture(self, *, unit: str = "ns", better: Literal["lower", "higher"] = "lower") -> Capture:
-        """Return the view as one capture, for ``pairbench.analyse``.
+        """Return the view as one capture, for ``pairbench.analyze``.
 
         A round of the capture is a run index and a round label together: the
         same label in two runs makes two rounds. The capture numbers its
@@ -231,7 +231,7 @@ class MatchingView:
         side their lines name first ran first. A round whose cells come from
         rows of both orders, as when a reversed pass stops inside a round or
         gives only some of its cells, has no recorded order, and
-        ``pairbench.analyse`` reads it as it reads any round whose order was
+        ``pairbench.analyze`` reads it as it reads any round whose order was
         not recorded. ``second`` is the baseline. Every case is measured in
         ``unit``, and ``better`` says which direction is better; the metadata
         of the runs is not consulted.
@@ -246,7 +246,7 @@ class MatchingView:
         one, a unit that is not UTF-8 text included, are refused with
         ``E_USAGE``. A case id that ends like the mark a
         run adds to a name whose cut dropped words (`` +`` and eight hex
-        digits) is kept, and ``pairbench.analyse`` refuses the capture that
+        digits) is kept, and ``pairbench.analyze`` refuses the capture that
         holds it with ``E_USAGE``.
         """
         if not isinstance(unit, str) or not unit:

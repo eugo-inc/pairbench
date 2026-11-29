@@ -100,7 +100,7 @@ def live_check() -> Outcome:
         try:
             experiment = live_experiment(Path(scratch) / "run")
             capture = pairbench.run(experiment, out=Path(scratch) / "run")
-            results = pairbench.analyse(capture, rule=experiment.rule.name)
+            results = pairbench.analyze(capture, rule=experiment.rule.name)
         except Refusal as refusal:
             refused = f"the run was refused: {refusal.code}: {refusal.message}"
             return Outcome(LIVE_ID, LIVE_TITLE, False, refused)

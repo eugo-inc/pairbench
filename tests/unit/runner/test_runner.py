@@ -363,7 +363,7 @@ def test_a_run_stopped_by_a_failed_control_launch_keeps_its_control_judged_on_th
     out = _control_fails_at_the_last_launch(world, tmp_path, None)
     refused = _refused(world, out)
     assert (refused.code, refused.exit_code) == ("E_LAUNCH_FAILED", EXIT_LAUNCH)
-    results = pairbench.analyse(_read(out), allow_incomplete=True)
+    results = pairbench.analyze(_read(out), allow_incomplete=True)
     control = results.controls.positive
     assert (control.status, [(c.case, c.n_rounds) for c in control.cases]) == ("ok", [("work", 7)])
     assert NOTE_CONTROL_NOT_JUDGED not in {n.code for n in results.notes}
@@ -384,7 +384,7 @@ def test_a_control_launch_that_times_out_in_round_1_is_named_where_the_control_i
     assert (refused.code, refused.exit_code) == ("E_LAUNCH_FAILED", EXIT_LAUNCH)
     assert refused.message == "the launch of 'old~twice' in round 1 ran into its timeout"
     capture = _read(tmp_path / "second")
-    results = pairbench.analyse(capture, allow_incomplete=True)
+    results = pairbench.analyze(capture, allow_incomplete=True)
     assert results.controls.positive.status == "not_run"
     assert [n.message for n in results.notes if n.code == NOTE_CONTROL_NOT_JUDGED] == [
         "the positive control was not judged: the launch of old~twice in round 1 of the capture "
@@ -410,7 +410,7 @@ def test_a_launch_of_another_entry_that_stops_the_run_is_not_named_as_the_contro
     refused = _refused(world, tmp_path / "second")
     assert (refused.code, refused.exit_code) == ("E_LAUNCH_FAILED", EXIT_LAUNCH)
     assert refused.message == f"the launch of '{name}' in round 2 exited with 2"
-    results = pairbench.analyse(_read(tmp_path / "second"), allow_incomplete=True)
+    results = pairbench.analyze(_read(tmp_path / "second"), allow_incomplete=True)
     assert results.controls.positive.status == "not_run"
     assert [n.message for n in results.notes if n.code == NOTE_CONTROL_NOT_JUDGED] == [
         "the positive control was not judged: no primary case has the 6 paired rounds of the "
@@ -424,7 +424,7 @@ def test_a_control_that_cannot_repeat_at_the_last_launch_of_a_run_is_not_judged(
     out = _control_fails_at_the_last_launch(world, tmp_path, "the shell was refused")
     capture = _run(world, out)
     assert capture.complete
-    results = pairbench.analyse(capture)
+    results = pairbench.analyze(capture)
     assert (results.controls.positive.status, results.controls.positive.cases) == ("not_run", ())
     assert [(n.code, n.message) for n in results.notes if "control" in n.code] == [
         (
@@ -452,7 +452,7 @@ def test_a_failed_control_launch_that_later_launches_of_the_control_follow_is_no
         else x
         for x in capture.launches
     )
-    results = pairbench.analyse(dataclasses.replace(capture, launches=launches))
+    results = pairbench.analyze(dataclasses.replace(capture, launches=launches))
     control = results.controls.positive
     assert (control.status, [(c.case, c.n_rounds) for c in control.cases]) == ("ok", [("work", 8)])
     assert NOTE_CONTROL_NOT_JUDGED not in {n.code for n in results.notes}
@@ -2177,7 +2177,7 @@ def test_a_run_of_file_sides_read_by_two_drivers_records_each_and_is_flagged(
     )
     capture = _run(as_file, tmp_path, _experiment(sides=sides, run={}))
     assert _read(tmp_path).side_drivers() == {"new": "versioned", "old": "fakedriver"}
-    results = pairbench.analyse(capture)
+    results = pairbench.analyze(capture)
     assert {s.name: s.driver for s in results.sides} == {
         "new": DriverInfo(name=None, tool_versions=("1.2.3",)),
         "old": DriverInfo(name=None, tool_versions=()),

@@ -639,7 +639,7 @@ def test_the_api_page_names_every_code_check_pool_gives_a_capture_with_other_sid
         assert f"`{code}`" in paragraph, code
 
 
-def test_the_api_page_says_when_the_first_entry_of_check_pool_is_what_analyse_raises() -> None:
+def test_the_api_page_says_when_the_first_entry_of_check_pool_is_what_analyze_raises() -> None:
     section = _section(_read("docs/reference/python-api.md"), "## Checking a pool")
     opening = " ".join(section[: section.index("| Text code |")].split())
     assert "so its first entry is the refusal" not in opening
@@ -647,12 +647,12 @@ def test_the_api_page_says_when_the_first_entry_of_check_pool_is_what_analyse_ra
     assert "`E_CAPTURE_INCOMPLETE`" in opening
 
 
-def test_every_docstring_of_check_pool_says_analyse_can_refuse_an_incomplete_capture_first() -> (
+def test_every_docstring_of_check_pool_says_analyze_can_refuse_an_incomplete_capture_first() -> (
     None
 ):
     import pairbench
     from pairbench.api import CheckPool
-    from pairbench.stats.analyse import pool_refusals
+    from pairbench.stats.analyze import pool_refusals
 
     for documented in (pairbench.check_pool, pool_refusals, CheckPool):
         assert "E_CAPTURE_INCOMPLETE" in (documented.__doc__ or ""), documented

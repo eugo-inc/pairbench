@@ -245,7 +245,7 @@ def run_to_end(experiment: Experiment) -> int:
     """Everything ``pairbench run`` does for one experiment; returns the exit code.
 
     1. ``require_plot_extra(experiment.plots.mode)``, then ``pairbench.run``.
-    2. ``pairbench.analyse``; this and ``rule.fail_on`` fix the exit code.
+    2. ``pairbench.analyze``; this and ``rule.fail_on`` fix the exit code.
     3. First write of the results with ``Results.pending()``; the terminal
        report is printed (on standard error under ``run.json``, so that
        standard output holds the results document alone).
@@ -286,13 +286,13 @@ def run_to_end(experiment: Experiment) -> int:
         raise
     folder = _folder_of(capture)
     try:
-        analysed = pairbench.analyse(capture, rule=experiment.rule.name)
+        analyzed = pairbench.analyze(capture, rule=experiment.rule.name)
     except Refusal as refusal:
         _write_refused(refusal, folder, experiment)
         raise
-    code = fail_on_code(analysed, experiment.rule.fail_on)
+    code = fail_on_code(analyzed, experiment.rule.fail_on)
 
-    first = write_results(analysed.pending(), folder)
+    first = write_results(analyzed.pending(), folder)
     emit(pairbench.render(first, "terminal"), out)
 
     finish = _Finish(experiment, first, folder, out)

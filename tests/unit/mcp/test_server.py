@@ -891,7 +891,7 @@ def test_compare_refuses_inputs_that_do_not_fit(capture_file: Path) -> None:
 def test_compare_with_out_on_a_file_is_refused_as_usage(
     monkeypatch: pytest.MonkeyPatch, capture_file: Path, results: Results, tmp_path: Path
 ) -> None:
-    monkeypatch.setattr(pairbench, "analyse", lambda captures, **options: results)
+    monkeypatch.setattr(pairbench, "analyze", lambda captures, **options: results)
     (tmp_path / "taken").write_text("kept\n")
 
     got = answer(
@@ -905,16 +905,16 @@ def test_compare_with_out_on_a_file_is_refused_as_usage(
     assert got["message"] == "the results folder taken is a file, not a folder"
 
 
-def test_compare_analyses_the_captures_with_the_strict_rule_and_writes_only_with_out(
+def test_compare_analyzes_the_captures_with_the_strict_rule_and_writes_only_with_out(
     monkeypatch: pytest.MonkeyPatch, capture_file: Path, results: Results, tmp_path: Path
 ) -> None:
     calls: list[dict[str, Any]] = []
 
-    def analyse(captures: Any, **options: Any) -> Results:
+    def analyze(captures: Any, **options: Any) -> Results:
         calls.append({"captures": list(captures), **options})
         return results
 
-    monkeypatch.setattr(pairbench, "analyse", analyse)
+    monkeypatch.setattr(pairbench, "analyze", analyze)
     tools = ToolServer(allow_run=False)
 
     shown = answer(tools, "compare", captures=[str(capture_file)])
@@ -933,10 +933,10 @@ def test_compare_analyses_the_captures_with_the_strict_rule_and_writes_only_with
 def test_compare_hands_a_refused_analysis_back_with_its_results(
     monkeypatch: pytest.MonkeyPatch, capture_file: Path, results: Results
 ) -> None:
-    def analyse(captures: Any, **options: Any) -> Results:
+    def analyze(captures: Any, **options: Any) -> Results:
         raise Refusal("E_TOO_FEW_ROUNDS", "a made-up refusal", results=results)
 
-    monkeypatch.setattr(pairbench, "analyse", analyse)
+    monkeypatch.setattr(pairbench, "analyze", analyze)
 
     got = answer(ToolServer(allow_run=False), "compare", captures=[str(capture_file)])
 

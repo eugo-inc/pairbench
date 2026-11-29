@@ -16,10 +16,10 @@ This page is written by `tools/api_reference.py`; do not edit it by hand.
 Every class of the data model is a frozen dataclass with a JSON form: `value.to_json()` gives
 it, and the class method `from_json(data)` reads it back.
 
-### <span id="pairbench.analyse"></span>`pairbench.analyse`
+### <span id="pairbench.analyze"></span>`pairbench.analyze`
 
 ```python
-def analyse(
+def analyze(
     captures: Capture | Sequence[Capture],
     *,
     rule: str | Rule = 'strict',
@@ -66,7 +66,7 @@ each refusal names its check under `check` in its `detail`:
   `original_run`, `copy_rows`, `original_rows`, `start_row`,
   `last_row`, `torn` and `rows_matched` say where.
 - `identical_rows` (`E_POOL_IDENTICAL_ROWS`) and `truncated_copy`
-  (`E_POOL_TRUNCATED_COPY`): the copy checks of `analyse` over the
+  (`E_POOL_TRUNCATED_COPY`): the copy checks of `analyze` over the
   kept rows of two runs, compared by side, case, value and where each
   round begins, two NaN values equal however each is written; `runs`
   gives the two run indices. Each pair of runs, in index order, is
@@ -114,7 +114,7 @@ def check_pool(
 
 Run the checks that pooling `captures` in one analysis makes, and return what they refuse.
 
-The checks and their refusals are those of `analyse`, which runs the
+The checks and their refusals are those of `analyze`, which runs the
 same code: the same capture, file or bytes given twice, or of a file a
 reader splits into runs the same run (`E_POOL_SAME`), identical rows
 (`E_POOL_IDENTICAL_ROWS`), a truncated copy (`E_POOL_TRUNCATED_COPY`),
@@ -125,12 +125,12 @@ or units (`E_POOL_CASES`), another machine (`E_POOL_MACHINE`, not
 listed with `allow_mixed_machines`) and names a run marked that cannot
 be read alike (`E_USAGE`). Each is a `Refusal` with its text code,
 exit code, scope, message and detail, returned, not raised, in the order
-the analysis meets them. The first is the one `analyse` raises for the
+the analysis meets them. The first is the one `analyze` raises for the
 captures in the same order when each is complete or incomplete captures
-are allowed; `analyse` refuses an incomplete capture with
+are allowed; `analyze` refuses an incomplete capture with
 `E_CAPTURE_INCOMPLETE` once the first three checks pass. An empty list
 says the captures pool. Nothing is printed. Completeness and the grid of
-each capture are checked by `analyse` alone.
+each capture are checked by `analyze` alone.
 
 ### <span id="pairbench.draw"></span>`pairbench.draw`
 
@@ -204,7 +204,7 @@ claims is refused.
 `strict=False` reads the file with the lenient mode of the text
 reader: a value that is no finite number is a missing cell, which the
 capture notes as `value_not_finite`, one note per cell, and which
-`analyse` leaves unpaired while it grades the rest; `refusals` stays
+`analyze` leaves unpaired while it grades the rest; `refusals` stays
 empty. A round whose order contradicts itself is read with its order not
 recorded. A reader that has no lenient mode is refused with `E_USAGE`.
 
@@ -2133,7 +2133,7 @@ def capture(
 ) -> Capture
 ```
 
-Return the view as one capture, for `pairbench.analyse`.
+Return the view as one capture, for `pairbench.analyze`.
 
 A round of the capture is a run index and a round label together: the
 same label in two runs makes two rounds. The capture numbers its
@@ -2145,7 +2145,7 @@ The order of a round is the order of the rows that give its cells: the
 side their lines name first ran first. A round whose cells come from
 rows of both orders, as when a reversed pass stops inside a round or
 gives only some of its cells, has no recorded order, and
-`pairbench.analyse` reads it as it reads any round whose order was
+`pairbench.analyze` reads it as it reads any round whose order was
 not recorded. `second` is the baseline. Every case is measured in
 `unit`, and `better` says which direction is better; the metadata
 of the runs is not consulted.
@@ -2160,7 +2160,7 @@ round that holds both sides, a side name that a capture cannot hold
 one, a unit that is not UTF-8 text included, are refused with
 `E_USAGE`. A case id that ends like the mark a
 run adds to a name whose cut dropped words (` +` and eight hex
-digits) is kept, and `pairbench.analyse` refuses the capture that
+digits) is kept, and `pairbench.analyze` refuses the capture that
 holds it with `E_USAGE`.
 
 ### <span id="pairbench.capture.matching.ViewRow"></span>`pairbench.capture.matching.ViewRow`

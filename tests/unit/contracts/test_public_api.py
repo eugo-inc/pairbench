@@ -53,7 +53,7 @@ def _module(monkeypatch: pytest.MonkeyPatch, name: str, **members: Any) -> types
 SIGNATURES: dict[str, str] = {
     "plan": "(experiment: Experiment) -> Plan",
     "run": "(experiment: Experiment, *, out: Path | None = None) -> Capture",
-    "analyse": (
+    "analyze": (
         "(captures: Capture | Sequence[Capture], *, rule: str | Rule = strict, "
         "baseline: str | None = None, floors: Floors | None = None, "
         "allow_incomplete: bool = False, allow_mixed_machines: bool = False, "
@@ -153,7 +153,7 @@ def test_the_names_the_package_exports() -> None:
         "ServeSpec",
         "Side",
         "__version__",
-        "analyse",
+        "analyze",
         "check_matching_pool",
         "check_pool",
         "draw",
@@ -186,9 +186,9 @@ def test_the_version_is_the_static_version_of_the_package() -> None:
 DELEGATES: dict[str, tuple[str, str]] = {
     "plan": ("pairbench.plan", "build_plan"),
     "run": ("pairbench.runner", "run_experiment"),
-    "analyse": ("pairbench.stats.analyse", "analyse_captures"),
-    "refused": ("pairbench.stats.analyse", "refused"),
-    "check_pool": ("pairbench.stats.analyse", "pool_refusals"),
+    "analyze": ("pairbench.stats.analyze", "analyze_captures"),
+    "refused": ("pairbench.stats.analyze", "refused"),
+    "check_pool": ("pairbench.stats.analyze", "pool_refusals"),
     "figures": ("pairbench.results.figures", "with_figures"),
     "load_results": ("pairbench.results.writer", "read_results"),
     "fill": ("pairbench.report.fill", "fill_text"),
@@ -319,11 +319,11 @@ def test_a_run_refused_after_its_capture_was_opened_carries_the_results_of_the_r
             seen.append(path)
             return [capture]
 
-    def analyse_captures(captures: Any, **options: Any) -> Results:
-        raise AssertionError("a refused run is not analysed")
+    def analyze_captures(captures: Any, **options: Any) -> Results:
+        raise AssertionError("a refused run is not analyzed")
 
     _module(monkeypatch, "pairbench.runner", run_experiment=run_experiment)
-    _analysis_modules(monkeypatch, analyse_captures, refused)
+    _analysis_modules(monkeypatch, analyze_captures, refused)
     monkeypatch.setattr(registry, "capture_reader", lambda name: Reader())
     with pytest.raises(Refusal) as caught:
         pairbench.run(_experiment())
@@ -335,36 +335,36 @@ def test_a_run_refused_after_its_capture_was_opened_carries_the_results_of_the_r
 
 
 def _analysis_modules(
-    monkeypatch: pytest.MonkeyPatch, analyse_captures: Callable[..., Results], refused: Any = None
+    monkeypatch: pytest.MonkeyPatch, analyze_captures: Callable[..., Results], refused: Any = None
 ) -> None:
     def with_figures(results: Results) -> Results:
         return dataclasses.replace(results, notes=())
 
     _module(
-        monkeypatch, "pairbench.stats.analyse", analyse_captures=analyse_captures, refused=refused
+        monkeypatch, "pairbench.stats.analyze", analyze_captures=analyze_captures, refused=refused
     )
     _module(monkeypatch, "pairbench.results.figures", with_figures=with_figures)
 
 
-def test_analyse_takes_one_capture_or_several_and_a_rule_by_name(
+def test_analyze_takes_one_capture_or_several_and_a_rule_by_name(
     monkeypatch: pytest.MonkeyPatch, example_results: dict[str, Any]
 ) -> None:
     seen: list[Any] = []
     given = _results(example_results)
 
-    def analyse_captures(captures: Any, **options: Any) -> Results:
+    def analyze_captures(captures: Any, **options: Any) -> Results:
         seen.append((captures, options))
         return given
 
-    _analysis_modules(monkeypatch, analyse_captures)
+    _analysis_modules(monkeypatch, analyze_captures)
     registry.register("pairbench.rules", "made-up", _MadeUpRule)
     capture = _capture()
-    results = pairbench.analyse(capture)
+    results = pairbench.analyze(capture)
     assert results.plugins == PluginCounts(loaded=1, failed=0)
     assert results.comparisons == given.comparisons
-    pairbench.analyse([capture, capture], rule="made-up", baseline="new", allow_incomplete=True)
+    pairbench.analyze([capture, capture], rule="made-up", baseline="new", allow_incomplete=True)
     custom = Rule("custom", alpha=0.01)
-    pairbench.analyse((capture,), rule=custom)
+    pairbench.analyze((capture,), rule=custom)
     defaults = {
         "baseline": None,
         "floors": None,
@@ -382,7 +382,7 @@ def test_analyse_takes_one_capture_or_several_and_a_rule_by_name(
     ]
 
 
-def test_analyse_prints_the_notes_it_adds_on_standard_error_once(
+def test_analyze_prints_the_notes_it_adds_on_standard_error_once(
     monkeypatch: pytest.MonkeyPatch,
     example_results: dict[str, Any],
     capsys: pytest.CaptureFixture[str],
@@ -406,15 +406,15 @@ def test_analyse_prints_the_notes_it_adds_on_standard_error_once(
         ),
     )
 
-    def analyse_captures(captures: Any, **options: Any) -> Results:
+    def analyze_captures(captures: Any, **options: Any) -> Results:
         return given
 
     def with_figures(results: Results) -> Results:
         return results
 
-    _module(monkeypatch, "pairbench.stats.analyse", analyse_captures=analyse_captures)
+    _module(monkeypatch, "pairbench.stats.analyze", analyze_captures=analyze_captures)
     _module(monkeypatch, "pairbench.results.figures", with_figures=with_figures)
-    results = pairbench.analyse(capture)
+    results = pairbench.analyze(capture)
     assert results.notes == given.notes
     streams = capsys.readouterr()
     assert streams.err == "pairbench: note: floor_provisional: made by the analysis\n"
@@ -435,17 +435,17 @@ def test_a_refused_analysis_carries_the_results_of_the_refusal(
     given = dataclasses.replace(_results(example_results), comparisons=())
     seen: list[Any] = []
 
-    def analyse_captures(captures: Any, **options: Any) -> Results:
+    def analyze_captures(captures: Any, **options: Any) -> Results:
         raise Refusal("E_GRID", "a cell is missing")
 
     def refused(captures: Any, refusal: Refusal, *, rule: Rule) -> Results:
         seen.append((captures, refusal.code, rule))
         return given
 
-    _analysis_modules(monkeypatch, analyse_captures, refused)
+    _analysis_modules(monkeypatch, analyze_captures, refused)
     capture = _capture()
     with pytest.raises(Refusal) as caught:
-        pairbench.analyse(capture)
+        pairbench.analyze(capture)
     assert caught.value.code == "E_GRID"
     assert caught.value.exit_code == 6
     assert caught.value.results is not None
@@ -456,13 +456,13 @@ def test_a_refused_analysis_carries_the_results_of_the_refusal(
 def test_an_unknown_rule_name_is_refused_before_any_analysis(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    def analyse_captures(captures: Any, **options: Any) -> Results:
+    def analyze_captures(captures: Any, **options: Any) -> Results:
         raise AssertionError("the analysis must not start")
 
-    _analysis_modules(monkeypatch, analyse_captures)
+    _analysis_modules(monkeypatch, analyze_captures)
     registry.set_plugins_enabled(False)
     with pytest.raises(Refusal, match="unknown rule 'made-up'") as caught:
-        pairbench.analyse(_capture(), rule="made-up")
+        pairbench.analyze(_capture(), rule="made-up")
     assert caught.value.code == "E_USAGE"
 
 

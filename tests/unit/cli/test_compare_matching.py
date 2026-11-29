@@ -923,7 +923,7 @@ def test_a_subject_named_twice_is_one_side(cli: Cli, tmp_path: Path) -> None:
 NO_TWINS = (
     "pairbench: note: view_without_twins: the case '{case}' has no noise floor: the two-sided "
     "view of new and old has no twins, so the rule strict gives it no verdict; "
-    "pairbench.analyse grades the view's capture with noise floors measured elsewhere"
+    "pairbench.analyze grades the view's capture with noise floors measured elsewhere"
 )
 
 

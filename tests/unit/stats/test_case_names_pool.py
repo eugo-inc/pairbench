@@ -33,8 +33,8 @@ from pairbench.model import (
     Note,
     Results,
 )
-from pairbench.stats import analyse
-from pairbench.stats.analyse import analyse_captures
+from pairbench.stats import analyze
+from pairbench.stats.analyze import analyze_captures
 from pairbench.stats.selftest import MATMUL, synthetic_capture
 
 # The entries of a synthetic capture: each side and its twin.
@@ -102,7 +102,7 @@ def _capture(
 
 
 def _pool(*captures: Capture) -> Results:
-    return analyse_captures(captures, rule=STRICT)
+    return analyze_captures(captures, rule=STRICT)
 
 
 def _cases(results: Results) -> set[str]:
@@ -162,7 +162,7 @@ def test_two_cases_whose_marks_clash_in_the_pool_are_refused(
         return CLASH
 
     monkeypatch.setattr(api, "case_suffix", clash)
-    monkeypatch.setattr(analyse, "case_suffix", clash)
+    monkeypatch.setattr(analyze, "case_suffix", clash)
     a = _capture("synthetic-a", 1, KEY, (FAST,))
     b = _capture("synthetic-b", 2, OTHER_KEY, (SLOW,))
     refused = _refused(lambda: _pool(a, b))
@@ -360,7 +360,7 @@ def test_check_pool_lists_names_whose_marks_clash_as_the_analysis_refuses_them(
         return CLASH
 
     monkeypatch.setattr(api, "case_suffix", clash)
-    monkeypatch.setattr(analyse, "case_suffix", clash)
+    monkeypatch.setattr(analyze, "case_suffix", clash)
     a = _capture("synthetic-a", 1, KEY, (FAST,))
     b = _capture("synthetic-b", 2, OTHER_KEY, (SLOW,))
     raised = _refused(lambda: _pool(a, b))

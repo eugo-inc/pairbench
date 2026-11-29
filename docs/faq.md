@@ -70,10 +70,10 @@ default rule gives `NO VERDICT (no_floor)`. To grade such results, read the capt
 wrote into its run folder with the Python API, and supply noise floors measured elsewhere:
 
 ```python
-from pairbench import Floors, analyse, load_capture
+from pairbench import Floors, analyze, load_capture
 
 captures = load_capture("pairbench-runs/FOLDER/capture.jsonl")
-results = analyse(captures, baseline="old", floors=Floors(0.01), assume_interleaved=True)
+results = analyze(captures, baseline="old", floors=Floors(0.01), assume_interleaved=True)
 ```
 
 The floor of 1 percent is made up; see
@@ -82,7 +82,7 @@ way say so.
 
 ## Can I use my own statistics?
 
-Use the Python API: `analyse` takes any `Rule`, and the primitives `sign_test`, `holm`,
+Use the Python API: `analyze` takes any `Rule`, and the primitives `sign_test`, `holm`,
 `paired` and `min_rounds` are public. See [Python API](reference/python-api.md).
 
 ## Where do the numbers in the docs come from?

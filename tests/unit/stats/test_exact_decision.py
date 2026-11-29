@@ -17,7 +17,7 @@ import pytest
 
 from pairbench.model import STRICT, Case, Floors, Rule, min_rounds
 from pairbench.plan import most_primary_cases, rounds_to_agree
-from pairbench.stats import analyse, rules
+from pairbench.stats import analyze, rules
 from pairbench.stats.rules import Grid, grade, is_significant
 from pairbench.stats.signtest import SignTest
 
@@ -183,8 +183,8 @@ def test_the_positive_control_compares_the_exact_fraction(
         p=0.05,
         fraction=(ABOVE.numerator, ABOVE.denominator),
     )
-    monkeypatch.setattr(analyse, "sign_test", lambda n_lower, n_higher: test)
-    row = analyse._control_row(case, 2.0, got, xs, ys, 6, 0.25, INCLUSIVE)
+    monkeypatch.setattr(analyze, "sign_test", lambda n_lower, n_higher: test)
+    row = analyze._control_row(case, 2.0, got, xs, ys, 6, 0.25, INCLUSIVE)
     assert (row.p_raw, row.passed) == (0.05, False)
     test = SignTest(
         n_lower=0,
@@ -193,7 +193,7 @@ def test_the_positive_control_compares_the_exact_fraction(
         p=0.05,
         fraction=(BELOW.numerator, BELOW.denominator),
     )
-    row = analyse._control_row(case, 2.0, got, xs, ys, 6, 0.25, STRICT)
+    row = analyze._control_row(case, 2.0, got, xs, ys, 6, 0.25, STRICT)
     assert (row.p_raw, row.passed) == (0.05, True)
 
 

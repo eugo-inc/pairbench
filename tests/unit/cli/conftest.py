@@ -51,7 +51,7 @@ CHART_NOTE = Note(code="chart_without_data", message="no resource cases to draw"
 
 @pytest.fixture
 def results(example_results: dict[str, Any]) -> Results:
-    """An analysed results document, as ``pairbench.analyse`` returns it."""
+    """An analyzed results document, as ``pairbench.analyze`` returns it."""
     loaded = Results.from_json(example_results)
     return dataclasses.replace(
         loaded,
@@ -113,7 +113,7 @@ class Calls:
 
     def __init__(self) -> None:
         self.run: list[dict[str, Any]] = []
-        self.analyse: list[dict[str, Any]] = []
+        self.analyze: list[dict[str, Any]] = []
         self.explain: list[Results] = []
         self.draw: list[dict[str, Any]] = []
 
@@ -122,23 +122,23 @@ class Calls:
 def fakes(
     monkeypatch: pytest.MonkeyPatch, run_folder: Path, results: Results, document: Diagnostics
 ) -> Calls:
-    """Fake run, analyse, explain and draw; the reporters and the writer are the real ones."""
+    """Fake run, analyze, explain and draw; the reporters and the writer are the real ones."""
     calls = Calls()
 
     def run(experiment: Any, *, out: Path | None = None) -> Any:
         calls.run.append({"experiment": experiment, "out": out})
         return fake_capture(run_folder)
 
-    def analyse(captures: Any, **kwargs: Any) -> Results:
-        calls.analyse.append(kwargs)
+    def analyze(captures: Any, **kwargs: Any) -> Results:
+        calls.analyze.append(kwargs)
         return results
 
-    def explain(experiment: Any, analysed: Results, *, out: Path) -> Diagnostics:
-        calls.explain.append(analysed)
+    def explain(experiment: Any, analyzed: Results, *, out: Path) -> Diagnostics:
+        calls.explain.append(analyzed)
         (out / "diagnostics.json").write_text("{}", encoding="utf-8")
         return document
 
-    def draw(analysed: Results, *, out: Path, note: Callable[..., None] | None = None, **kw: Any):
+    def draw(analyzed: Results, *, out: Path, note: Callable[..., None] | None = None, **kw: Any):
         calls.draw.append({"out": out, **kw})
         if note is not None:
             note(CHART_NOTE.code, CHART_NOTE.message)
@@ -148,7 +148,7 @@ def fakes(
         return [chart]
 
     monkeypatch.setattr(pairbench, "run", run)
-    monkeypatch.setattr(pairbench, "analyse", analyse)
+    monkeypatch.setattr(pairbench, "analyze", analyze)
     monkeypatch.setattr(pairbench, "explain", explain)
     monkeypatch.setattr(pairbench, "draw", draw)
     return calls

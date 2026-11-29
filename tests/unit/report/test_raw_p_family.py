@@ -29,7 +29,7 @@ def doubled(entry: str, case: str, round_: int, u: float) -> float:
 
 def raw_results(subjects: Sequence[str]) -> Results:
     capture = synthetic_capture(doubled, subjects=subjects, cases=CASES, rounds=16)
-    return pairbench.analyse(capture, rule=RAW)
+    return pairbench.analyze(capture, rule=RAW)
 
 
 @pytest.mark.parametrize(

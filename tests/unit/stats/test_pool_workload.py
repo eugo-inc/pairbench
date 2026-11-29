@@ -31,7 +31,7 @@ from pairbench.model import (
     config_sha256,
     workload_difference,
 )
-from pairbench.stats.analyse import analyse_captures
+from pairbench.stats.analyze import analyze_captures
 from pairbench.stats.selftest import synthetic_capture
 
 FIRST, SECOND = "synthetic-a", "synthetic-b"
@@ -211,13 +211,13 @@ def _value(entry: str, case: str, round_: int, u: float) -> float:
     return (2.0 if entry.startswith("new") else 1.0) * (1.0 + round_ / 64) * (1.0 + u / 1000)
 
 
-def _analyse(captures: Sequence[Capture]) -> Results:
-    return analyse_captures(tuple(captures), rule=STRICT)
+def _analyze(captures: Sequence[Capture]) -> Results:
+    return analyze_captures(tuple(captures), rule=STRICT)
 
 
 def _refusal(captures: Sequence[Capture]) -> Refusal:
     with pytest.raises(Refusal) as caught:
-        _analyse(captures)
+        _analyze(captures)
     return caught.value
 
 
@@ -242,7 +242,7 @@ def test_captures_whose_workloads_differ_are_refused_as_drift(
 def test_captures_whose_workloads_differ_only_in_a_credential_are_pooled(
     one: list[str] | None, two: list[str] | None, sides: Mapping[str, Any]
 ) -> None:
-    got = _analyse(_two(_config(one, sides), _config(two, sides)))
+    got = _analyze(_two(_config(one, sides), _config(two, sides)))
 
     assert got.run.pooled is True
     assert [c.capture_id for c in got.run.captures] == [FIRST, SECOND]
@@ -273,20 +273,20 @@ def test_what_is_no_part_of_the_workload_keeps_two_captures_pooling(
     one: Mapping[str, Any], two: Mapping[str, Any]
 ) -> None:
     argv = ["bench", "--size", "10"]
-    got = _analyse(_two(_config(argv, PYTHON_SIDES, **one), _config(argv, PYTHON_SIDES, **two)))
+    got = _analyze(_two(_config(argv, PYTHON_SIDES, **one), _config(argv, PYTHON_SIDES, **two)))
 
     assert got.run.pooled is True
 
 
 def test_a_capture_that_records_no_config_is_left_to_the_fingerprint() -> None:
-    got = _analyse(_two({}, _config(["bench", "--size", "20"], PYTHON_SIDES)))
+    got = _analyze(_two({}, _config(["bench", "--size", "20"], PYTHON_SIDES)))
 
     assert got.run.pooled is True
 
 
 def _workload_refused(one: Mapping[str, Any], two: Mapping[str, Any]) -> bool:
     try:
-        _analyse(_two(one, two))
+        _analyze(_two(one, two))
     except Refusal as caught:
         return caught.message.startswith("the workload differs")
     return False
@@ -528,7 +528,7 @@ def test_workloads_that_differ_only_in_the_password_of_the_client_an_image_runs_
     two = _config(["-s", "made-up-host", "-a", PLUM, "-n", "8"], IMAGE_SIDES)
     captures = _two_images(one, two, head)
 
-    got = _analyse(captures)
+    got = _analyze(captures)
 
     assert got.run.pooled is True
     # The published hash, read after what each image records, says the same.

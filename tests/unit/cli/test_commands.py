@@ -255,12 +255,12 @@ def fake_compare(
         calls.append({"load": str(path), "reader": reader, "strict": strict})
         return [object()]
 
-    def analyse(captures: Any, **kwargs: Any) -> Results:
-        calls.append({"analyse": len(captures), **kwargs})
+    def analyze(captures: Any, **kwargs: Any) -> Results:
+        calls.append({"analyze": len(captures), **kwargs})
         return Results.from_json(example_results)
 
     monkeypatch.setattr(pairbench, "load_capture", load_capture)
-    monkeypatch.setattr(pairbench, "analyse", analyse)
+    monkeypatch.setattr(pairbench, "analyze", analyze)
     return calls
 
 
@@ -317,11 +317,11 @@ def test_compare_pools_every_capture_with_the_strict_rule_by_default(
     assert result.code == EXIT_OK
     assert fake_compare[0] == {"load": "a.jsonl", "reader": None, "strict": True}
     assert fake_compare[1] == {"load": "b.jsonl", "reader": None, "strict": True}
-    analysed = fake_compare[2]
-    assert analysed["analyse"] == 2
-    assert analysed["rule"] == "strict"
-    assert analysed["allow_mixed_machines"] is True
-    assert analysed["allow_incomplete"] is False
+    analyzed = fake_compare[2]
+    assert analyzed["analyze"] == 2
+    assert analyzed["rule"] == "strict"
+    assert analyzed["allow_mixed_machines"] is True
+    assert analyzed["allow_incomplete"] is False
     assert "matmul" in result.out
     assert result.err == ""
 
@@ -339,10 +339,10 @@ def test_compare_hands_the_analysis_flags_through(
     result = cli("compare", "a.jsonl", "--allow-incomplete", "--assume-interleaved")
 
     assert result.code == EXIT_OK
-    analysed = fake_compare[1]
-    assert analysed["allow_incomplete"] is True
-    assert analysed["assume_interleaved"] is True
-    assert analysed["allow_mixed_machines"] is False
+    analyzed = fake_compare[1]
+    assert analyzed["allow_incomplete"] is True
+    assert analyzed["assume_interleaved"] is True
+    assert analyzed["allow_mixed_machines"] is False
 
 
 def test_compare_case_filters_what_is_shown(
@@ -375,7 +375,7 @@ def test_fail_on_counts_primary_cases_only(
     primary = loaded.comparisons[0]
     secondary = dataclasses.replace(primary, case="fft", primary=False, outcome="worse")
     both = dataclasses.replace(loaded, comparisons=(primary, secondary))
-    monkeypatch.setattr(pairbench, "analyse", lambda captures, **kwargs: both)
+    monkeypatch.setattr(pairbench, "analyze", lambda captures, **kwargs: both)
 
     secondary_only = cli("compare", "a.jsonl", "--fail-on", "worse")
     primary_too = cli("compare", "a.jsonl", "--fail-on", "worse", "--fail-on", "better")
@@ -436,7 +436,7 @@ def test_compare_hands_a_refusal_through_with_its_exit_code(
     def refused(*args: Any, **kwargs: Any) -> Any:
         raise Refusal("E_POOL_MACHINE", "x")
 
-    monkeypatch.setattr(pairbench, "analyse", refused)
+    monkeypatch.setattr(pairbench, "analyze", refused)
 
     result = cli("compare", "a.jsonl", "b.jsonl")
 
@@ -1089,13 +1089,13 @@ def test_the_live_check_needs_the_positive_control_to_pass(
     )
     comparisons = tuple(dataclasses.replace(base, case=case) for case in ("live-a", "live-b"))
     positive = dataclasses.replace(loaded.controls.positive, status=status)
-    analysed = dataclasses.replace(
+    analyzed = dataclasses.replace(
         loaded,
         comparisons=comparisons,
         controls=dataclasses.replace(loaded.controls, positive=positive),
     )
     monkeypatch.setattr(pairbench, "run", lambda experiment, *, out: object())
-    monkeypatch.setattr(pairbench, "analyse", lambda capture, **kwargs: analysed)
+    monkeypatch.setattr(pairbench, "analyze", lambda capture, **kwargs: analyzed)
 
     outcome = selftest_command.live_check()
 

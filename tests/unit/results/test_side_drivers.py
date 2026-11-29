@@ -79,7 +79,7 @@ def test_sides_read_by_different_drivers_are_each_named_and_flagged(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     capture = _capture({"new": "aiperf", "old": None}, {"new": "made-up-2.0", "old": "made-up-1.0"})
-    results = pairbench.analyse(capture)
+    results = pairbench.analyze(capture)
     assert f"note: {NOTE_DRIVERS_DIFFER}: the sides were read by" in capsys.readouterr().err
     assert _drivers(results) == {
         "new": DriverInfo(name="aiperf", tool_versions=("made-up-2.0",)),
@@ -110,7 +110,7 @@ def test_sides_read_by_one_driver_keep_one_sentence_and_no_note(tmp_path: Path) 
     capture = _capture(
         {"new": None, "old": "guidellm"}, {"new": "made-up-1.0", "old": "made-up-1.0"}
     )
-    results = pairbench.analyse(capture)
+    results = pairbench.analyze(capture)
     one = DriverInfo(name="guidellm", tool_versions=("made-up-1.0",))
     assert _drivers(results) == {"new": one, "old": one}
     assert NOTE_DRIVERS_DIFFER not in [n.code for n in results.notes]
@@ -122,7 +122,7 @@ def test_sides_read_by_one_driver_keep_one_sentence_and_no_note(tmp_path: Path) 
 
 def test_one_driver_with_two_tool_versions_names_the_version_of_each_side(tmp_path: Path) -> None:
     capture = _capture({"new": None, "old": None}, {"new": "made-up-1.1", "old": "made-up-1.0"})
-    results = pairbench.analyse(capture)
+    results = pairbench.analyze(capture)
     assert NOTE_DRIVERS_DIFFER not in [n.code for n in results.notes]
     fact = (
         "Values of side new read by driver guidellm, tool version made-up-1.1; "
@@ -133,7 +133,7 @@ def test_one_driver_with_two_tool_versions_names_the_version_of_each_side(tmp_pa
 
 def test_a_plug_in_driver_of_a_side_is_flagged_but_never_named(tmp_path: Path) -> None:
     capture = _capture({"new": PLUGIN, "old": None}, {"new": "made-up-3.0", "old": "made-up-1.0"})
-    results = pairbench.analyse(capture)
+    results = pairbench.analyze(capture)
     assert _drivers(results)["new"] == DriverInfo(name=None, tool_versions=("made-up-3.0",))
     (note,) = [n for n in results.notes if n.code == NOTE_DRIVERS_DIFFER]
     assert "new by a plug-in driver" in note.message
@@ -145,7 +145,7 @@ def test_the_run_driver_of_sides_read_by_different_drivers_names_no_driver(
     tmp_path: Path,
 ) -> None:
     capture = _capture({"new": "aiperf", "old": None}, {"new": "made-up-2.0", "old": "made-up-1.0"})
-    results = pairbench.analyse(capture)
+    results = pairbench.analyze(capture)
     # The run's driver agrees with the drivers of its sides: two drivers are named as none.
     assert results.provenance.driver == DriverInfo(
         name=None, tool_versions=("made-up-1.0", "made-up-2.0")
@@ -161,7 +161,7 @@ def test_the_run_driver_of_sides_that_each_name_one_other_driver_is_that_driver(
     capture = _capture(
         {"new": "aiperf", "old": "aiperf"}, {"new": "made-up-2.0", "old": "made-up-2.0"}
     )
-    results = pairbench.analyse(capture)
+    results = pairbench.analyze(capture)
     one = DriverInfo(name="aiperf", tool_versions=("made-up-2.0",))
     assert _drivers(results) == {"new": one, "old": one}
     assert results.provenance.driver == one
@@ -191,7 +191,7 @@ def test_a_pooled_run_lists_the_tool_versions_of_every_capture(tmp_path: Path) -
         ),
         ("guidellm", "guidellm"),
     )
-    results = pairbench.analyse(captures)
+    results = pairbench.analyze(captures)
     assert results.run.pooled is True
     assert _drivers(results) == {
         "new": DriverInfo(name="guidellm", tool_versions=("made-up-1.0", "made-up-1.1")),
@@ -225,7 +225,7 @@ def test_a_side_pooled_captures_read_by_different_drivers_is_flagged_and_not_nam
         ),
         ("guidellm", "aiperf"),
     )
-    results = pairbench.analyse(captures)
+    results = pairbench.analyze(captures)
     both = DriverInfo(name=None, tool_versions=("made-up-1.0", "made-up-2.0"))
     assert _drivers(results) == {"new": both, "old": both}
     assert results.provenance.driver == both
@@ -258,7 +258,7 @@ def test_a_plug_in_driver_in_one_pooled_capture_is_never_named(tmp_path: Path) -
         ),
         ("guidellm", PLUGIN),
     )
-    results = pairbench.analyse(captures)
+    results = pairbench.analyze(captures)
     (note,) = [n for n in results.notes if n.code == NOTE_DRIVERS_DIFFER]
     assert "a plug-in driver in made-up-pool-b" in note.message
     for where, text in _texts(results, tmp_path / "run").items():

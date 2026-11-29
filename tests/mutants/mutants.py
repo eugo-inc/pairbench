@@ -103,10 +103,10 @@ MUTANTS: tuple[Mutant, ...] = (
     Mutant(
         id="M08",
         title="skip the twin fingerprint check",
-        file="src/pairbench/stats/analyse.py",
+        file="src/pairbench/stats/analyze.py",
         old="        if twin.fingerprint != side.fingerprint:",
         new="        if False:",
-        test=("tests/unit/stats/test_analyse.py::test_twin_drift_found_in_analysis_exits_with_six"),
+        test=("tests/unit/stats/test_analyze.py::test_twin_drift_found_in_analysis_exits_with_six"),
     ),
     Mutant(
         id="M09",
@@ -160,11 +160,11 @@ MUTANTS: tuple[Mutant, ...] = (
     Mutant(
         id="M12",
         title="accept a capture without an end record",
-        file="src/pairbench/stats/analyse.py",
+        file="src/pairbench/stats/analyze.py",
         old="    if capture.complete:\n        return\n    end = capture.end",
         new="    if True:\n        return\n    end = capture.end",
         test=(
-            "tests/unit/stats/test_analyse.py::test_an_incomplete_capture_is_refused_unless_allowed"
+            "tests/unit/stats/test_analyze.py::test_an_incomplete_capture_is_refused_unless_allowed"
         ),
     ),
     Mutant(
@@ -174,7 +174,7 @@ MUTANTS: tuple[Mutant, ...] = (
         old="    if first.path is not None and first.path == second.path:",
         new="    if False:",
         test=(
-            "tests/unit/stats/test_analyse.py::"
+            "tests/unit/stats/test_analyze.py::"
             "test_the_same_path_twice_is_the_same_file_whatever_its_hash"
         ),
     ),
@@ -189,7 +189,7 @@ MUTANTS: tuple[Mutant, ...] = (
     Mutant(
         id="M15",
         title="pass the positive control whatever ratio it reads",
-        file="src/pairbench/stats/analyse.py",
+        file="src/pairbench/stats/analyze.py",
         old="    passed = control_within(ratio, expected, tolerance) and direction and significant",
         new="    passed = direction and significant",
         test="tests/unit/stats/test_selftest.py::test_each_control_passes[C15]",
@@ -201,7 +201,7 @@ MUTANTS: tuple[Mutant, ...] = (
         old="    return median_s < cost_median_s / note_share",
         new="    return median_s < cost_median_s * note_share",
         test=(
-            "tests/unit/stats/test_analyse.py::test_the_launch_cost_note_follows_the_recorded_share"
+            "tests/unit/stats/test_analyze.py::test_the_launch_cost_note_follows_the_recorded_share"
         ),
     ),
     Mutant(

@@ -43,7 +43,7 @@ from pairbench.model import (
     combine_hashes,
 )
 from pairbench.results import load_schema
-from pairbench.stats.analyse import analyse_captures, refused
+from pairbench.stats.analyze import analyze_captures, refused
 from pairbench.stats.selftest import MATMUL, synthetic_capture
 
 R16 = 16
@@ -70,10 +70,10 @@ def jittered(entry: str, case: str, round_: int, u: float) -> float:
     return known(entry, case, round_, u) * (1.0 + u / 1000)
 
 
-def analyse(captures: Capture | Sequence[Capture], **options: Any) -> Results:
+def analyze(captures: Capture | Sequence[Capture], **options: Any) -> Results:
     given = (captures,) if isinstance(captures, Capture) else tuple(captures)
     rule = options.pop("rule", STRICT)
-    return analyse_captures(given, rule=rule, **options)
+    return analyze_captures(given, rule=rule, **options)
 
 
 def refusal_of(make: Callable[[], Any]) -> Refusal:
@@ -105,7 +105,7 @@ def replace_sides(cap: Capture, name: str, **changes: Any) -> Capture:
 
 def test_the_whole_document_of_one_capture() -> None:
     cap = capture(control=twice)
-    got = analyse(cap)
+    got = analyze(cap)
     assert got.run.id == "synthetic-doc"
     assert got.run.pooled is False
     assert got.run.command == "pairbench run"
@@ -148,7 +148,7 @@ def test_the_whole_document_of_one_capture() -> None:
 
 
 def test_the_plain_words_name_the_number_of_cases_corrected_for() -> None:
-    got = analyse(capture(cases=(MATMUL, Case(id="b", metric="b", unit="s"))))
+    got = analyze(capture(cases=(MATMUL, Case(id="b", metric="b", unit="s"))))
     assert (got.rule.family_size, got.rule.plain) == (2, "corrected for testing 2 cases at once")
 
 
@@ -157,11 +157,11 @@ def test_the_plan_takes_the_requested_rounds_from_the_settings() -> None:
     cap = dataclasses.replace(
         cap, header=dataclasses.replace(cap.header, config={"run": {"rounds": 12}})
     )
-    assert analyse(cap).plan.rounds_requested == 12
+    assert analyze(cap).plan.rounds_requested == 12
 
 
 def test_the_comparison_of_a_known_difference() -> None:
-    c = analyse(capture(control=twice)).comparison("matmul")
+    c = analyze(capture(control=twice)).comparison("matmul")
     assert (c.subject, c.baseline, c.primary) == ("new", "old", True)
     assert (c.n_rounds, c.n_unpaired, c.n_untied, c.n_lower, c.n_higher) == (16, 0, 16, 0, 16)
     assert (c.ratio, c.statistic, c.scale) == (2.0, 2.0, "ratio")
@@ -177,7 +177,7 @@ def test_the_comparison_of_a_known_difference() -> None:
 
 
 def test_the_positive_control_that_reads_twice_the_work_is_ok() -> None:
-    got = analyse(capture(control=twice)).controls.positive
+    got = analyze(capture(control=twice)).controls.positive
     assert got == PositiveControl(
         status="ok",
         entry="old~twice",
@@ -192,7 +192,7 @@ def test_the_positive_control_that_reads_twice_the_work_is_ok() -> None:
 
 
 def test_same_against_same_rows_and_series() -> None:
-    got = analyse(capture(control=twice))
+    got = analyze(capture(control=twice))
     assert [(r.side, r.case, r.n, r.unit) for r in got.same_vs_same] == [
         ("new", "matmul", 16, "fraction"),
         ("old", "matmul", 16, "fraction"),
@@ -211,14 +211,14 @@ def test_same_against_same_rows_and_series() -> None:
 
 def test_secondary_cases_have_no_series() -> None:
     other = Case(id="other", metric="other", unit="s", primary=False)
-    got = analyse(capture(cases=(MATMUL, other)))
+    got = analyze(capture(cases=(MATMUL, other)))
     assert {s.case for s in got.series} == {"matmul"}
 
 
-def test_a_capture_read_back_from_its_records_analyses_the_same() -> None:
+def test_a_capture_read_back_from_its_records_analyzes_the_same() -> None:
     cap = capture(control=twice)
     again = Capture.from_records(cap.to_records(), source=cap.source)
-    assert analyse(again) == analyse(cap)
+    assert analyze(again) == analyze(cap)
 
 
 def test_the_documents_are_valid_against_the_shipped_schema() -> None:
@@ -226,9 +226,9 @@ def test_the_documents_are_valid_against_the_shipped_schema() -> None:
         "jsonschema", reason="needs the Python package jsonschema to validate a document"
     )
     validator = jsonschema.Draft202012Validator(load_schema("results"))
-    analysed = analyse(capture(control=twice, cases=(MATMUL, Case(id="b", metric="b", unit="s"))))
+    analyzed = analyze(capture(control=twice, cases=(MATMUL, Case(id="b", metric="b", unit="s"))))
     stopped = refused([capture()], Refusal("E_GRID", "x"), rule=STRICT)
-    for document in (analysed.to_json(), stopped.to_json()):
+    for document in (analyzed.to_json(), stopped.to_json()):
         errors = [e.message for e in validator.iter_errors(json.loads(json.dumps(document)))]
         assert errors == []
 
@@ -247,7 +247,7 @@ def two() -> tuple[Capture, Capture]:
 
 def test_pooled_captures_keep_every_round_numbered_across_them() -> None:
     a, b = two()
-    got = analyse([a, b])
+    got = analyze([a, b])
     assert got.run.pooled is True
     assert got.run.id.startswith("pool-") and len(got.run.id) == 17
     assert [c.capture_id for c in got.run.captures] == ["synthetic-a", "synthetic-b"]
@@ -263,7 +263,7 @@ def test_pooled_captures_keep_every_round_numbered_across_them() -> None:
 def test_disturbed_rounds_of_pooled_captures_are_numbered_across_them() -> None:
     a = capture(capture_id="synthetic-a", value=jittered, disturbed=(2,))
     b = capture(capture_id="synthetic-b", seed=2, value=jittered, disturbed=(3,))
-    got = analyse([a, b])
+    got = analyze([a, b])
     assert got.series[0].disturbed_rounds == (2, 19)
     assert got.comparison("matmul").sensitivity.rounds_set_aside == (2, 19)
     da, db = a.set_aside(), b.set_aside()
@@ -274,7 +274,7 @@ def test_disturbed_rounds_of_pooled_captures_are_numbered_across_them() -> None:
 def test_a_side_whose_fingerprint_differs_between_captures_is_refused() -> None:
     a, b = two()
     b = replace_sides(b, "new", fingerprint="0" * 64)
-    caught = refusal_of(lambda: analyse([a, b]))
+    caught = refusal_of(lambda: analyze([a, b]))
     assert (caught.code, caught.exit_code) == ("E_POOL_SIDE_DRIFT", 6)
     assert caught.detail["sides"] == ["new"]
 
@@ -303,7 +303,7 @@ def test_captures_whose_side_differs_only_in_a_hidden_secret_pool() -> None:
     a = _with_new_fingerprint(a, _command_fingerprint(["made-up-tool", "--password", "kiwi7"]))
     b = _with_new_fingerprint(b, _command_fingerprint(["made-up-tool", "--password", "plum4"]))
 
-    got = analyse([a, b])
+    got = analyze([a, b])
 
     assert got.run.pooled is True
     assert [c.capture_id for c in got.run.captures] == ["synthetic-a", "synthetic-b"]
@@ -314,7 +314,7 @@ def test_captures_whose_side_differs_in_a_path_are_refused_as_drift() -> None:
     a = _with_new_fingerprint(a, _command_fingerprint(["/made/up/one/tool", "--size", "1"]))
     b = _with_new_fingerprint(b, _command_fingerprint(["/made/up/two/tool", "--size", "1"]))
 
-    caught = refusal_of(lambda: analyse([a, b]))
+    caught = refusal_of(lambda: analyze([a, b]))
 
     assert (caught.code, caught.exit_code) == ("E_POOL_SIDE_DRIFT", 6)
     assert caught.detail["sides"] == ["new", "new~same"]
@@ -347,12 +347,12 @@ def test_text_captures_whose_rows_name_the_sides_in_another_order_are_pooled(
     (b,) = TextReader().read(tmp_path / "b.txt")
     assert (a.baseline, b.baseline) == ("old", "new")
 
-    chosen = analyse([a, b], baseline="old")
+    chosen = analyze([a, b], baseline="old")
     assert chosen.notes == ()
     assert (chosen.plan.rounds_completed, chosen.comparison("matmul").n_rounds) == (16, 16)
     assert (chosen.comparisons[0].subject, chosen.comparisons[0].baseline) == ("new", "old")
 
-    default = analyse([a, b])
+    default = analyze([a, b])
     assert (default.plan.rounds_completed, default.comparison("matmul").n_rounds) == (16, 16)
     assert (default.comparisons[0].subject, default.comparisons[0].baseline) == ("new", "old")
     named = f"old in {a.capture_id}, new in {b.capture_id}"
@@ -360,7 +360,7 @@ def test_text_captures_whose_rows_name_the_sides_in_another_order_are_pooled(
         ("pool_baseline", POOL_BASELINE_NOTE.format(named=named))
     ]
 
-    other = analyse([a, b], baseline="new")
+    other = analyze([a, b], baseline="new")
     assert (other.comparisons[0].subject, other.comparisons[0].baseline) == ("old", "new")
 
 
@@ -372,7 +372,7 @@ def test_captures_whose_sides_differ_only_in_role_are_pooled() -> None:
             s.with_role({"new": "baseline", "old": "subject"}.get(s.name, s.role)) for s in b.sides
         ),
     )
-    got = analyse([a, b])
+    got = analyze([a, b])
     assert got.comparison("matmul").n_rounds == 32
     assert (got.comparisons[0].subject, got.comparisons[0].baseline) == ("new", "old")
     named = "old in synthetic-a, new in synthetic-b"
@@ -384,7 +384,7 @@ def test_captures_whose_sides_differ_only_in_role_are_pooled() -> None:
 def test_captures_with_different_sides_are_refused() -> None:
     a = capture(capture_id="synthetic-a")
     b = capture(capture_id="synthetic-b", subjects=("new", "other"))
-    assert code_of(lambda: analyse([a, b])) == ("E_POOL_SIDE_DRIFT", 6)
+    assert code_of(lambda: analyze([a, b])) == ("E_POOL_SIDE_DRIFT", 6)
 
 
 def test_captures_with_different_cases_are_refused() -> None:
@@ -395,7 +395,7 @@ def test_captures_with_different_cases_are_refused() -> None:
         value=jittered,
         cases=(dataclasses.replace(MATMUL, unit="ms"),),
     )
-    caught = refusal_of(lambda: analyse([a, b]))
+    caught = refusal_of(lambda: analyze([a, b]))
     assert (caught.code, caught.exit_code, caught.detail["cases"]) == (
         "E_POOL_CASES",
         6,
@@ -408,16 +408,16 @@ def test_captures_of_different_machines_are_refused_unless_allowed() -> None:
     assert b.machine is not None
     other = dataclasses.replace(b.machine, cpu=CpuRecord(model="cpu-model-b"))
     b = dataclasses.replace(b, machine=other)
-    assert code_of(lambda: analyse([a, b])) == ("E_POOL_MACHINE", 6)
-    got = analyse([a, b], allow_mixed_machines=True)
+    assert code_of(lambda: analyze([a, b])) == ("E_POOL_MACHINE", 6)
+    got = analyze([a, b], allow_mixed_machines=True)
     assert [n.code for n in got.notes] == ["allow_mixed_machines"]
 
 
 def test_a_capture_of_one_side_against_its_twins_is_not_pooled_with_a_comparison() -> None:
     alone = capture(capture_id="synthetic-a", subjects=())
     compare = capture(capture_id="synthetic-b")
-    assert code_of(lambda: analyse([alone, compare])) == ("E_POOL_MIXED_PURPOSE", 6)
-    got = analyse(alone)
+    assert code_of(lambda: analyze([alone, compare])) == ("E_POOL_MIXED_PURPOSE", 6)
+    got = analyze(alone)
     assert got.comparisons == ()
     assert [r.side for r in got.same_vs_same] == ["old"]
     assert got.rule.plain == "no case tested"
@@ -428,33 +428,33 @@ def test_two_runs_of_one_file_are_the_same_file_given_twice() -> None:
     assert a.source is not None and b.source is not None
     a = dataclasses.replace(a, source=Source(path="runs.txt", sha256="f" * 64))
     b = dataclasses.replace(b, source=Source(path="runs.txt", sha256="f" * 64))
-    assert code_of(lambda: analyse([a, b])) == ("E_POOL_SAME", 6)
+    assert code_of(lambda: analyze([a, b])) == ("E_POOL_SAME", 6)
 
 
 def test_the_same_path_twice_is_the_same_file_whatever_its_hash() -> None:
     a, b = two()
     a = dataclasses.replace(a, source=Source(path="runs.txt", sha256="e" * 64))
     b = dataclasses.replace(b, source=Source(path="runs.txt", sha256="f" * 64))
-    assert code_of(lambda: analyse([a, b])) == ("E_POOL_SAME", 6)
+    assert code_of(lambda: analyze([a, b])) == ("E_POOL_SAME", 6)
 
 
 def test_the_same_capture_id_twice_is_refused() -> None:
     a = capture(capture_id="synthetic-a")
     b = dataclasses.replace(capture(capture_id="synthetic-a", seed=9), source=None)
-    assert code_of(lambda: analyse([a, b])) == ("E_POOL_SAME", 6)
+    assert code_of(lambda: analyze([a, b])) == ("E_POOL_SAME", 6)
 
 
 def test_two_files_with_the_same_bytes_are_the_same_capture() -> None:
     a, b = two()
     a = dataclasses.replace(a, source=Source(path="a.jsonl", sha256="e" * 64))
     b = dataclasses.replace(b, source=Source(path="b.jsonl", sha256="e" * 64))
-    assert code_of(lambda: analyse([a, b])) == ("E_POOL_SAME", 6)
+    assert code_of(lambda: analyze([a, b])) == ("E_POOL_SAME", 6)
 
 
 def test_two_captures_with_identical_rows_are_refused() -> None:
     a = capture(capture_id="synthetic-a", seed=1)
     b = capture(capture_id="synthetic-b", seed=2)
-    assert code_of(lambda: analyse([a, b])) == ("E_POOL_IDENTICAL_ROWS", 6)
+    assert code_of(lambda: analyze([a, b])) == ("E_POOL_IDENTICAL_ROWS", 6)
 
 
 def test_a_capture_whose_rows_are_a_stretch_of_another_is_a_truncated_copy() -> None:
@@ -464,8 +464,8 @@ def test_a_capture_whose_rows_are_a_stretch_of_another_is_a_truncated_copy() -> 
     assert [(o.round, o.name, o.value) for o in short.observations] == [
         (o.round, o.name, o.value) for o in first_eight
     ]
-    assert code_of(lambda: analyse([long, short])) == ("E_POOL_TRUNCATED_COPY", 6)
-    assert code_of(lambda: analyse([short, long])) == ("E_POOL_TRUNCATED_COPY", 6)
+    assert code_of(lambda: analyze([long, short])) == ("E_POOL_TRUNCATED_COPY", 6)
+    assert code_of(lambda: analyze([short, long])) == ("E_POOL_TRUNCATED_COPY", 6)
 
 
 def row_value(side: str, i: int) -> float:
@@ -498,7 +498,7 @@ def test_the_command_shown_hides_what_is_glued_to_an_option() -> None:
         "-o/made/up/out.json",
     )
     cap = dataclasses.replace(cap, header=dataclasses.replace(cap.header, argv=argv))
-    got = analyse(cap)
+    got = analyze(cap)
     assert got.run.command == (
         "pairbench run -- tool '--env=MY_TOKEN=<hidden>' '-eMY_TOKEN=<hidden>' -Iinclude -oout.json"
     )
@@ -516,7 +516,7 @@ def test_a_p_value_fraction_too_long_to_write_is_left_out(
     # 4300 decimal digits at 14284 pairs and 4301 at 14285, past what Python
     # turns into decimal text and reads back by default.
     rows = [(r, side, "matmul", value) for r in range(pairs) for side, value in NEW_OLD_VALUES]
-    got = analyse(from_rows(rows), floors=Floors(0.0625))
+    got = analyze(from_rows(rows), floors=Floors(0.0625))
     written = json.loads(pairbench.render(got, "json"))
     assert written["comparisons"][0]["p_raw_fraction"] == fraction
     assert written["comparisons"][0]["p_raw"] == 0.0
@@ -526,22 +526,22 @@ def test_a_p_value_fraction_too_long_to_write_is_left_out(
 NEW_OLD_VALUES = (("new", 1.0), ("old", 2.0))
 
 
-def test_rows_whose_rounds_start_above_one_analyse_like_rows_from_one() -> None:
-    one = analyse(from_rows(labelled_rows(1)))
-    three = analyse(from_rows(labelled_rows(3)))
+def test_rows_whose_rounds_start_above_one_analyze_like_rows_from_one() -> None:
+    one = analyze(from_rows(labelled_rows(1)))
+    three = analyze(from_rows(labelled_rows(3)))
     assert [c.to_json() for c in three.comparisons] == [c.to_json() for c in one.comparisons]
     assert three.plan.rounds_completed == one.plan.rounds_completed == R16
 
 
-def test_a_round_no_side_holds_leaves_the_others_to_analyse() -> None:
+def test_a_round_no_side_holds_leaves_the_others_to_analyze() -> None:
     rows = [row for row in labelled_rows(1) if row[0] != 9]
-    got = analyse(from_rows(rows))
+    got = analyze(from_rows(rows))
     assert got.plan.rounds_completed == R16 - 1
 
 
 def test_a_round_one_side_lacks_is_the_only_cell_named() -> None:
     rows = [row for row in labelled_rows(1) if row[:2] != (9, "old")]
-    caught = refusal_of(lambda: analyse(from_rows(rows)))
+    caught = refusal_of(lambda: analyze(from_rows(rows)))
     assert (caught.code, caught.exit_code) == ("E_GRID", 6)
     assert caught.detail["missing"] == [[9, "old"]]
     assert caught.detail["unexpected"] == []
@@ -552,7 +552,7 @@ def test_a_round_one_side_lacks_is_named_by_the_label_the_rows_gave_it() -> None
     # Rows labelled 3 to 18: label 9 is the capture's round 7.
     rows = [row for row in labelled_rows(3) if row[:2] != (9, "old")]
     cap = from_rows(rows)
-    caught = refusal_of(lambda: analyse(cap))
+    caught = refusal_of(lambda: analyze(cap))
     assert (caught.code, caught.exit_code) == ("E_GRID", 6)
     assert caught.message == (
         f"the grid of rounds and lineup entries of the capture {cap.capture_id} does not "
@@ -565,7 +565,7 @@ def test_a_round_one_side_lacks_is_named_by_the_label_the_rows_gave_it() -> None
 def test_rows_numbered_from_one_keep_their_round_numbers_in_a_refusal() -> None:
     cap = from_rows([row for row in labelled_rows(1) if row[:2] != (9, "old")])
     assert cap.source is None
-    caught = refusal_of(lambda: analyse(cap))
+    caught = refusal_of(lambda: analyze(cap))
     assert caught.message.endswith("does not match its lineup: missing 9 old")
 
 
@@ -577,7 +577,7 @@ def test_a_capture_round_with_no_label_keeps_its_number_in_a_refusal() -> None:
         launches=tuple(x for x in cap.launches if x is not gone),
         observations=tuple(o for o in cap.observations if o.seq != gone.seq),
     )
-    caught = refusal_of(lambda: analyse(holed))
+    caught = refusal_of(lambda: analyze(holed))
     assert caught.message.endswith("does not match its lineup: missing 3 old")
 
 
@@ -599,15 +599,15 @@ def test_a_copy_whose_last_row_is_torn_is_a_truncated_copy(label: str, cut: slic
     rows = labelled_rows(1)
     original = from_rows(rows)
     copy = from_rows(torn(rows[cut]))
-    assert code_of(lambda: analyse([original, copy])) == ("E_POOL_TRUNCATED_COPY", 6), label
-    assert code_of(lambda: analyse([copy, original])) == ("E_POOL_TRUNCATED_COPY", 6), label
+    assert code_of(lambda: analyze([original, copy])) == ("E_POOL_TRUNCATED_COPY", 6), label
+    assert code_of(lambda: analyze([copy, original])) == ("E_POOL_TRUNCATED_COPY", 6), label
 
 
 def test_a_stretch_from_the_middle_given_its_own_round_numbers_is_a_truncated_copy() -> None:
     rows = labelled_rows(1)
     original = from_rows(rows)
     middle = from_rows(rows[8:20])
-    assert code_of(lambda: analyse([original, middle])) == ("E_POOL_TRUNCATED_COPY", 6)
+    assert code_of(lambda: analyze([original, middle])) == ("E_POOL_TRUNCATED_COPY", 6)
 
 
 def test_a_text_capture_cut_at_any_byte_of_its_last_rows_is_never_pooled(tmp_path: Any) -> None:
@@ -630,7 +630,7 @@ def test_a_text_capture_cut_at_any_byte_of_its_last_rows_is_never_pooled(tmp_pat
         cut.write_bytes(data[:end])
         (copy,) = TextReader().read(cut)
         try:
-            analyse([original, copy])
+            analyze([original, copy])
         except Refusal as refusal:
             assert refusal.code in ("E_POOL_TRUNCATED_COPY", "E_POOL_IDENTICAL_ROWS"), end
         else:
@@ -653,9 +653,9 @@ def test_a_text_capture_cut_at_any_byte_of_its_last_rows_is_never_pooled(tmp_pat
 )
 def test_an_incomplete_capture_is_refused_unless_allowed(end: End | None) -> None:
     cap = dataclasses.replace(capture(), end=end)
-    caught = refusal_of(lambda: analyse(cap))
+    caught = refusal_of(lambda: analyze(cap))
     assert (caught.code, caught.exit_code) == ("E_CAPTURE_INCOMPLETE", 6)
-    got = analyse(cap, allow_incomplete=True)
+    got = analyze(cap, allow_incomplete=True)
     assert [n.code for n in got.notes] == ["allow_incomplete"]
     assert got.comparison("matmul").n_rounds == 16
 
@@ -669,7 +669,7 @@ def test_a_torn_last_round_is_left_out_loudly() -> None:
         launches=tuple(x for x in cap.launches if x.seq != last),
         observations=tuple(o for o in cap.observations if o.seq != last),
     )
-    got = analyse(torn, allow_incomplete=True)
+    got = analyze(torn, allow_incomplete=True)
     assert [n.code for n in got.notes] == ["allow_incomplete", "torn_round_left_out"]
     assert "round 16" in got.notes[1].message
     assert got.plan.rounds_completed == 15
@@ -697,7 +697,7 @@ def _assert_round_16_left_out(got: Results) -> None:
 
 
 def test_a_last_launch_that_lost_its_observation_leaves_its_round_out() -> None:
-    got = analyse(_lost_last_observation(capture()), allow_incomplete=True)
+    got = analyze(_lost_last_observation(capture()), allow_incomplete=True)
     _assert_round_16_left_out(got)
 
 
@@ -705,7 +705,7 @@ def test_a_last_launch_that_lost_one_of_two_observations_leaves_its_round_out() 
     cap = _lost_last_observation(capture(cases=(MATMUL, FFT)))
     last = max(x.seq for x in cap.launches)
     assert [o.case for o in cap.observations if o.seq == last] == ["matmul"]
-    _assert_round_16_left_out(analyse(cap, allow_incomplete=True))
+    _assert_round_16_left_out(analyze(cap, allow_incomplete=True))
 
 
 def test_a_capture_file_whose_last_line_is_torn_leaves_its_last_round_out(tmp_path: Any) -> None:
@@ -722,11 +722,11 @@ def test_a_capture_file_whose_last_line_is_torn_leaves_its_last_round_out(tmp_pa
     assert cap.source is not None and cap.source.torn
     assert (cap.capture_id, cap.notes) == ("synthetic-doc", ())
     assert cap.observations == capture().observations
-    _assert_round_16_left_out(analyse(cap, allow_incomplete=True))
+    _assert_round_16_left_out(analyze(cap, allow_incomplete=True))
 
 
 def test_a_capture_without_an_end_record_keeps_a_last_round_that_is_whole() -> None:
-    got = analyse(dataclasses.replace(capture(), end=None), allow_incomplete=True)
+    got = analyze(dataclasses.replace(capture(), end=None), allow_incomplete=True)
     assert [n.code for n in got.notes] == ["allow_incomplete"]
     assert got.plan.rounds_completed == 16
     assert [(c.capture_id, c.rounds) for c in got.run.captures] == [("synthetic-doc", 16)]
@@ -747,7 +747,7 @@ def test_undecided_launches_of_a_round_left_out_are_not_counted(
     cut: Callable[[Capture], Capture],
 ) -> None:
     cap = cut(_image_witness(capture(gates=[QUIET_GATE]), {2, 16}, UNDECIDED))
-    got = analyse(cap, allow_incomplete=True)
+    got = analyze(cap, allow_incomplete=True)
     assert got.plan.rounds_completed == 15
     assert got.machine_state.undecided_launches == 1
     [entry] = got.machine_state.degraded
@@ -759,7 +759,7 @@ def test_undecided_launches_of_a_round_left_out_are_not_counted(
 
 def test_a_machine_undecided_only_in_a_round_left_out_can_be_quiet() -> None:
     cap = _lost_last_observation(_image_witness(capture(gates=[QUIET_GATE]), {16}, UNDECIDED))
-    got = analyse(cap, allow_incomplete=True)
+    got = analyze(cap, allow_incomplete=True)
     assert got.plan.rounds_completed == 15
     assert got.machine_state.undecided_launches == 0
     assert got.machine_state.status == "quiet"
@@ -775,7 +775,7 @@ def test_a_failed_launch_in_the_last_round_of_an_incomplete_capture_tears_it() -
         end=End(status="failed", rounds_completed=15),
         launches=tuple(dataclasses.replace(x, rc=1) if x.seq == last else x for x in cap.launches),
     )
-    got = analyse(failed, allow_incomplete=True)
+    got = analyze(failed, allow_incomplete=True)
     assert got.plan.rounds_completed == 15
 
 
@@ -789,7 +789,7 @@ def test_rounds_after_the_last_one_the_end_record_counts_are_left_out_loudly() -
         end=End(status="failed", rounds_completed=15),
         observations=tuple(o for o in cap.observations if o.seq != last),
     )
-    got = analyse(failed, allow_incomplete=True)
+    got = analyze(failed, allow_incomplete=True)
     assert [n.code for n in got.notes] == ["allow_incomplete", "torn_round_left_out"]
     assert "round 16" in got.notes[1].message
     assert got.plan.rounds_completed == 15
@@ -803,19 +803,19 @@ def test_a_round_missing_before_the_last_is_refused_even_when_incomplete() -> No
     holed = dataclasses.replace(
         cap, end=None, launches=tuple(x for x in cap.launches if x is not gone)
     )
-    caught = refusal_of(lambda: analyse(holed, allow_incomplete=True))
+    caught = refusal_of(lambda: analyze(holed, allow_incomplete=True))
     assert (caught.code, caught.exit_code, caught.detail["missing"]) == ("E_GRID", 6, [[3, "old"]])
 
 
 def test_a_capture_without_a_lineup_is_refused() -> None:
     cap = dataclasses.replace(capture(), lineup=None)
-    assert code_of(lambda: analyse(cap)) == ("E_GRID", 6)
+    assert code_of(lambda: analyze(cap)) == ("E_GRID", 6)
 
 
 def test_a_lineup_entry_without_a_side_record_is_refused() -> None:
     cap = capture()
     cap = dataclasses.replace(cap, sides=tuple(s for s in cap.sides if s.name != "new~same"))
-    caught = refusal_of(lambda: analyse(cap))
+    caught = refusal_of(lambda: analyze(cap))
     assert (caught.code, caught.exit_code) == ("E_GRID", 6)
     assert caught.detail["no_side_record"] == ["new~same"]
 
@@ -826,13 +826,13 @@ def test_an_observation_of_a_case_no_record_declares_is_refused() -> None:
     cap = dataclasses.replace(
         cap, observations=(*cap.observations, dataclasses.replace(first, case="ghost"))
     )
-    caught = refusal_of(lambda: analyse(cap))
+    caught = refusal_of(lambda: analyze(cap))
     assert (caught.code, caught.exit_code, caught.detail["cases"]) == ("E_GRID", 6, ["ghost"])
 
 
 def test_launches_past_the_completed_rounds_are_unexpected() -> None:
     cap = dataclasses.replace(capture(), end=End(status="complete", rounds_completed=15))
-    caught = refusal_of(lambda: analyse(cap))
+    caught = refusal_of(lambda: analyze(cap))
     assert (caught.code, caught.exit_code) == ("E_GRID", 6)
     assert caught.detail["missing"] == []
     assert sorted(caught.detail["unexpected"]) == [
@@ -853,17 +853,17 @@ def test_a_twin_whose_side_runs_in_no_lineup_is_an_orphan() -> None:
         launches=tuple(x for x in cap.launches if x.name != "new" or x.phase == "warmup"),
         observations=tuple(o for o in cap.observations if o.name != "new"),
     )
-    assert code_of(lambda: analyse(cap)) == ("E_TWIN_ORPHAN", 6)
+    assert code_of(lambda: analyze(cap)) == ("E_TWIN_ORPHAN", 6)
 
 
 def test_twin_drift_found_in_analysis_exits_with_six() -> None:
     cap = replace_sides(capture(), "new~same", fingerprint="0" * 64)
-    caught = refusal_of(lambda: analyse(cap))
+    caught = refusal_of(lambda: analyze(cap))
     assert (caught.code, caught.exit_code) == ("E_TWIN_DRIFT", 6)
 
 
 def test_an_order_that_never_changes_is_refused_and_names_the_pair() -> None:
-    caught = refusal_of(lambda: analyse(capture(order="fixed")))
+    caught = refusal_of(lambda: analyze(capture(order="fixed")))
     assert (caught.code, caught.exit_code) == ("E_ORDER_NOT_VARIED", 6)
     assert caught.detail["pair"] == ["new", "old"]
 
@@ -885,20 +885,20 @@ def test_a_side_and_its_twin_in_the_same_order_every_round_are_refused() -> None
             dataclasses.replace(o, pos=place(o.round, o.name)) for o in cap.observations
         ),
     )
-    caught = refusal_of(lambda: analyse(cap))
+    caught = refusal_of(lambda: analyze(cap))
     assert (caught.code, caught.exit_code) == ("E_ORDER_NOT_VARIED", 6)
     assert caught.detail["pair"] == ["new", "new~same"]
 
 
 def test_one_round_in_a_fixed_order_is_a_single_measurement_not_a_refusal() -> None:
-    got = analyse(capture(order="fixed", rounds=1)).comparison("matmul")
+    got = analyze(capture(order="fixed", rounds=1)).comparison("matmul")
     assert got.reason == "single_measurement"
 
 
 def test_an_order_not_recorded_is_graded_only_when_interleaving_is_assumed() -> None:
     cap = capture(order="none")
-    assert analyse(cap).comparison("matmul").reason == "order_not_recorded"
-    got = analyse(cap, assume_interleaved=True)
+    assert analyze(cap).comparison("matmul").reason == "order_not_recorded"
+    got = analyze(cap, assume_interleaved=True)
     assert got.comparison("matmul").outcome == "worse"
     assert [n.code for n in got.notes] == ["assume_interleaved"]
 
@@ -906,11 +906,11 @@ def test_an_order_not_recorded_is_graded_only_when_interleaving_is_assumed() -> 
 @pytest.mark.parametrize(
     ("call", "code", "exit_code"),
     [
-        (lambda c: analyse_captures([], rule=STRICT), "E_USAGE", 2),
-        (lambda c: analyse_captures([c], rule="strict"), "E_USAGE", 2),
-        (lambda c: analyse_captures([c], rule=STRICT, floors=0.1), "E_USAGE", 2),
-        (lambda c: analyse_captures([c], rule=STRICT, baseline="ghost"), "E_USAGE", 2),
-        (lambda c: analyse_captures([c], rule=STRICT, baseline="old~same"), "E_USAGE", 2),
+        (lambda c: analyze_captures([], rule=STRICT), "E_USAGE", 2),
+        (lambda c: analyze_captures([c], rule="strict"), "E_USAGE", 2),
+        (lambda c: analyze_captures([c], rule=STRICT, floors=0.1), "E_USAGE", 2),
+        (lambda c: analyze_captures([c], rule=STRICT, baseline="ghost"), "E_USAGE", 2),
+        (lambda c: analyze_captures([c], rule=STRICT, baseline="old~same"), "E_USAGE", 2),
     ],
     ids=["no capture", "rule by name", "floors as a number", "unknown baseline", "twin baseline"],
 )
@@ -927,13 +927,13 @@ def test_an_invalid_call_is_refused_with_e_usage(
 
 
 def test_without_a_control_entry_the_control_is_not_run_and_nothing_is_said() -> None:
-    got = analyse(capture())
+    got = analyze(capture())
     assert got.controls.positive == PositiveControl(status="not_run")
     assert got.notes == ()
 
 
 def test_a_control_with_too_few_rounds_is_not_judged_loudly() -> None:
-    got = analyse(capture(control=twice, rounds=5))
+    got = analyze(capture(control=twice, rounds=5))
     assert got.controls.positive.status == "not_run"
     assert got.controls.positive.entry == "old~twice"
     assert [n.code for n in got.notes if n.code.startswith("positive")] == [
@@ -943,7 +943,7 @@ def test_a_control_with_too_few_rounds_is_not_judged_loudly() -> None:
 
 
 def test_a_control_is_judged_from_six_paired_rounds() -> None:
-    got = analyse(capture(control=twice, rounds=6)).controls.positive
+    got = analyze(capture(control=twice, rounds=6)).controls.positive
     assert (got.status, got.cases[0].n_rounds, got.cases[0].p_raw) == ("ok", 6, 2 / 64)
 
 
@@ -953,8 +953,8 @@ def test_the_control_is_judged_at_the_alpha_of_the_rule() -> None:
         return (0.5 if round_ <= 3 else 2.0) * shared(round_)
 
     cap = capture(control=mostly_twice)
-    assert analyse(cap).controls.positive.status == "ok"
-    tight = analyse(cap, rule=Rule("tight", alpha=0.01)).controls.positive
+    assert analyze(cap).controls.positive.status == "ok"
+    tight = analyze(cap, rule=Rule("tight", alpha=0.01)).controls.positive
     assert tight.status == "failed"
     assert (tight.cases[0].ratio, tight.cases[0].p_raw) == (2.0, 1394 / 65536)
 
@@ -965,7 +965,7 @@ def test_the_control_of_a_higher_is_better_case_expects_half_the_value() -> None
     def half(entry: str, case: str, round_: int, u: float) -> float:
         return 0.5 * shared(round_)
 
-    got = analyse(capture(control=half, cases=(rate,))).controls.positive
+    got = analyze(capture(control=half, cases=(rate,))).controls.positive
     assert got.status == "ok"
     assert [(c.case, c.expected, c.ratio, c.passed) for c in got.cases] == [
         ("rate", 0.5, 0.5, True)
@@ -973,7 +973,7 @@ def test_the_control_of_a_higher_is_better_case_expects_half_the_value() -> None
 
 
 def test_a_control_of_a_side_that_is_not_the_baseline_is_not_judged() -> None:
-    got = analyse(replace_sides(capture(control=twice), "old~twice", control_of="new"))
+    got = analyze(replace_sides(capture(control=twice), "old~twice", control_of="new"))
     assert got.controls.positive.status == "not_run"
     assert got.notes[-1].message == (
         "the positive control was not judged: old~twice is the control of new, "
@@ -984,13 +984,13 @@ def test_a_control_of_a_side_that_is_not_the_baseline_is_not_judged() -> None:
 def test_a_second_control_entry_cannot_be_judged() -> None:
     cap = capture(control=twice)
     extra = dataclasses.replace(cap.sides[-1], name="old~again")
-    got = analyse(dataclasses.replace(cap, sides=(*cap.sides, extra)))
+    got = analyze(dataclasses.replace(cap, sides=(*cap.sides, extra)))
     assert got.controls.positive.status == "not_run"
     assert "more than one control entry" in got.notes[-1].message
 
 
 def test_the_control_is_judged_against_its_own_side_whatever_baseline_is_named() -> None:
-    got = analyse(capture(control=twice), baseline="new")
+    got = analyze(capture(control=twice), baseline="new")
     assert got.controls.positive.status == "ok"
     assert got.comparison("matmul", "old").ratio == 0.5
 
@@ -1004,7 +1004,7 @@ def test_a_primary_case_the_control_did_not_read_fails_the_control() -> None:
             o for o in cap.observations if not (o.name == "old~twice" and o.case == "b")
         ),
     )
-    got = analyse(cap)
+    got = analyze(cap)
     rows = {r.case: r for r in got.controls.positive.cases}
     assert got.controls.positive.status == "failed"
     assert rows["matmul"].passed
@@ -1020,7 +1020,7 @@ def test_a_control_value_of_zero_fails_its_case() -> None:
     def zero(entry: str, case: str, round_: int, u: float) -> float:
         return 0.0
 
-    got = analyse(capture(control=zero))
+    got = analyze(capture(control=zero))
     assert got.controls.positive.status == "failed"
     assert got.controls.positive.cases[0].ratio is None
     (failed,) = [n for n in got.notes if n.code == "positive_control_failed"]
@@ -1038,7 +1038,7 @@ def test_a_control_too_far_from_its_baseline_for_a_finite_ratio_says_so() -> Non
     def tiny(entry: str, case: str, round_: int, u: float) -> float:
         return known(entry, case, round_, u) * 1e-10
 
-    got = analyse(capture(control=huge, value=tiny))
+    got = analyze(capture(control=huge, value=tiny))
     assert got.controls.positive.status == "failed"
     assert got.controls.positive.cases[0].ratio is None
     (failed,) = [n for n in got.notes if n.code == "positive_control_failed"]
@@ -1051,7 +1051,7 @@ def test_a_control_too_far_from_its_baseline_for_a_finite_ratio_says_so() -> Non
 def test_pooled_captures_with_one_control_entry_are_judged_over_every_round() -> None:
     a = capture(capture_id="synthetic-a", value=jittered, control=twice)
     b = capture(capture_id="synthetic-b", seed=2, value=jittered, control=twice)
-    got = analyse([a, b]).controls.positive
+    got = analyze([a, b]).controls.positive
     assert (got.status, got.cases[0].n_rounds) == ("ok", 32)
 
 
@@ -1059,9 +1059,9 @@ def test_a_pooled_capture_whose_lineup_names_no_control_entry_is_not_judged() ->
     a = capture(capture_id="synthetic-a", value=jittered, control=twice)
     b = capture(capture_id="synthetic-b", seed=2, value=jittered)
     with pytest.raises(Refusal):
-        analyse([a, b])
+        analyze([a, b])
     b_like = dataclasses.replace(b, sides=(*b.sides, a.sides[-1]))
-    got = analyse([a, b_like])
+    got = analyze([a, b_like])
     assert got.controls.positive.status == "not_run"
     assert got.notes[-1].message == (
         "the positive control was not judged: a lineup does not name the control entry old~twice"
@@ -1074,21 +1074,21 @@ def test_a_pooled_capture_whose_lineup_names_no_control_entry_is_not_judged() ->
 
 
 def test_supplied_floors_are_recorded_with_their_unit() -> None:
-    got = analyse(capture(), floors=Floors(0.0625))
+    got = analyze(capture(), floors=Floors(0.0625))
     c = got.comparison("matmul")
     assert (c.floor.source, c.floor.unit, c.bar) == ("supplied", "fraction", 0.125)
     assert c.floor.subject is not None and c.floor.subject.n is None
     assert [n.code for n in got.notes] == ["floor_supplied"]
-    percent = analyse(capture(), floors=Floors(6.25), rule=Rule("p", scale="percent"))
+    percent = analyze(capture(), floors=Floors(6.25), rule=Rule("p", scale="percent"))
     pc = percent.comparison("matmul")
     assert (pc.floor.unit, pc.scale, pc.statistic, pc.bar) == ("percent", "percent", 100.0, 12.5)
     assert {r.unit for r in percent.same_vs_same} == {"percent"}
 
 
 def test_a_floor_from_few_rounds_and_a_one_sided_floor_are_noted() -> None:
-    few = analyse(capture(rounds=6))
+    few = analyze(capture(rounds=6))
     assert "floor_provisional" in [n.code for n in few.notes]
-    one = analyse(capture(twinned=("old",)), rule=Rule("loose", require_both_floors=False))
+    one = analyze(capture(twinned=("old",)), rule=Rule("loose", require_both_floors=False))
     assert [n.code for n in one.notes] == ["floor_one_sided"]
     assert one.comparison("matmul").floor.mode == "ONE-SIDED"
 
@@ -1098,7 +1098,7 @@ def test_a_side_that_differs_from_its_twin_is_noted() -> None:
         side = 2.0 if entry.startswith("new") else 1.0
         return side * 1.0625 if entry.endswith("~same") else side
 
-    got = analyse(capture(value=lopsided))
+    got = analyze(capture(value=lopsided))
     twins = [n for n in got.notes if n.code == "twin_differs"]
     assert [n.message.split(" ")[0] for n in twins] == ["new", "old"]
 
@@ -1136,7 +1136,7 @@ P_8_OF_32 = 30066346 / 2**32
 
 
 def test_each_side_gets_one_twin_check_corrected_across_the_sides() -> None:
-    got = analyse(capture(value=lopsided_twins))
+    got = analyze(capture(value=lopsided_twins))
     assert [twin_check_of(c) for c in got.twin_checks] == [
         ("new", 16, 16, 0, 2 / 65536, 4 / 65536),
         ("old", 16, 16, 0, 2 / 65536, 4 / 65536),
@@ -1162,7 +1162,7 @@ def test_each_side_gets_one_twin_check_corrected_across_the_sides() -> None:
 
 
 def test_a_document_written_without_twin_checks_reads_as_holding_none() -> None:
-    document = analyse(capture(value=lopsided_twins)).to_json()
+    document = analyze(capture(value=lopsided_twins)).to_json()
     del document["twin_checks"]
     assert Results.from_json(document).twin_checks == ()
 
@@ -1182,12 +1182,12 @@ def test_a_twin_row_has_no_corrected_p_value() -> None:
 
 
 def test_the_twin_note_names_the_side_its_corrected_p_value_and_how_many_sides_it_covers() -> None:
-    got = analyse(capture(value=lopsided_twins))
+    got = analyze(capture(value=lopsided_twins))
     assert [n.message for n in got.notes if n.code == NOTE_TWIN_DIFFERS] == [
         TWIN_NOTE_OF_TWO.format(side="new"),
         TWIN_NOTE_OF_TWO.format(side="old"),
     ]
-    one = analyse(capture(value=lopsided_twins, twinned=("new",)))
+    one = analyze(capture(value=lopsided_twins, twinned=("new",)))
     assert [twin_check_of(c) for c in one.twin_checks] == [("new", 16, 16, 0, 2 / 65536, 2 / 65536)]
     assert [n.message for n in one.notes if n.code == NOTE_TWIN_DIFFERS] == [TWIN_NOTE_OF_ONE]
 
@@ -1202,7 +1202,7 @@ def twin_of_old_in_round_one(entry: str, case: str, round_: int, u: float) -> fl
 def test_the_twin_note_counts_only_the_sides_that_have_a_p_value() -> None:
     # Old is scored in one round only and has no p-value, so new is the one
     # side tested and its p-value is not corrected.
-    got = analyse(capture(value=twin_of_old_in_round_one))
+    got = analyze(capture(value=twin_of_old_in_round_one))
     assert [twin_check_of(c) for c in got.twin_checks] == [
         ("new", 16, 16, 0, 2 / 65536, 2 / 65536),
         ("old", 1, 1, 0, None, None),
@@ -1221,7 +1221,7 @@ def test_a_twin_check_counts_its_tied_rounds_among_the_rounds_scored() -> None:
     # New ties its twin in rounds 1 and 2 and leans one way in the other 14:
     # 16 rounds scored, 14 better, none worse, p = 2/16384. Old leans one way
     # in all 16, so its p-value is the smaller and doubles to 4/65536.
-    got = analyse(capture(value=twin_of_new_alike_in_two_rounds))
+    got = analyze(capture(value=twin_of_new_alike_in_two_rounds))
     assert [twin_check_of(c) for c in got.twin_checks] == [
         ("new", 16, 14, 0, 2 / 16384, 2 / 16384),
         ("old", 16, 16, 0, 2 / 65536, 4 / 65536),
@@ -1236,7 +1236,7 @@ def test_a_twin_check_counts_its_tied_rounds_among_the_rounds_scored() -> None:
 def test_pooled_captures_give_one_twin_check_per_side_over_every_round() -> None:
     a = capture(capture_id="synthetic-a", seed=1, value=lopsided_twins)
     b = capture(capture_id="synthetic-b", seed=2, value=known)
-    got = analyse([a, b])
+    got = analyze([a, b])
     assert got.run.pooled is True
     assert [twin_check_of(c) for c in got.twin_checks] == [
         ("new", 32, 24, 8, P_8_OF_32, 2 * P_8_OF_32),
@@ -1257,11 +1257,11 @@ def test_the_launch_cost_note_converts_the_unit_and_skips_image_sides() -> None:
     def ms(entry: str, case: str, round_: int, u: float) -> float:
         return 40.0 * (1.0 + 0.01 * u) if entry.startswith("new") else 60.0 * (1.0 + 0.01 * u)
 
-    got = analyse(capture(value=ms, cases=(wall_ms,), launch_cost=cost))
+    got = analyze(capture(value=ms, cases=(wall_ms,), launch_cost=cost))
     noted = [n.message for n in got.notes if n.code == "launch_cost_share"]
     assert len(noted) == 1 and noted[0].startswith("the median wall time of new,")
     assert got.launch_cost == cost
-    images = analyse(capture(value=ms, cases=(wall_ms,), launch_cost=cost, kind="image"))
+    images = analyze(capture(value=ms, cases=(wall_ms,), launch_cost=cost, kind="image"))
     assert [n for n in images.notes if n.code == "launch_cost_share"] == []
 
 
@@ -1277,11 +1277,11 @@ def test_the_launch_cost_note_follows_the_recorded_share() -> None:
         return 40.0 if entry.startswith("new") else 60.0
 
     cap = capture(value=ms, cases=(wall_ms,), launch_cost=cost)
-    assert [n.code for n in analyse(cap).notes].count("launch_cost_share") == 1
+    assert [n.code for n in analyze(cap).notes].count("launch_cost_share") == 1
     shared_more = dataclasses.replace(
         cap, header=dataclasses.replace(cap.header, config={"launch_cost": {"note_share": 0.02}})
     )
-    assert "launch_cost_share" not in [n.code for n in analyse(shared_more).notes]
+    assert "launch_cost_share" not in [n.code for n in analyze(shared_more).notes]
 
 
 @pytest.mark.parametrize(
@@ -1298,7 +1298,7 @@ def test_the_machine_state(statuses: tuple[str, ...], machine: str) -> None:
         GateRecord(name="quiet", mode="warn", status=s, detail={"message": "busy at /proc/x"})
         for s in statuses
     ]
-    got = analyse(capture(gates=gates))
+    got = analyze(capture(gates=gates))
     assert got.machine_state.status == machine
     assert [g.status for g in got.machine_state.gates] == list(statuses)
     assert [d.message for d in got.machine_state.degraded] == [
@@ -1323,7 +1323,7 @@ QUIET_GATE = GateRecord(name="quiet", mode="warn", status="pass")
 def test_an_image_launch_over_the_threshold_is_undecided_and_keeps_its_round() -> None:
     # The launch reports no CPU time of its own: its busy cores count it in.
     over = {"busy_cores": 3.5, "includes_launch": ["busy_cores"]}
-    got = analyse(_image_witness(capture(gates=[QUIET_GATE]), {2, 5}, over))
+    got = analyze(_image_witness(capture(gates=[QUIET_GATE]), {2, 5}, over))
     assert got.machine_state.undecided_launches == 2
     assert got.machine_state.status == "unknown"
     assert got.series[0].disturbed_rounds == ()
@@ -1354,7 +1354,7 @@ def test_the_undecided_note_stays_true_when_another_launch_disturbs_the_round() 
         else x
         for x in cap.launches
     )
-    got = analyse(dataclasses.replace(cap, launches=launches))
+    got = analyze(dataclasses.replace(cap, launches=launches))
     assert got.series[0].disturbed_rounds == (2,)
     assert got.machine_state.undecided_launches == 2
     [note] = [n for n in got.notes if n.code == NOTE_WITNESS_UNDECIDED]
@@ -1366,7 +1366,7 @@ def test_a_run_s_own_undecided_note_is_not_given_twice() -> None:
     over = {"busy_cores": 3.5, "includes_launch": ["busy_cores"]}
     cap = _image_witness(capture(gates=[QUIET_GATE]), {2, 5}, over)
     written = Note(code=NOTE_WITNESS_UNDECIDED, message="the run's own note")
-    got = analyse(dataclasses.replace(cap, notes=(*cap.notes, written)))
+    got = analyze(dataclasses.replace(cap, notes=(*cap.notes, written)))
     assert [n for n in got.notes if n.code == NOTE_WITNESS_UNDECIDED] == [written]
     assert got.machine_state.undecided_launches == 2
 
@@ -1374,14 +1374,14 @@ def test_a_run_s_own_undecided_note_is_not_given_twice() -> None:
 def test_an_undecided_launch_does_not_hide_a_busy_machine() -> None:
     over = {"busy_cores": 3.5, "includes_launch": ["busy_cores"]}
     failed = GateRecord(name="quiet", mode="warn", status="fail")
-    got = analyse(_image_witness(capture(gates=[failed]), {2}, over))
+    got = analyze(_image_witness(capture(gates=[failed]), {2}, over))
     assert got.machine_state.status == "busy"
     assert got.machine_state.undecided_launches == 1
 
 
 def test_an_image_launch_under_the_threshold_leaves_the_machine_state_as_it_was() -> None:
     under = {"busy_cores": 1.5, "includes_launch": ["busy_cores"]}
-    got = analyse(_image_witness(capture(gates=[QUIET_GATE]), {2, 5}, under))
+    got = analyze(_image_witness(capture(gates=[QUIET_GATE]), {2, 5}, under))
     assert got.machine_state.status == "quiet"
     assert got.machine_state.undecided_launches == 0
     assert got.machine_state.degraded == ()
@@ -1390,7 +1390,7 @@ def test_an_image_launch_under_the_threshold_leaves_the_machine_state_as_it_was(
 
 
 def test_more_than_half_the_rounds_disturbed_makes_the_machine_busy() -> None:
-    got = analyse(capture(disturbed=tuple(range(1, 10))))
+    got = analyze(capture(disturbed=tuple(range(1, 10))))
     assert got.machine_state.status == "busy"
     assert got.series[0].disturbed_rounds == tuple(range(1, 10))
 
@@ -1405,7 +1405,7 @@ def test_energy_is_described_when_a_launch_recorded_some() -> None:
             for x in cap.launches
         ),
     )
-    got = analyse(cap)
+    got = analyze(cap)
     assert got.energy is not None and got.energy.scope == "gpu"
     assert "energy" in got.to_json()
 
@@ -1414,7 +1414,7 @@ def test_the_notes_of_the_capture_come_first_with_paths_cut() -> None:
     cap = dataclasses.replace(
         capture(), notes=(Note(code="malformed_rows", message="2 rows skipped in /tmp/a/b.txt"),)
     )
-    got = analyse(cap, floors=Floors(0.0625))
+    got = analyze(cap, floors=Floors(0.0625))
     assert [n.code for n in got.notes] == ["malformed_rows", "floor_supplied"]
     assert got.notes[0].message == "2 rows skipped in b.txt"
 
@@ -1440,10 +1440,10 @@ def by_case(results: Results, case: str) -> Any:
 
 
 def test_medians_too_far_apart_for_a_finite_ratio_give_no_verdict_and_judge_the_rest() -> None:
-    far = pairbench.analyse(
+    far = pairbench.analyze(
         Capture.from_rows(far_apart_rows(1e300, 1e-10), sides=["new", "old"]), baseline="old"
     )
-    usual = pairbench.analyse(
+    usual = pairbench.analyze(
         Capture.from_rows(far_apart_rows(2.0, 1.0), sides=["new", "old"]), baseline="old"
     )
     x = by_case(far, "x")
@@ -1459,7 +1459,7 @@ def test_medians_too_far_apart_for_a_finite_ratio_give_no_verdict_and_judge_the_
 
 def test_a_percent_difference_too_large_to_be_finite_gives_no_verdict() -> None:
     percent = Rule("made-up-percent", scale="percent")
-    got = pairbench.analyse(
+    got = pairbench.analyze(
         Capture.from_rows(far_apart_rows(1e307, 1.0), sides=["new", "old"]), rule=percent
     )
     x = by_case(got, "x")
@@ -1472,7 +1472,7 @@ def test_a_percent_difference_too_large_to_be_finite_gives_no_verdict() -> None:
 def test_a_percent_scale_keeps_its_finite_statistic_when_the_ratio_has_no_finite_inverse() -> None:
     percent = Rule("made-up-percent", scale="percent")
     # The ratio 1e-310 has no finite inverse; the percent difference is -100.
-    got = pairbench.analyse(
+    got = pairbench.analyze(
         Capture.from_rows(far_apart_rows(1e-10, 1e300), sides=["new", "old"]), rule=percent
     )
     x = by_case(got, "x")
@@ -1515,8 +1515,8 @@ RATIO_FIGURES = frozenset({"ratio", "statistic", "speedup", "percent"})
 def test_a_ratio_whose_speedup_or_percent_is_no_finite_number_gives_no_verdict(
     new_x: float, old_x: float
 ) -> None:
-    far = pairbench.analyse(capture(value=ratio_pair(new_x, old_x), cases=(FAR, NEAR)))
-    usual = pairbench.analyse(capture(cases=(FAR, NEAR)))
+    far = pairbench.analyze(capture(value=ratio_pair(new_x, old_x), cases=(FAR, NEAR)))
+    usual = pairbench.analyze(capture(cases=(FAR, NEAR)))
     x = by_case(far, "x")
     assert (x.verdict, x.outcome, x.reason) == ("NO VERDICT", "no_verdict", "too_far_apart")
     assert "too_far_apart" in x.reasons
@@ -1539,8 +1539,8 @@ def far_twin(entry: str, case: str, round_: int, u: float) -> float:
 
 
 def test_a_side_too_far_from_its_twin_has_no_floor_and_its_case_no_verdict() -> None:
-    got = analyse(capture(value=far_twin, cases=(FAR, NEAR)))
-    usual = analyse(capture(cases=(FAR, NEAR)))
+    got = analyze(capture(value=far_twin, cases=(FAR, NEAR)))
+    usual = analyze(capture(cases=(FAR, NEAR)))
     x = by_case(got, "x")
     assert (x.outcome, x.reason, x.reasons) == ("no_verdict", "too_far_apart", ("too_far_apart",))
     assert x.ratio == by_case(usual, "x").ratio
@@ -1566,7 +1566,7 @@ def huge_floors(entry: str, case: str, round_: int, u: float) -> float:
 
 
 def test_floors_too_large_to_add_into_a_finite_bar_give_no_verdict() -> None:
-    got = analyse(capture(value=huge_floors, cases=(FAR, NEAR), rounds=15))
+    got = analyze(capture(value=huge_floors, cases=(FAR, NEAR), rounds=15))
     x = by_case(got, "x")
     assert (x.outcome, x.reason) == ("no_verdict", "too_far_apart")
     assert x.ratio == 1.0
@@ -1586,7 +1586,7 @@ def floor_beyond_percent(entry: str, case: str, round_: int, u: float) -> float:
 
 
 def test_a_floor_too_large_to_write_as_a_percentage_leaves_the_side_without_a_floor() -> None:
-    got = pairbench.analyse(capture(value=floor_beyond_percent, cases=(FAR, NEAR), rounds=15))
+    got = pairbench.analyze(capture(value=floor_beyond_percent, cases=(FAR, NEAR), rounds=15))
     x = by_case(got, "x")
     assert (x.outcome, x.reason) == ("no_verdict", "too_far_apart")
     assert (x.floor.subject, x.bar) == (None, None)
@@ -1607,7 +1607,7 @@ def tiny(entry: str, case: str, round_: int, u: float) -> float:
 
 
 def test_a_control_too_far_from_the_baseline_for_a_finite_ratio_fails() -> None:
-    got = analyse(capture(value=tiny, control=far_control))
+    got = analyze(capture(value=tiny, control=far_control))
     control = got.controls.positive
     assert control.status == "failed"
     assert [(row.ratio, row.passed) for row in control.cases] == [(None, False)]
@@ -1625,7 +1625,7 @@ def huge(entry: str, case: str, round_: int, u: float) -> float:
 def test_a_control_ratio_whose_inverse_is_no_finite_number_fails() -> None:
     # 1e-300 against about 1e10 is a ratio near 1e-310: a float, but its
     # inverse is not.
-    got = analyse(capture(value=huge, control=near_zero_control))
+    got = analyze(capture(value=huge, control=near_zero_control))
     control = got.controls.positive
     assert control.status == "failed"
     assert [(row.ratio, row.passed) for row in control.cases] == [(None, False)]
@@ -1653,7 +1653,7 @@ def test_the_document_of_a_refused_analysis_describes_the_captures() -> None:
 
 
 def test_a_refused_analysis_through_the_public_function_carries_the_document() -> None:
-    caught = refusal_of(lambda: pairbench.analyse(capture(order="fixed")))
+    caught = refusal_of(lambda: pairbench.analyze(capture(order="fixed")))
     assert caught.results is not None
     assert [r.code for r in caught.results.refusals] == ["E_ORDER_NOT_VARIED"]
     assert caught.results.comparisons == ()
@@ -1776,8 +1776,8 @@ def leaks_in(results: Results) -> list[str]:
 
 
 @pytest.mark.parametrize("kind", KINDS)
-def test_an_analysed_document_holds_nothing_that_identifies_the_machine(kind: str) -> None:
-    results = analyse(leaky_capture(kind), floors=Floors(0.0625), allow_incomplete=True)
+def test_an_analyzed_document_holds_nothing_that_identifies_the_machine(kind: str) -> None:
+    results = analyze(leaky_capture(kind), floors=Floors(0.0625), allow_incomplete=True)
     assert leaks_in(results) == []
     assert {s.image_ref for s in results.sides} == {None}
     assert results.sides[0].identity == {
@@ -1796,13 +1796,13 @@ def test_a_refused_document_holds_nothing_that_identifies_the_machine(kind: str)
 
 
 def test_a_plug_in_kind_is_shown_as_plugin() -> None:
-    results = analyse(leaky_capture("my-plugin-kind"))
+    results = analyze(leaky_capture("my-plugin-kind"))
     assert {s.kind for s in results.sides} == {"plugin"}
 
 
 def test_the_image_reference_is_shown_as_typed_only_when_the_settings_ask() -> None:
     asked = leaky_capture("image", config={"report": {"include_image_refs": True}})
-    results = analyse(asked)
+    results = analyze(asked)
     assert {s.image_ref for s in results.sides} == {IMAGE}
     assert [
         leak for leak in leaks_in(results) if leak not in ("registry.example.com", "team-images")
@@ -1819,7 +1819,7 @@ def test_every_side_kind_a_results_document_shows_is_known() -> None:
 def test_a_control_entry_without_a_side_record_is_not_judged() -> None:
     cap = capture(control=twice)
     cap = dataclasses.replace(cap, sides=tuple(s for s in cap.sides if s.role != "control"))
-    got = analyse(cap)
+    got = analyze(cap)
     assert got.controls.positive.status == "not_run"
     assert got.notes[-1].message == (
         "the positive control was not judged: "
@@ -1854,7 +1854,7 @@ def test_captures_whose_side_differs_in_a_value_hidden_for_its_shape_are_refused
         s.fingerprint for s in b.sides if s.name == "new"
     }
 
-    caught = refusal_of(lambda: analyse([a, b]))
+    caught = refusal_of(lambda: analyze([a, b]))
 
     assert (caught.code, caught.exit_code) == ("E_POOL_SIDE_DRIFT", 6)
     assert caught.message == (
@@ -1885,7 +1885,7 @@ def test_captures_whose_workload_differs_in_a_value_hidden_for_its_shape_are_ref
     a = _with_workload(a, ["--seed-file", HEX_ONE])
     b = _with_workload(b, ["--seed-file", HEX_TWO])
 
-    caught = refusal_of(lambda: analyse([a, b]))
+    caught = refusal_of(lambda: analyze([a, b]))
 
     assert (caught.code, caught.exit_code) == ("E_POOL_SIDE_DRIFT", 6)
     assert caught.message == (
@@ -1906,7 +1906,7 @@ def test_captures_whose_side_differs_after_the_first_space_of_a_hidden_value_are
         s.fingerprint for s in b.sides if s.name == "new"
     }
 
-    caught = refusal_of(lambda: analyse([a, b]))
+    caught = refusal_of(lambda: analyze([a, b]))
 
     assert (caught.code, caught.exit_code) == ("E_POOL_SIDE_DRIFT", 6)
     assert caught.detail["sides"] == ["new"]
@@ -1920,7 +1920,7 @@ def test_captures_whose_side_differs_only_in_a_hidden_value_before_its_first_spa
     a = _with_raw_side(a, ["made-up-tool", "HF_TOKEN=kiwi7 ./made-up-bench"])
     b = _with_raw_side(b, ["made-up-tool", "HF_TOKEN=plum4 ./made-up-bench"])
 
-    got = analyse([a, b])
+    got = analyze([a, b])
 
     assert got.run.pooled is True
 
@@ -1930,7 +1930,7 @@ def test_captures_whose_side_differs_in_an_ordinary_setting_are_refused_as_drift
     a = _with_raw_side(a, ["made-up-tool", "--max-num-queued-tokens", "1024"])
     b = _with_raw_side(b, ["made-up-tool", "--max-num-queued-tokens", "4096"])
 
-    caught = refusal_of(lambda: analyse([a, b]))
+    caught = refusal_of(lambda: analyze([a, b]))
 
     assert (caught.code, caught.exit_code) == ("E_POOL_SIDE_DRIFT", 6)
     assert caught.detail["sides"] == ["new", "new~same"]
@@ -1941,7 +1941,7 @@ def test_captures_whose_raw_side_differs_only_under_a_credential_name_pool() -> 
     a = _with_raw_side(a, ["made-up-tool", "--api-key", "kiwi7"])
     b = _with_raw_side(b, ["made-up-tool", "--api-key", "plum4"])
 
-    got = analyse([a, b])
+    got = analyze([a, b])
 
     assert got.run.pooled is True
     assert [c.capture_id for c in got.run.captures] == ["synthetic-a", "synthetic-b"]
@@ -1953,7 +1953,7 @@ def test_a_header_without_the_raw_side_falls_back_to_the_fingerprint_rule() -> N
     b = _with_new_fingerprint(b, _command_fingerprint(["made-up-tool", "--run", HEX_TWO]))
     assert dict(b.header.config) == {}
 
-    got = analyse([a, b])
+    got = analyze([a, b])
 
     assert got.run.pooled is True
 
@@ -1989,7 +1989,7 @@ def test_captures_whose_identify_output_differs_in_a_checksum_are_refused() -> N
         s.fingerprint for s in b.sides if s.name == "new"
     }
 
-    caught = refusal_of(lambda: analyse([a, b]))
+    caught = refusal_of(lambda: analyze([a, b]))
 
     assert (caught.code, caught.exit_code) == ("E_POOL_SIDE_DRIFT", 6)
     assert caught.message == (
@@ -2006,7 +2006,7 @@ def test_captures_whose_identify_output_differs_only_in_a_credential_pool() -> N
     a = _with_identify_output(a, "made-up-tool 1.0\nMADE_UP_TOKEN=kiwi7\n")
     b = _with_identify_output(b, "made-up-tool 1.0\nMADE_UP_TOKEN=plum4\n")
 
-    got = analyse([a, b])
+    got = analyze([a, b])
 
     assert got.run.pooled is True
 
@@ -2016,7 +2016,7 @@ def test_captures_whose_identify_output_differs_in_an_ordinary_line_are_refused(
     a = _with_identify_output(a, "made-up-tool 1.0\n")
     b = _with_identify_output(b, "made-up-tool 2.0\n")
 
-    caught = refusal_of(lambda: analyse([a, b]))
+    caught = refusal_of(lambda: analyze([a, b]))
 
     assert (caught.code, caught.exit_code) == ("E_POOL_SIDE_DRIFT", 6)
     assert caught.message == (

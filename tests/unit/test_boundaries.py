@@ -122,7 +122,7 @@ CAPTURE_NAMES = frozenset(
 # The command line and the tool server are thin shells over the public
 # functions: they reach planning, running, analysis, capture reading, results
 # reading, rendering, the explain step, the charts and filling through
-# `pairbench.plan`, `run`, `analyse`, `load_capture`, `load_results`, `render`,
+# `pairbench.plan`, `run`, `analyze`, `load_capture`, `load_results`, `render`,
 # `explain`, `load_diagnostics`, `draw` and `fill`.
 SHELLS = ("cli", "mcp")
 SHELL_FORBIDDEN_PARTS = (
@@ -135,7 +135,7 @@ SHELL_FORBIDDEN_PARTS = (
     "charts",
     "page",
 )
-SHELL_FORBIDDEN_MODULES = (f"{PACKAGE}.stats.analyse", f"{PACKAGE}.results.figures")
+SHELL_FORBIDDEN_MODULES = (f"{PACKAGE}.stats.analyze", f"{PACKAGE}.results.figures")
 SHELL_FORBIDDEN_NAMES = frozenset(
     {
         (f"{PACKAGE}.plan", "build_plan"),
@@ -603,8 +603,8 @@ MUST_FAIL: tuple[tuple[str, dict[str, str], str], ...] = (
     ("rule_shells_are_thin", {f"{P}.cli.run": f"from {P}.runner import run_experiment\n"}, "run"),
     (
         "rule_shells_are_thin",
-        {f"{P}.mcp.server": f"from {P}.stats.analyse import analyse_captures\n"},
-        "analyse",
+        {f"{P}.mcp.server": f"from {P}.stats.analyze import analyze_captures\n"},
+        "analyze",
     ),
     ("rule_shells_are_thin", {f"{P}.cli.report": f"import {P}.report.terminal\n"}, "report"),
     ("rule_shells_are_thin", {f"{P}.cli.compare": f"from {P}.capture import text\n"}, "capture"),

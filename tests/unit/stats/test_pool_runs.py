@@ -49,7 +49,7 @@ def test_two_runs_of_one_file_pool() -> None:
     first, second = _run("text-a", 1, run=0), _run("text-b", 2, run=1)
     assert _found([first, second]) == []
     assert shared_source(first, second) is None
-    assert pairbench.analyse([first, second]).comparisons[0].n_rounds == 32
+    assert pairbench.analyze([first, second]).comparisons[0].n_rounds == 32
 
 
 def test_one_run_read_twice_from_one_file_is_refused() -> None:

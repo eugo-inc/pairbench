@@ -249,13 +249,13 @@ SUPPLIED_TOO_LARGE = "a supplied noise floor is too large to be a finite number 
 
 def test_a_supplied_floor_with_no_finite_percentage_has_no_figure() -> None:
     capture = synthetic_capture(_doubled, rounds=16)
-    results = pairbench.analyse(capture, floors=Floors(FLOOR_PAST_PERCENT))
+    results = pairbench.analyze(capture, floors=Floors(FLOOR_PAST_PERCENT))
     assert results.comparisons[0].reason == REASON_TOO_FAR_APART
     filled = with_figures(results)
     assert "matmul.new_vs_old.floor_subject" not in filled.figures
     assert "matmul.new_vs_old.floor_baseline" not in filled.figures
     assert not any("inf" in figure.text for figure in filled.figures.values())
-    kept = with_figures(pairbench.analyse(capture, floors=Floors(FLOOR_WRITABLE)))
+    kept = with_figures(pairbench.analyze(capture, floors=Floors(FLOOR_WRITABLE)))
     assert kept.figures["matmul.new_vs_old.floor_subject"].text == "1e+307%"
 
 
@@ -265,7 +265,7 @@ def test_a_supplied_floor_with_no_finite_percentage_has_no_figure() -> None:
     ids=["both", "subject"],
 )
 def test_a_supplied_floor_with_no_finite_percentage_is_shown_as_no_floor(floors: Floors) -> None:
-    results = pairbench.analyse(synthetic_capture(_doubled, rounds=16), floors=floors)
+    results = pairbench.analyze(synthetic_capture(_doubled, rounds=16), floors=floors)
     comparison = results.comparisons[0]
     assert comparison.reason == REASON_TOO_FAR_APART
     assert comparison.floor.subject is None

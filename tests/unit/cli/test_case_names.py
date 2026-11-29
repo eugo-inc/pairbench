@@ -622,7 +622,7 @@ def test_a_document_fills_from_the_results_that_named_its_cases_only(
     assert filled.code == EXIT_OK, filled.err
     assert (tmp_path / "doc.md").read_text(encoding="utf-8") == "ratio 1.00x\n"
 
-    # A separately analysed capture shows other marks: the figure is missing there.
+    # A separately analyzed capture shows other marks: the figure is missing there.
     result = cli("fill", template, "--results", two / "results.json", "-o", tmp_path / "two.md")
 
     assert result.code == EXIT_FIGURE_MISSING, result.err

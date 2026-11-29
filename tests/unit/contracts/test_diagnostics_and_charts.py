@@ -860,16 +860,16 @@ def test_a_results_document_has_no_field_for_a_name_from_the_code_of_the_user() 
 
 
 def test_the_first_write_says_pending_for_both_steps(example_results: dict[str, Any]) -> None:
-    analysed = dataclasses.replace(
+    analyzed = dataclasses.replace(
         Results.from_json(example_results),
         diagnostics=DiagnosticsState(),
         plots=PlotsState(),
     )
-    first = analysed.pending()
+    first = analyzed.pending()
     assert first.diagnostics == DiagnosticsState(status="pending")
     assert first.plots == PlotsState(status="pending")
-    assert dataclasses.replace(first, diagnostics=analysed.diagnostics, plots=analysed.plots) == (
-        analysed
+    assert dataclasses.replace(first, diagnostics=analyzed.diagnostics, plots=analyzed.plots) == (
+        analyzed
     )
 
 

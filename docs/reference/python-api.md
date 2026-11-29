@@ -12,7 +12,7 @@ sub-package; the public names load on first use.
 ```python
 def plan(experiment: Experiment) -> Plan
 def run(experiment: Experiment, *, out: Path | None = None) -> Capture
-def analyse(captures: Capture | Sequence[Capture], *, rule: str | Rule = "strict",
+def analyze(captures: Capture | Sequence[Capture], *, rule: str | Rule = "strict",
             baseline: str | None = None, floors: Floors | None = None,
             allow_incomplete: bool = False, allow_mixed_machines: bool = False,
             assume_interleaved: bool = False) -> Results
@@ -33,7 +33,7 @@ def fill(template: str | Path, results: Results | Mapping[str, Results]) -> str
 
 - `plan` lays out the order of every launch and launches nothing.
 - `run` runs an experiment and returns its capture.
-- `analyse` analyzes one capture, or pools several of the same experiment. Refusals are
+- `analyze` analyzes one capture, or pools several of the same experiment. Refusals are
   raised as `pairbench.errors.Refusal`, which carries the text code and the exit code.
 - `check_pool` runs the checks that pooling the captures in one analysis makes, and returns
   what they refuse instead of raising it. See [checking a pool](#checking-a-pool).
@@ -44,7 +44,7 @@ def fill(template: str | Path, results: Results | Mapping[str, Results]) -> str
   the one that recognizes the file. `strict=False` reads it with the
   [lenient mode](text-format.md#lenient-reading) of the text reader: a value that is not a
   finite number is a missing cell, which the capture notes as `value_not_finite`, one note per
-  cell, and which `analyse` leaves unpaired while it grades the rest. Another reader is refused
+  cell, and which `analyze` leaves unpaired while it grades the rest. Another reader is refused
   with `E_USAGE`.
 - `read_text_matching` reads inputs of the text format in the
   [matching mode](text-format.md#matching-reading): every row it keeps, with its run, its pass
@@ -62,12 +62,12 @@ def fill(template: str | Path, results: Results | Mapping[str, Results]) -> str
 
 ## Checking a pool
 
-`check_pool(captures)` runs the pool checks of `analyse` on their own, with the same code, and
+`check_pool(captures)` runs the pool checks of `analyze` on their own, with the same code, and
 returns a list of `pairbench.errors.Refusal`, each with its `code`, `exit_code`, `scope`,
 `message` and `detail`. It raises none of them and prints nothing. An empty list says the
 captures pool. The list holds every refusal found, in the order the analysis meets them. Its
-first entry is the refusal `analyse` raises for the same captures in the same order when each
-capture is complete or `allow_incomplete=True` is given; otherwise `analyse` refuses an
+first entry is the refusal `analyze` raises for the same captures in the same order when each
+capture is complete or `allow_incomplete=True` is given; otherwise `analyze` refuses an
 incomplete capture with `E_CAPTURE_INCOMPLETE` once the first three checks below pass:
 
 | Text code | What the check found |
@@ -88,9 +88,9 @@ machine are checked as those of every capture are, so it can also give `E_POOL_C
 `E_POOL_MACHINE`. Most checks compare each capture with the first one given, so the entries
 after the first, and the captures they name, can change with the order of the captures. One
 capture, or none, gives an empty list. `check_pool` does not check that each capture is complete
-or that its grid of rounds matches its lineup: `analyse` does that for every capture, pooled
+or that its grid of rounds matches its lineup: `analyze` does that for every capture, pooled
 or not. The notes a pool adds to the results, such as `allow_mixed_machines` or
-`pool_folders_merged`, are added by `analyse`.
+`pool_folders_merged`, are added by `analyze`.
 
 <!-- example -->
 ```python
@@ -132,8 +132,8 @@ def MatchingView.capture(*, unit: str = "ns",
 `two_sided` keeps the rows of `first` and `second` that a pass-order line of their run names
 both sides for, each as a `ViewRow` with its `row` and its `order`, `"first, second"` or
 `"second, first"`, and counts the rows it leaves out in `left_out_no_order` and
-`left_out_other_sides`. `capture` gives the view as one capture for `analyse`, with `second`
-as the baseline. `analyse` refuses it with `E_USAGE` when a case id ends like the mark a run
+`left_out_other_sides`. `capture` gives the view as one capture for `analyze`, with `second`
+as the baseline. `analyze` refuses it with `E_USAGE` when a case id ends like the mark a run
 adds to a name whose cut dropped words (` +` and eight hex digits, as in `t +1a2b3c4d`), which
 the pool checks of the read do not refuse.
 
@@ -154,7 +154,7 @@ Side.files(name, paths, *, format)
 
 <!-- example -->
 ```python
-from pairbench import Capture, analyse
+from pairbench import Capture, analyze
 
 rows = [
     (1, "new", "matmul", 1.92),
@@ -167,7 +167,7 @@ capture = Capture.from_rows(
     sides=["new", "old"],
     positions={(1, "new"): 1, (1, "old"): 2, (2, "old"): 1, (2, "new"): 2},
 )
-results = analyse(capture, baseline="old")
+results = analyze(capture, baseline="old")
 ```
 
 <!-- example -->
@@ -194,8 +194,8 @@ that alone gives `NO VERDICT (no_floor)`. Supply twins, or noise floors measured
 ```python
 from pairbench import Floors
 
-results = analyse(capture, baseline="old", floors=Floors(0.012))  # 1.2 percent, both sides
-results = analyse(capture, baseline="old", floors=Floors({"new": 0.01, "old": 0.008}))
+results = analyze(capture, baseline="old", floors=Floors(0.012))  # 1.2 percent, both sides
+results = analyze(capture, baseline="old", floors=Floors({"new": 0.01, "old": 0.008}))
 ```
 
 A floor is in the unit of the rule's scale: a fraction under scale `ratio`, percent under
@@ -252,7 +252,7 @@ lenient = Rule(
     tie="inside_and_not_significant",
     min_rounds=None,
 )
-results = analyse(capture, baseline="old", rule=lenient, floors=Floors(0.01))
+results = analyze(capture, baseline="old", rule=lenient, floors=Floors(0.01))
 ```
 
 The fields are described in [verdicts](../method/verdicts.md#other-rules). The results record

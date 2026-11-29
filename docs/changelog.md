@@ -67,7 +67,7 @@ it, and a matching reading mode of the text format, from Python and from
 - **Two-sided view**: `MatchingRead.two_sided(first, second)` gives a view of two sides. It
   keeps the rows that a pass-order line of their run orders, labels each `"first, second"` or
   `"second, first"`, and counts the rows it leaves out. `MatchingView.capture()` gives that view
-  as one capture for `pairbench.analyse`; a value that is not finite is a missing cell, with a
+  as one capture for `pairbench.analyze`; a value that is not finite is a missing cell, with a
   `value_not_finite` note that names the run and the round label. A round takes the order of
   the rows that give its cells, and a round whose cells come from rows of both orders has no
   recorded order.
@@ -76,7 +76,7 @@ it, and a matching reading mode of the text format, from Python and from
   raises the first. Only copies are refused: runs whose rows as written are equal, with
   `E_POOL_IDENTICAL_ROWS`, a run whose rows as written are a stretch of another's, with its
   last row whole or torn, with `E_POOL_TRUNCATED_COPY`, and runs that the copy checks of
-  `pairbench.analyse` refuse over the kept rows. Those checks compare the kept rows in the order
+  `pairbench.analyze` refuse over the kept rows. Those checks compare the kept rows in the order
   of the text, in the order the rows ran, as the run's pass-order and `sides=` lines in this
   mode give it, and, where that differs, in the order a text capture of each run holds them, and
   count two NaN values as equal, so a copy whose rows are written in another order, or that
@@ -126,7 +126,7 @@ it, and a matching reading mode of the text format, from Python and from
   `pairbench compare --matching` has a noise floor, and under the default rule `strict` each
   case gets its medians, its ratio and its corrected p-value with NO VERDICT. Each case gets
   the note `view_without_twins`, which says so, on standard error and in the results' `notes`.
-  For a verdict, give `pairbench.analyse` the view's capture and noise floors measured
+  For a verdict, give `pairbench.analyze` the view's capture and noise floors measured
   elsewhere, as [rows produced elsewhere](reference/python-api.md#rows-produced-elsewhere)
   shows.
 - **Results of the matching mode**: after `pairbench compare --matching`, `results.json` holds
@@ -268,7 +268,7 @@ stable.
   See
   [lenient reading](reference/text-format.md#lenient-reading).
 - **Pool checks on their own**: `pairbench.check_pool(captures)` runs the checks that pooling
-  captures in one analysis makes, with the same code as `analyse`, and returns every refusal
+  captures in one analysis makes, with the same code as `analyze`, and returns every refusal
   they find instead of raising the first. See
   [checking a pool](reference/python-api.md#checking-a-pool).
 - **Stable text codes**: the

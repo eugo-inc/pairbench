@@ -429,7 +429,7 @@ def command(options: argparse.Namespace) -> int:
     if options.better is not None and not options.matching:
         raise Refusal("E_USAGE", "--better names the direction of --matching")
     if options.matching:
-        return _analysed(options, *_read_matching(options))
+        return _analyzed(options, *_read_matching(options))
     if options.side and options.captures:
         raise Refusal("E_USAGE", "give capture files or --side NAME=file:GLOB, not both")
     if not options.side and not options.captures:
@@ -459,7 +459,7 @@ def command(options: argparse.Namespace) -> int:
         ]
         folder = Path(options.out) if options.out else None
         baseline = one_baseline(options)
-    return _analysed(options, captures, folder, baseline)
+    return _analyzed(options, captures, folder, baseline)
 
 
 def _read_matching(
@@ -491,7 +491,7 @@ def _with_no_twin_notes(results: Results) -> Results:
             message=(
                 f"the case {c.case!r} has no noise floor: the two-sided view of {c.subject} "
                 f"and {c.baseline} has no twins, so the rule {results.rule.name} gives it no "
-                "verdict; pairbench.analyse grades the view's capture with noise floors "
+                "verdict; pairbench.analyze grades the view's capture with noise floors "
                 "measured elsewhere"
             ),
         )
@@ -503,7 +503,7 @@ def _with_no_twin_notes(results: Results) -> Results:
     return dataclasses.replace(results, notes=(*results.notes, *added))
 
 
-def _analysed(
+def _analyzed(
     options: argparse.Namespace,
     captures: list[Capture],
     folder: Path | None,
@@ -517,7 +517,7 @@ def _analysed(
     write_results: WriteResults = delegate("write_results")
     rule = options.rule or "strict"
     try:
-        results: Results = pairbench.analyse(
+        results: Results = pairbench.analyze(
             captures,
             rule=rule,
             baseline=baseline,

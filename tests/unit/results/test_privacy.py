@@ -199,7 +199,7 @@ SHELL_TEXT = (
 SHELL_ARGV = ("pairbench", "run", "--side", "new=cmd:true", "--", "sh", "-c", SHELL_TEXT)
 
 
-def test_a_command_analysed_from_a_capture_shows_no_path_and_no_secret_inside_one_argument(
+def test_a_command_analyzed_from_a_capture_shows_no_path_and_no_secret_inside_one_argument(
     tmp_path: Path, machine_full_of_markers: None
 ) -> None:
     def value(entry: str, case: str, round_: int, u: float) -> float:
@@ -209,19 +209,19 @@ def test_a_command_analysed_from_a_capture_shows_no_path_and_no_secret_inside_on
     capture = dataclasses.replace(
         capture, header=dataclasses.replace(capture.header, argv=SHELL_ARGV)
     )
-    analysed = pairbench.analyse(capture)
+    analyzed = pairbench.analyze(capture)
     folder = tmp_path / "run"
-    write_results(analysed, folder)
+    write_results(analyzed, folder)
     texts = {
         "results.json": (folder / "results.json").read_text(encoding="utf-8"),
         "results.md": (folder / "results.md").read_text(encoding="utf-8"),
-        "terminal": pairbench.render(analysed, "terminal"),
-        "html": pairbench.render(analysed, "html"),
+        "terminal": pairbench.render(analyzed, "terminal"),
+        "html": pairbench.render(analyzed, "html"),
     }
     for where, text in texts.items():
         for marker in (*MARKERS, str(tmp_path)):
             assert marker not in text, (where, marker)
-    assert analysed.run.command == shlex.join(
+    assert analyzed.run.command == shlex.join(
         [
             *SHELL_ARGV[:3],
             "new=cmd:<hidden>",

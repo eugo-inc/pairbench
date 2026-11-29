@@ -808,7 +808,7 @@ def test_a_run_of_the_python_api_keeps_a_lone_surrogate_in_its_capture(
     capture = pairbench.run(experiment, out=tmp_path / "run")
 
     assert escaped in (tmp_path / "run" / "capture.jsonl").read_bytes()
-    shown = pairbench.render(pairbench.analyse(capture), "terminal")
+    shown = pairbench.render(pairbench.analyze(capture), "terminal")
     assert terminal in shown
     assert not any("\ud800" <= c <= "\udfff" for c in shown)
 

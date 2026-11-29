@@ -163,7 +163,7 @@ and the lenient mode do not change.
    order of the text, so a run may hold a forward pass and a reversed pass that reuse round
    numbers. The [two-sided view](#a-two-sided-view) takes the later row of each cell, so when
    the reversed pass gives every cell, every round of the view has the reversed order, and
-   `pairbench.analyse` and `compare --matching` refuse it with `E_ORDER_NOT_VARIED`.
+   `pairbench.analyze` and `compare --matching` refuse it with `E_ORDER_NOT_VARIED`.
 9. **A byte-order mark** is part of the first line. A first line `﻿## host` is therefore
    neither a banner nor metadata but a malformed row, and the rows after it are lines above
    the first banner. The [pool checks](#pool-checks-of-a-matching-read) compare those rows as
@@ -227,13 +227,13 @@ next pass-order line. Each row says whether its order came from a line or from t
 - Naming one side twice is refused with `E_USAGE`.
 
 `view.capture(unit="ns", better="lower")` gives the view as one capture for
-`pairbench.analyse`. A round of the capture is a run and a round label together, so the same
+`pairbench.analyze`. A round of the capture is a run and a round label together, so the same
 label in two runs makes two rounds; the capture numbers them 1, 2, 3 and on by run, then
 label. Within a run, rows with the same round, side and case are one cell, and the later row
 gives its value, whatever pass order each carries. A round that holds rows of one side only
 gives no pair and is left out. The order of a round is that of the rows that give its cells.
 A round whose cells come from rows of both orders, as when a reversed pass stops inside a round
-or gives only some of its cells, has no recorded order: `pairbench.analyse` then gives each
+or gives only some of its cells, has no recorded order: `pairbench.analyze` then gives each
 case the reason `order_not_recorded`, or refuses with `E_ORDER_NOT_VARIED` when the rounds
 that have an order all ran in one. `second` is the
 baseline; `unit` and `better` apply to every case, and the metadata of the runs is not
@@ -245,7 +245,7 @@ matching-… is not a finite number; the cell is read as missing`; `capture` its
 nothing. A view without a round that holds both sides, and a side
 name a capture cannot hold, such as `~a`, are refused with `E_USAGE`. A case id that ends like
 the mark a run adds to a name whose cut dropped words (` +` and eight hex digits, as in
-`t +1a2b3c4d`) is kept in the capture, and `pairbench.analyse` refuses that capture with
+`t +1a2b3c4d`) is kept in the capture, and `pairbench.analyze` refuses that capture with
 `E_USAGE`, though the pool checks of the read do not refuse it.
 
 <!-- example -->
@@ -315,7 +315,7 @@ floor: a comparison is `NO VERDICT`, with the reason `no_floor` from enough pair
 `too_few_rounds` or `single_measurement` below that, and `no_floor` among its `reasons`
 either way. Each case gets the loud note `view_without_twins`, which says so, on standard
 error and in the results' `notes`. No option of the command line supplies noise floors and no
-rule gives a verdict without one, so for a verdict use Python: give `pairbench.analyse` the
+rule gives a verdict without one, so for a verdict use Python: give `pairbench.analyze` the
 view's capture and noise floors measured elsewhere, as
 [rows produced elsewhere](python-api.md#rows-produced-elsewhere) shows for a capture without
 twins.

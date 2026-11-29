@@ -2362,8 +2362,8 @@ class RunExperiment(Protocol):
     ) -> Capture: ...
 
 
-class AnalyseCaptures(Protocol):
-    """``pairbench.stats.analyse:analyse_captures``. Builds the whole results document
+class AnalyzeCaptures(Protocol):
+    """``pairbench.stats.analyze:analyze_captures``. Builds the whole results document
     from captures, except ``figures``, ``plugins`` and ``artifacts``. Every
     refusal of a whole analysis is raised here, the pooling refusals included.
 
@@ -2411,7 +2411,7 @@ class AnalyseCaptures(Protocol):
 
 
 class CheckPool(Protocol):
-    """``pairbench.stats.analyse:pool_refusals``. Returns every refusal the pool checks of
+    """``pairbench.stats.analyze:pool_refusals``. Returns every refusal the pool checks of
     an analysis meet for the captures given, in the order the analysis meets them, and
     raises none of them. The analysis runs the same checks and raises the first, unless it
     refuses an incomplete capture with ``E_CAPTURE_INCOMPLETE`` before it."""
@@ -2422,7 +2422,7 @@ class CheckPool(Protocol):
 
 
 class RefusedResults(Protocol):
-    """``pairbench.stats.analyse:refused``. Builds the results document of a refused run
+    """``pairbench.stats.analyze:refused``. Builds the results document of a refused run
     or analysis: every part that describes the captures, no comparison, and the
     refusal listed. It raises for no capture a reader could load."""
 
@@ -2707,7 +2707,7 @@ class RunToEnd(Protocol):
     1. ``require_plot_extra(experiment.plots.mode)``, then ``pairbench.run``.
        The capture is complete when it returns; nothing later is written
        into it.
-    2. ``pairbench.analyse``. This and the outcomes named to fail on fix the
+    2. ``pairbench.analyze``. This and the outcomes named to fail on fix the
        exit code. No later step changes it; only an interrupt does.
     3. ``write_results`` with ``Results.pending()``: the explain step and
        the charts say ``pending``. The terminal report is printed.
@@ -2842,9 +2842,9 @@ class MakeProfiler(Protocol):
 DELEGATES: Final[Mapping[str, tuple[str, str, type]]] = {
     "plan": ("pairbench.plan", "build_plan", BuildPlan),
     "run": ("pairbench.runner", "run_experiment", RunExperiment),
-    "analyse": ("pairbench.stats.analyse", "analyse_captures", AnalyseCaptures),
-    "refused": ("pairbench.stats.analyse", "refused", RefusedResults),
-    "check_pool": ("pairbench.stats.analyse", "pool_refusals", CheckPool),
+    "analyze": ("pairbench.stats.analyze", "analyze_captures", AnalyzeCaptures),
+    "refused": ("pairbench.stats.analyze", "refused", RefusedResults),
+    "check_pool": ("pairbench.stats.analyze", "pool_refusals", CheckPool),
     "figures": ("pairbench.results.figures", "with_figures", WithFigures),
     "load_results": ("pairbench.results.writer", "read_results", ReadResults),
     "fill": ("pairbench.report.fill", "fill_text", FillText),

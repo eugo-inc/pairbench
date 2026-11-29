@@ -11,7 +11,7 @@ side or a unit that one run names and another does not.
    of five-field lines are equal.
 2. A written stretch (``written_stretch``): a run whose list of five-field
    lines is a stretch of another run's, its last line whole or torn.
-3. The copy checks of ``pairbench.analyse`` over the kept rows of each run,
+3. The copy checks of ``pairbench.analyze`` over the kept rows of each run,
    compared by side, case, value and where each round begins, two NaN values
    equal (``identical_rows``, ``truncated_copy``). They take each pair of runs
    in index order and compare its rows in the order of the text, then in
@@ -50,7 +50,7 @@ from typing import Any
 
 from pairbench.capture.matching import MatchingRead, MatchingRow, MatchingRun, PoolRow
 from pairbench.errors import EXIT_ANALYSIS, Refusal
-from pairbench.stats.analyse import _is_copy, _Row, _same_run
+from pairbench.stats.analyze import _is_copy, _Row, _same_run
 
 __all__ = [
     "CHECK_IDENTICAL_ROWS",
@@ -158,7 +158,7 @@ _NAN_STAND_IN = -1.0
 
 
 def _kept_row(row: MatchingRow) -> _Row:
-    """Return a kept row in the form the copy checks of ``analyse`` compare.
+    """Return a kept row in the form the copy checks of ``analyze`` compare.
 
     That is round, side, case and value. A NaN value, however it is written,
     is given as one stand-in value, so that two NaN values compare equal.
@@ -669,7 +669,7 @@ def _copy(
     two: Sequence[_Row],
     lines: tuple[int, int] | None = None,
 ) -> Refusal | None:
-    """Return the refusal of two runs' kept rows as ``analyse`` gives it, or ``None``.
+    """Return the refusal of two runs' kept rows as ``analyze`` gives it, or ``None``.
 
     That is identical rows, or else a truncated copy. ``lines`` gives, for two parts of
     runs, the line on which each part begins.

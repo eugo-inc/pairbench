@@ -127,7 +127,7 @@ def test_strict_skips_a_value_that_is_not_finite_as_a_malformed_row(
 def test_strict_refuses_a_side_left_with_no_row_in_a_round(tmp_path: Path) -> None:
     (capture,) = TextReader().read(_write(tmp_path, _run(TWELVE, missing=TWO_MISSING)))
     with pytest.raises(Refusal) as caught:
-        pairbench.analyse(capture)
+        pairbench.analyze(capture)
     assert (caught.value.code, caught.value.exit_code) == ("E_GRID", 6)
     assert caught.value.message.endswith("does not match its lineup: missing 3 new, 5 old")
 
@@ -191,7 +191,7 @@ def test_a_round_whose_every_value_is_missing_stays_a_round(tmp_path: Path) -> N
     assert capture.lineup is not None and capture.lineup.rounds == 12
     assert {x.round for x in capture.launches} == set(TWELVE)
     assert not any(o.round == 7 for o in capture.observations)
-    results = pairbench.analyse(capture)
+    results = pairbench.analyze(capture)
     comparison = results.comparison("matmul")
     assert (comparison.n_rounds, comparison.n_unpaired) == (11, 1)
     assert len(_cell_notes(results.notes)) == 4
@@ -202,7 +202,7 @@ def test_the_analysis_notes_each_missing_cell_and_counts_its_round_unpaired(
     tmp_path: Path,
 ) -> None:
     capture = _lenient(tmp_path, _run(TWELVE, missing=TWO_MISSING))
-    results = pairbench.analyse(capture)
+    results = pairbench.analyze(capture)
     comparison = results.comparison("matmul")
     assert (comparison.n_rounds, comparison.n_unpaired) == (10, 2)
     assert (comparison.outcome, comparison.reason) == ("better", None)
@@ -216,7 +216,7 @@ def test_the_analysis_notes_each_missing_cell_and_counts_its_round_unpaired(
 
 def test_a_missing_cell_of_a_twin_leaves_its_round_out_of_the_floor(tmp_path: Path) -> None:
     capture = _lenient(tmp_path, _run(TWELVE, missing=((4, "newagain", "nan"),)))
-    results = pairbench.analyse(capture)
+    results = pairbench.analyze(capture)
     (row,) = [r for r in results.same_vs_same if r.side == "new"]
     assert row.n == 11
     comparison = results.comparison("matmul")
@@ -229,7 +229,7 @@ def test_a_missing_cell_is_named_by_the_label_the_file_gave_its_round(tmp_path: 
     assert capture.source is not None and capture.source.reader is not None
     assert capture.source.reader.missing_cells == ((43, "new", "matmul"),)
     expected = [_cell(capture.capture_id, "new", 43, number=4)]
-    assert _cell_notes(pairbench.analyse(capture).notes) == expected
+    assert _cell_notes(pairbench.analyze(capture).notes) == expected
 
 
 def test_the_results_with_missing_cells_are_valid_against_the_schema(tmp_path: Path) -> None:
@@ -237,7 +237,7 @@ def test_the_results_with_missing_cells_are_valid_against_the_schema(tmp_path: P
 
     jsonschema = pytest.importorskip("jsonschema", reason="needs the jsonschema package")
     capture = _lenient(tmp_path, _run(TWELVE, missing=TWO_MISSING))
-    document = json.loads(pairbench.render(pairbench.analyse(capture), "json"))
+    document = json.loads(pairbench.render(pairbench.analyze(capture), "json"))
     jsonschema.validate(document, load_schema("results"))
     assert [n["code"] for n in document["notes"]] == ["value_not_finite"] * 2
     assert document["refusals"] == []
@@ -247,7 +247,7 @@ def test_pooled_lenient_captures_list_the_cells_of_each(tmp_path: Path) -> None:
     first = _write(tmp_path, _run(TWELVE, missing=((2, "new", "nan"),)), "a.txt")
     second = _write(tmp_path, _run(TWELVE[:-1], missing=((6, "old", "inf"),)), "b.txt")
     a, b = load_captures([first, second], reader="text", strict=False)
-    results = pairbench.analyse([a, b])
+    results = pairbench.analyze([a, b])
     assert _cell_notes(results.notes) == [
         _cell(a.capture_id, "new", 2),
         _cell(b.capture_id, "old", 6),
@@ -266,7 +266,7 @@ def test_a_two_sided_view_keeps_the_missing_cells_of_its_sides_and_rounds(tmp_pa
         _cell(view.capture_id, "new", 3),
         _cell(view.capture_id, "old", 8),
     ]
-    assert _cell_notes(pairbench.analyse(view).notes) == _cell_notes(view.notes)
+    assert _cell_notes(pairbench.analyze(view).notes) == _cell_notes(view.notes)
 
 
 def test_a_view_of_a_capture_read_again_notes_the_cells_a_view_of_the_text_notes(
@@ -298,7 +298,7 @@ def test_a_view_of_a_capture_read_again_notes_the_cells_a_view_of_the_text_notes
             _cell(twin, "new", 42, number=3)
         ]
         view = project(read, "new", "old")
-        assert _cell_notes(pairbench.analyse(view, allow_incomplete=True).notes) == [
+        assert _cell_notes(pairbench.analyze(view, allow_incomplete=True).notes) == [
             _cell(pair, "new", 42, number=3),
             _cell(pair, "old", 49, number=9),
         ]
@@ -403,8 +403,8 @@ def test_a_capture_written_and_read_again_keeps_the_note_of_each_missing_cell(
     ident = capture.capture_id
     expected = [_cell(ident, "new", 3), _cell(ident, "oldagain", 6)]
     assert _cell_notes(again.notes) == expected
-    direct = pairbench.analyse(capture)
-    reread = pairbench.analyse(again, allow_incomplete=True)
+    direct = pairbench.analyze(capture)
+    reread = pairbench.analyze(again, allow_incomplete=True)
     for results in (direct, reread):
         assert _cell_notes(results.notes) == expected
         assert results.refusals == ()
@@ -438,11 +438,11 @@ def test_a_round_whose_order_contradicts_itself_is_read_as_not_recorded(
 
 def test_a_case_that_uses_a_round_of_unknown_order_gets_no_verdict(tmp_path: Path) -> None:
     capture = _lenient(tmp_path, _run(TWELVE, contradicted=(4,)))
-    results = pairbench.analyse(capture)
+    results = pairbench.analyze(capture)
     comparison = results.comparison("matmul")
     assert (comparison.outcome, comparison.reason) == ("no_verdict", "order_not_recorded")
     assert sum(comparison.order_split) == 11
-    interleaved = pairbench.analyse(capture, assume_interleaved=True).comparison("matmul")
+    interleaved = pairbench.analyze(capture, assume_interleaved=True).comparison("matmul")
     assert (interleaved.outcome, interleaved.reason) == ("better", None)
 
 
@@ -450,7 +450,7 @@ def test_a_case_whose_only_use_of_that_round_is_a_missing_cell_keeps_its_verdict
     tmp_path: Path,
 ) -> None:
     capture = _lenient(tmp_path, _run(TWELVE, missing=((4, "new", "nan"),), contradicted=(4,)))
-    comparison = pairbench.analyse(capture).comparison("matmul")
+    comparison = pairbench.analyze(capture).comparison("matmul")
     assert (comparison.n_rounds, comparison.n_unpaired) == (11, 1)
     assert (comparison.outcome, comparison.reason) == ("better", None)
     assert sum(comparison.order_split) == 11
@@ -462,7 +462,7 @@ def test_rows_without_a_pass_order_read_leniently_as_strictly(tmp_path: Path) ->
     lenient = _lenient(tmp_path, text, "lenient.txt")
     assert set(_launches(strict).values()) == set(_launches(lenient).values()) == {None}
     for capture in (strict, lenient):
-        comparison = pairbench.analyse(capture).comparison("matmul")
+        comparison = pairbench.analyze(capture).comparison("matmul")
         assert (comparison.outcome, comparison.reason) == ("no_verdict", "order_not_recorded")
         assert comparison.order_split == (0, 0)
 
@@ -472,7 +472,7 @@ def test_rows_without_a_pass_order_read_leniently_as_strictly(tmp_path: Path) ->
 THREE_CASES = {
     "not-finite": (
         _run(TWELVE, missing=((3, "new", "nan"),)),
-        ("analyse", "E_GRID", [], None),
+        ("analyze", "E_GRID", [], None),
         (None, None, ["value_not_finite"], ("better", None)),
     ),
     "two-positions": (
@@ -502,12 +502,12 @@ def test_each_mode_reads_the_three_lenient_inputs_as_the_page_says(
         assert caught.value.code == code
         return
     (capture,) = pairbench.load_capture(path, reader="text", strict=strict)
-    if stage == "analyse":
+    if stage == "analyze":
         with pytest.raises(Refusal) as caught:
-            pairbench.analyse(capture)
+            pairbench.analyze(capture)
         assert caught.value.code == code
         return
-    results = pairbench.analyse(capture)
+    results = pairbench.analyze(capture)
     assert [n.code for n in results.notes] == notes
     comparison = results.comparison("matmul")
     assert (comparison.outcome, comparison.reason) == verdict
@@ -567,7 +567,7 @@ def test_a_side_whose_every_cell_of_a_case_is_missing_gets_no_verdict_on_it(
 ) -> None:
     gone = tuple((label, "new", "nan") for label in TWELVE)
     capture = _lenient(tmp_path, _run(TWELVE, missing=gone))
-    results = pairbench.analyse(capture)
+    results = pairbench.analyze(capture)
     comparison = results.comparison("matmul")
     assert (comparison.n_rounds, comparison.n_unpaired) == (0, 12)
     assert comparison.outcome == "no_verdict"

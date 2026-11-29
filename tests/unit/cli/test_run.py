@@ -294,7 +294,7 @@ def test_a_diagnostics_document_left_unwritten_is_not_named(
     document: Any,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(pairbench, "explain", lambda experiment, analysed, *, out: document)
+    monkeypatch.setattr(pairbench, "explain", lambda experiment, analyzed, *, out: document)
 
     code = run_command.run_to_end(experiment(run_folder, "explain.mode=always", "plots.mode=off"))
 
@@ -391,7 +391,7 @@ def test_a_refused_analysis_with_results_has_them_written_once(
     def refused(*args: Any, **kwargs: Any) -> Any:
         raise Refusal("E_CASES_DIFFER", "x", results=results)
 
-    monkeypatch.setattr(pairbench, "analyse", refused)
+    monkeypatch.setattr(pairbench, "analyze", refused)
 
     with pytest.raises(Refusal) as raised:
         run_command.run_to_end(experiment(run_folder, **{"--json": True}))
@@ -512,7 +512,7 @@ def _failed_step(
         return ("explain.mode=always", "plots.mode=off"), f"{NOTE_EXPLAIN_FAILED}:{words}"
     if step == "findings":
         named = api.delegate
-        monkeypatch.setattr(pairbench, "explain", lambda experiment, analysed, *, out: document)
+        monkeypatch.setattr(pairbench, "explain", lambda experiment, analyzed, *, out: document)
         monkeypatch.setattr(
             api, "delegate", lambda name: _raise_nested if name == "findings" else named(name)
         )

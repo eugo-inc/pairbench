@@ -2,7 +2,7 @@
 # Copyright (c) 2026, Eugo, Inc.
 """Turn one capture, or several pooled captures, into the results document.
 
-``analyse_captures`` refuses a whole analysis that cannot give results,
+``analyze_captures`` refuses a whole analysis that cannot give results,
 builds the grid of values the rule grades, judges the positive control,
 grades every comparison with ``pairbench.stats.rules.grade`` and assembles
 every part of ``Results`` except ``figures``, ``plugins`` and ``artifacts``.
@@ -490,7 +490,7 @@ def pool_refusals(
 ) -> list[Refusal]:
     """Return every refusal the analysis of ``captures`` pooled would meet in its pool checks.
 
-    The checks are those of ``analyse_captures`` and share its code: the same
+    The checks are those of ``analyze_captures`` and share its code: the same
     capture given twice, identical rows, a truncated copy (``E_POOL_SAME``,
     ``E_POOL_IDENTICAL_ROWS``, ``E_POOL_TRUNCATED_COPY``), names a run marked
     that cannot be read alike (``E_USAGE``), and then a capture of one side
@@ -905,7 +905,7 @@ def _kept_rounds(capture: Capture, entries: Sequence[str]) -> int:
     return last
 
 
-def _analysed_rounds(captures: Sequence[Capture], rounds: Sequence[int] | None) -> list[int]:
+def _analyzed_rounds(captures: Sequence[Capture], rounds: Sequence[int] | None) -> list[int]:
     """The rounds an analysis keeps of each capture: ``rounds``, or else worked out.
 
     A capture whose grid cannot be read keeps the rounds its entry counts.
@@ -1348,7 +1348,7 @@ def _run_info(captures: Sequence[Capture], rounds: Sequence[int] | None = None) 
         run_id = "pool-" + sha256_hex(canonical_json([c.capture_id for c in captures]))[:12]
     refs = tuple(
         replace(_safe(c.ref, CaptureRef(capture_id=c.capture_id, sha256=None, rounds=0)), rounds=n)
-        for c, n in zip(captures, _analysed_rounds(captures, rounds), strict=True)
+        for c, n in zip(captures, _analyzed_rounds(captures, rounds), strict=True)
     )
     command = _safe(
         lambda: public_command(
@@ -1462,7 +1462,7 @@ def _plan(captures: Sequence[Capture], completed: Sequence[int] | None) -> PlanS
         )
     first = captures[0]
     requested = [_requested(c) for c in captures]
-    completed = _analysed_rounds(captures, completed)
+    completed = _analyzed_rounds(captures, completed)
     return PlanSummary(
         schedule=first.lineup.schedule if first.lineup is not None else None,
         rounds_requested=None if None in requested else sum(cast("list[int]", requested)),
@@ -1491,7 +1491,7 @@ def _undecided(captures: Sequence[Capture], rounds: Sequence[int] | None) -> int
 
     A round an analysis leaves out, as a torn last round, is not counted.
     """
-    kept = _analysed_rounds(captures, rounds)
+    kept = _analyzed_rounds(captures, rounds)
     return sum(_safe(partial(_undecided_in, c, n), 0) for c, n in zip(captures, kept, strict=True))
 
 
@@ -1754,7 +1754,7 @@ def _given(captures: Iterable[Capture], rule: Rule, floors: Floors | None) -> tu
     if not given:
         raise Refusal("E_USAGE", "there is no capture to analyze")
     if any(not isinstance(c, Capture) for c in given):
-        raise Refusal("E_USAGE", "analyse takes captures")
+        raise Refusal("E_USAGE", "analyze takes captures")
     if not isinstance(rule, Rule):
         raise Refusal("E_USAGE", f"a rule is a Rule, not {type(rule).__name__}")
     if floors is not None and not isinstance(floors, Floors):
@@ -1762,7 +1762,7 @@ def _given(captures: Iterable[Capture], rule: Rule, floors: Floors | None) -> tu
     return given
 
 
-def analyse_captures(
+def analyze_captures(
     captures: Sequence[Capture],
     *,
     rule: Rule,

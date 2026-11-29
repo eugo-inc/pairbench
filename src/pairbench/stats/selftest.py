@@ -58,7 +58,7 @@ from pairbench.model import (
     sha256_hex,
     trapezoid,
 )
-from pairbench.stats.analyse import analyse_captures
+from pairbench.stats.analyze import analyze_captures
 from pairbench.stats.holm import holm, holm_exact
 from pairbench.stats.rules import is_significant
 from pairbench.stats.signtest import sign_test
@@ -253,10 +253,10 @@ def _expect(*checks: tuple[str, Any, Any]) -> tuple[bool, str]:
     return (not wrong, "; ".join(wrong) if wrong else "every value as expected")
 
 
-def _analyse(captures: Capture | Sequence[Capture], **options: Any) -> Results:
+def _analyze(captures: Capture | Sequence[Capture], **options: Any) -> Results:
     given = (captures,) if isinstance(captures, Capture) else tuple(captures)
     rule = options.pop("rule", STRICT)
-    return analyse_captures(given, rule=rule, **options)
+    return analyze_captures(given, rule=rule, **options)
 
 
 # ---------------------------------------------------------------------------
@@ -350,7 +350,7 @@ def _k4() -> tuple[bool, str]:
 
 
 def _c1() -> tuple[bool, str]:
-    got = _first(_analyse(synthetic_capture(_known_difference)))
+    got = _first(_analyze(synthetic_capture(_known_difference)))
     return _expect(
         ("ratio", 2.0, got.ratio),
         ("ratio as written", "2.000x", f"{got.ratio:.3f}x" if got.ratio is not None else None),
@@ -360,9 +360,9 @@ def _c1() -> tuple[bool, str]:
 
 
 def _c2() -> tuple[bool, str]:
-    noisy = _first(_analyse(synthetic_capture(_noisy({"new": 1.0, "old": 1.0}, 0.02), seed=3)))
+    noisy = _first(_analyze(synthetic_capture(_noisy({"new": 1.0, "old": 1.0}, 0.02), seed=3)))
     flat = _first(
-        _analyse(
+        _analyze(
             synthetic_capture(
                 _exact(dict.fromkeys(("new", "new~same", "old", "old~same"), lambda r: 1.0))
             )
@@ -377,7 +377,7 @@ def _c2() -> tuple[bool, str]:
 
 def _c3() -> tuple[bool, str]:
     capture = synthetic_capture(_known_difference)
-    swapped = _first(_analyse(capture, baseline="new"), subject="old")
+    swapped = _first(_analyze(capture, baseline="new"), subject="old")
     return _expect(
         ("ratio swapped", 0.5, swapped.ratio),
         ("verdict swapped", "FASTER", swapped.verdict),
@@ -396,8 +396,8 @@ def _c4() -> tuple[bool, str]:
     nine = synthetic_capture(
         _exact({"new": lambda r: 2.0, "old": lambda r: 2.0}), rounds=9, twinned=()
     )
-    three = _first(_analyse(six))
-    ties = _first(_analyse(nine))
+    three = _first(_analyze(six))
+    ties = _first(_analyze(nine))
     return _expect(
         ("untied of three lower and three ties", 3, three.n_untied),
         ("p of three lower and three ties", 0.25, three.p_raw),
@@ -409,7 +409,7 @@ def _c5() -> tuple[bool, str]:
     value = _noisy({"new": 1.0, "old": 2.0}, 0.02)
     a = synthetic_capture(value, seed=11, capture_id="synthetic-a")
     b = synthetic_capture(value, seed=12, capture_id="synthetic-b")
-    pooled = _first(_analyse([a, b]))
+    pooled = _first(_analyze([a, b]))
     same_file = dataclasses.replace(b, source=a.source)
     copied = dataclasses.replace(
         a,
@@ -420,23 +420,23 @@ def _c5() -> tuple[bool, str]:
     truncated = dataclasses.replace(copied, observations=a.observations[:-3])
     return _expect(
         ("paired rounds of two captures", 32, pooled.n_rounds),
-        ("the same file twice", "E_POOL_SAME", _code(lambda: _analyse([a, same_file]))),
-        ("identical rows", "E_POOL_IDENTICAL_ROWS", _code(lambda: _analyse([a, copied]))),
-        ("a truncated copy", "E_POOL_TRUNCATED_COPY", _code(lambda: _analyse([a, truncated]))),
+        ("the same file twice", "E_POOL_SAME", _code(lambda: _analyze([a, same_file]))),
+        ("identical rows", "E_POOL_IDENTICAL_ROWS", _code(lambda: _analyze([a, copied]))),
+        ("a truncated copy", "E_POOL_TRUNCATED_COPY", _code(lambda: _analyze([a, truncated]))),
     )
 
 
 def _c6() -> tuple[bool, str]:
     capture = synthetic_capture(_noisy({"new": 1.0, "old": 2.0}, 0.02), order="fixed")
     return _expect(
-        ("an order that never changes", "E_ORDER_NOT_VARIED", _code(lambda: _analyse(capture)))
+        ("an order that never changes", "E_ORDER_NOT_VARIED", _code(lambda: _analyze(capture)))
     )
 
 
 def _c7() -> tuple[bool, str]:
     value = _noisy({"new": 1.0, "old": 2.0}, 0.02)
-    one = _first(_analyse(synthetic_capture(value, twinned=("old",))))
-    none = _first(_analyse(synthetic_capture(value, twinned=())))
+    one = _first(_analyze(synthetic_capture(value, twinned=("old",))))
+    none = _first(_analyze(synthetic_capture(value, twinned=())))
     return _expect(
         ("one twin missing", ("no_verdict", "one_sided_floor"), (one.outcome, one.reason)),
         ("both twins missing", ("no_verdict", "no_floor"), (none.outcome, none.reason)),
@@ -451,8 +451,8 @@ def _eighteen_of_24(entry: str, case: str, round_: int, u: float) -> float:
 
 def _c8() -> tuple[bool, str]:
     four = tuple(Case(id=f"case{i}", metric="time", unit="s", kind="time") for i in range(4))
-    alone = _first(_analyse(synthetic_capture(_eighteen_of_24, rounds=24)))
-    among = _analyse(synthetic_capture(_eighteen_of_24, rounds=24, cases=four))
+    alone = _first(_analyze(synthetic_capture(_eighteen_of_24, rounds=24)))
+    among = _analyze(synthetic_capture(_eighteen_of_24, rounds=24, cases=four))
     outcomes = sorted({(c.outcome, c.reason) for c in among.comparisons})
     return _expect(
         ("18 of 24 alone", "better", alone.outcome),
@@ -465,7 +465,7 @@ def _c9() -> tuple[bool, str]:
         side = 0.99 if entry.startswith("new") else 1.0
         return side * 1.0625 if entry.endswith("~same") else side
 
-    got = _first(_analyse(synthetic_capture(value)))
+    got = _first(_analyze(synthetic_capture(value)))
     return _expect(
         (
             "significant and inside the bar",
@@ -488,7 +488,7 @@ def _c10() -> tuple[bool, str]:
         observations=tuple(o for o in capture.observations if o.seq != gone.seq),
     )
     try:
-        _analyse(broken)
+        _analyze(broken)
     except Refusal as refusal:
         return _expect(
             ("code", "E_GRID", refusal.code),
@@ -516,13 +516,13 @@ def _c11() -> tuple[bool, str]:
     )
     drift_exit: int | None = None
     try:
-        _analyse(drifted)
+        _analyze(drifted)
     except Refusal as refusal:
         drift_exit = refusal.exit_code if refusal.code == "E_TWIN_DRIFT" else None
     return _expect(
-        ("twin drift", "E_TWIN_DRIFT", _code(lambda: _analyse(drifted))),
+        ("twin drift", "E_TWIN_DRIFT", _code(lambda: _analyze(drifted))),
         ("exit code of twin drift found in analysis", 6, drift_exit),
-        ("an orphan twin", "E_TWIN_ORPHAN", _code(lambda: _analyse(orphan))),
+        ("an orphan twin", "E_TWIN_ORPHAN", _code(lambda: _analyze(orphan))),
     )
 
 
@@ -542,9 +542,9 @@ def _c12() -> tuple[bool, str]:
         ),
     )
     first, second = marked.set_aside(), altered.set_aside()
-    few = _first(_analyse(synthetic_capture(value, rounds=8, disturbed=(1, 2, 3))))
-    many = _analyse(synthetic_capture(value, disturbed=tuple(range(1, 10))))
-    shaky = _first(_analyse(synthetic_capture(_thirteen_of_16, disturbed=(1, 2))))
+    few = _first(_analyze(synthetic_capture(value, rounds=8, disturbed=(1, 2, 3))))
+    many = _analyze(synthetic_capture(value, disturbed=tuple(range(1, 10))))
+    shaky = _first(_analyze(synthetic_capture(_thirteen_of_16, disturbed=(1, 2))))
     return _expect(
         ("rounds set aside", (2, 5), first.rounds if first else None),
         ("same decision with altered values", True, first == second),
@@ -585,7 +585,7 @@ def _c13() -> tuple[bool, str]:
         Rule("experiment-bar", bar="twice_experiment_max"),
         Rule("experiment-bar-tie", bar="twice_experiment_max", tie="inside"),
     ]
-    outcomes = [_first(_analyse(capture, rule=rule)).outcome for rule in rules]
+    outcomes = [_first(_analyze(capture, rule=rule)).outcome for rule in rules]
     return _expect(("outcomes under three rules", ["better", "unresolved", "tie"], outcomes))
 
 
@@ -614,9 +614,9 @@ def _c15() -> tuple[bool, str]:
     def mixed(entry: str, case: str, round_: int, u: float) -> float:
         return 4.0 if round_ <= 13 else 1.0
 
-    ok = _analyse(synthetic_capture(two_units, rounds=20, control=twice))
-    cost = _analyse(synthetic_capture(two_units, rounds=20, control=with_cost))
-    split = _analyse(synthetic_capture(two_units, rounds=20, control=mixed))
+    ok = _analyze(synthetic_capture(two_units, rounds=20, control=twice))
+    cost = _analyze(synthetic_capture(two_units, rounds=20, control=with_cost))
+    split = _analyze(synthetic_capture(two_units, rounds=20, control=mixed))
     split_row = split.controls.positive.cases[0] if split.controls.positive.cases else None
     return _expect(
         ("2.0x in every round", "ok", ok.controls.positive.status),
@@ -639,7 +639,7 @@ def _c16() -> tuple[bool, str]:
         base = (4.0 if entry.startswith("new") else 1.0) if case == "res/cores" else 1.0
         return base * (1.0 + 0.02 * u)
 
-    got = _analyse(synthetic_capture(value, cases=(MATMUL, cores)))
+    got = _analyze(synthetic_capture(value, cases=(MATMUL, cores)))
     row = _first(got, "res/cores")
     refused = _code(lambda: Case(id="x", metric="x", unit="x", better="none", primary=True))
     return _expect(
@@ -657,7 +657,7 @@ def _c17() -> tuple[bool, str]:
     def value(entry: str, case: str, round_: int, u: float) -> float:
         return 0.04 if entry.startswith("new") else 0.06
 
-    got = _analyse(synthetic_capture(value, cases=(WALL,), twinned=(), launch_cost=cost))
+    got = _analyze(synthetic_capture(value, cases=(WALL,), twinned=(), launch_cost=cost))
     noted = [n.message for n in got.notes if n.code == "launch_cost_share"]
     return _expect(
         ("0.04 s against a cost of 0.0005 s", True, launch_cost_note(0.04, 0.0005)),

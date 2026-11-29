@@ -317,7 +317,7 @@ def test_a_round_one_side_lacks_is_refused_with_the_label_the_file_gave_it(
     assert capture.source is not None
     assert capture.source.round_labels == (10, 20, 30, 40, 50, 60, 70, 80)
     with pytest.raises(Refusal) as caught:
-        pairbench.analyse([capture])
+        pairbench.analyze([capture])
     assert (caught.value.code, caught.value.exit_code) == ("E_GRID", EXIT_ANALYSIS)
     assert caught.value.message.endswith("does not match its lineup: missing 30 old")
     assert caught.value.detail["missing"] == [[30, "old"]]

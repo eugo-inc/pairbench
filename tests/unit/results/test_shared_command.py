@@ -39,7 +39,7 @@ def shared_texts(folder: Path) -> dict[str, str]:
     return texts
 
 
-def analysed_from_capture(argv: tuple[str, ...], folder: Path) -> dict[str, str]:
+def analyzed_from_capture(argv: tuple[str, ...], folder: Path) -> dict[str, str]:
     """Write the shared files of a made-up capture whose command line is ``argv``."""
 
     def value(entry: str, case: str, round_: int, u: float) -> float:
@@ -47,8 +47,8 @@ def analysed_from_capture(argv: tuple[str, ...], folder: Path) -> dict[str, str]
 
     capture = synthetic_capture(value, capture_id="made-up-command")
     capture = dataclasses.replace(capture, header=dataclasses.replace(capture.header, argv=argv))
-    analysed = pairbench.analyse(capture)
-    written = write_results(analysed, folder)
+    analyzed = pairbench.analyze(capture)
+    written = write_results(analyzed, folder)
     (folder / "report.html").write_text(pairbench.render(written, "html"), encoding="utf-8")
     return shared_texts(folder)
 
@@ -157,7 +157,7 @@ CLIENT_CONTROL = (("mysql", "-p", "zqmtdbname"), "mysql -p zqmtdbname")
 def test_each_client_password_form_is_in_no_shared_file(
     tmp_path: Path, args: tuple[str, ...], secret: str, kept: str
 ) -> None:
-    texts = analysed_from_capture((*RUN_LEAD, *args), tmp_path)
+    texts = analyzed_from_capture((*RUN_LEAD, *args), tmp_path)
 
     assert_absent(texts, (secret,))
     assert_present(texts, (kept,))
@@ -167,7 +167,7 @@ def test_each_client_password_form_is_in_no_shared_file(
 def test_each_client_password_form_inside_sh_c_is_in_no_shared_file(
     tmp_path: Path, args: tuple[str, ...], secret: str, kept: str
 ) -> None:
-    texts = analysed_from_capture((*RUN_LEAD, "sh", "-c", shlex.join(args)), tmp_path)
+    texts = analyzed_from_capture((*RUN_LEAD, "sh", "-c", shlex.join(args)), tmp_path)
 
     assert_absent(texts, (secret,))
     assert_present(texts, (kept,))
@@ -180,7 +180,7 @@ def test_the_database_name_after_a_lone_p_stays_in_every_shared_file(
     args, kept = CLIENT_CONTROL
     argv = (*RUN_LEAD, "sh", "-c", shlex.join(args)) if inside_shell else (*RUN_LEAD, *args)
 
-    assert_present(analysed_from_capture(argv, tmp_path), (kept,))
+    assert_present(analyzed_from_capture(argv, tmp_path), (kept,))
 
 
 def test_a_run_of_clients_in_a_shell_shows_no_client_password(
@@ -276,7 +276,7 @@ def test_each_random_looking_value_is_in_no_shared_file(
     tmp_path: Path, args: tuple[str, ...], kept: str, inside_shell: bool
 ) -> None:
     workload = ("sh", "-c", shlex.join(args)) if inside_shell else args
-    texts = analysed_from_capture((*RUN_LEAD, *workload), tmp_path)
+    texts = analyzed_from_capture((*RUN_LEAD, *workload), tmp_path)
 
     assert_absent(texts, RANDOM_PARTS)
     assert_present(texts, (kept,))
@@ -287,7 +287,7 @@ def test_the_ordinary_values_stay_in_every_shared_file(tmp_path: Path, inside_sh
     args = ("tool", *RANDOM_CONTROLS)
     workload = ("sh", "-c", shlex.join(args)) if inside_shell else args
 
-    assert_present(analysed_from_capture((*RUN_LEAD, *workload), tmp_path), RANDOM_CONTROLS)
+    assert_present(analyzed_from_capture((*RUN_LEAD, *workload), tmp_path), RANDOM_CONTROLS)
 
 
 def test_a_run_with_random_looking_values_shows_none_of_them(
