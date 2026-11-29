@@ -21,6 +21,9 @@
 * The ``example_*`` fixtures give a fresh copy of an example document with
   made-up values: capture records, results documents, a diagnostics document
   and configs.
+* With ``--failures-at-once``, the report of a failed test is printed when the
+  test ends, as well as in the summary, so a session stopped before its end
+  still shows every failure it had.
 """
 
 from __future__ import annotations
@@ -100,6 +103,29 @@ def _plot(nodeid: str) -> None:
             required=REQUIRE_PLOT,
             switch="PAIRBENCH_REQUIRE_PLOT=1",
         )
+
+
+def pytest_addoption(parser: pytest.Parser) -> None:
+    parser.addoption(
+        "--failures-at-once",
+        action="store_true",
+        default=False,
+        help="print the report of each failed test when it ends, as well as in the summary",
+    )
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo[None]) -> Any:
+    report = yield
+    if report.failed and item.config.getoption("failures_at_once"):
+        reporter = item.config.pluginmanager.get_plugin("terminalreporter")
+        if reporter is not None:
+            reporter.ensure_newline()
+            reporter.write_sep("_", f"FAILED {report.nodeid} ({report.when})")
+            for line in report.longreprtext.splitlines():
+                reporter.write_line(line)
+            reporter.flush()
+    return report
 
 
 def pytest_runtest_setup(item: pytest.Item) -> None:

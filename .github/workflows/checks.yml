@@ -85,7 +85,12 @@ jobs:
       - name: mypy
         run: mypy
       - name: Unit tests
-        run: python -m pytest tests/unit tests/mutants
+        # Each failure is printed when its test ends, and a test still running after five
+        # minutes prints the stack of every thread, so a job stopped at its time limit
+        # still shows what failed and where a test waits.
+        run: >-
+          python -m pytest tests/unit tests/mutants --failures-at-once
+          -o faulthandler_timeout=300
 
   delivery:
     name: delivery path (wheel, fresh environment, installed command)
