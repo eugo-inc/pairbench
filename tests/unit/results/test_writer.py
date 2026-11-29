@@ -351,7 +351,8 @@ def test_a_number_that_is_not_finite_is_refused(
 
 def test_a_file_nested_too_deeply_is_a_usage_error(tmp_path: Path) -> None:
     deep = tmp_path / "deep.json"
-    deep.write_text("[" * 100000 + "]" * 100000, encoding="utf-8")
+    # Nested a million deep, past what the JSON reader of any supported Python reads.
+    deep.write_text("[" * 1_000_000 + "]" * 1_000_000, encoding="utf-8")
     with pytest.raises(Refusal) as caught:
         read_results(deep)
     assert (caught.value.code, caught.value.exit_code) == ("E_USAGE", 2)

@@ -136,7 +136,8 @@ def test_a_malformed_output_is_refused(
 @pytest.mark.parametrize(
     ("payload", "message"),
     [
-        ("[" * 100_000, "stdout.txt line 1: the JSON is nested too deeply to read"),
+        # Nested a million deep, past what the JSON reader of any supported Python reads.
+        ("[" * 1_000_000, "stdout.txt line 1: the JSON is nested too deeply to read"),
         (
             '{"case": "a", "value": ' + "9" * 5000 + "}",
             "stdout.txt line 1: the JSON holds a number with too many digits to read",

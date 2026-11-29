@@ -327,7 +327,8 @@ def test_two_repetitions_give_the_mean_of_the_two(make_ctx: MakeCtx, tmp_path: P
 @pytest.mark.parametrize(
     ("text", "message"),
     [
-        ("[" * 100_000, "gbench.json is nested too deeply to read"),
+        # Nested a million deep, past what the JSON reader of any supported Python reads.
+        ("[" * 1_000_000, "gbench.json is nested too deeply to read"),
         ('{"a": ' + "9" * 5000 + "}", "gbench.json holds a number with too many digits to read"),
         (
             '{"benchmarks": [{"name": "BM_made_up", "run_type": "iteration", "real_time": '
