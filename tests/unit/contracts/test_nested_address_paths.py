@@ -23,7 +23,14 @@ relative path as typed with an absolute path right after it and a ``:``,
 ``=`` or ``@``, and after a host cuts that query parameter whole, with a ``/`` put before it, so a
 quoted credential after it is hidden whole. The hashes
 read every address as typed. Each is cleaned in time in proportion to its
-length. Every folder name here is made up.
+length. On Linux the long address must also take less than ``LONG_LIMIT_S`` seconds
+of CPU. Every folder name here is made up.
+
+``LONG_LIMIT_S`` is one limit for all cases, sized for the costliest on a slow machine,
+so a cheap case fails it only far past its usual cost; the ratio of the two times
+catches only growth close to the square. A cost raised at every length, or growing more
+than in proportion but well below the square, passes while under the limit, and off
+Linux no limit applies. A limit per case, scaled to its own cost, would catch it.
 """
 
 from __future__ import annotations

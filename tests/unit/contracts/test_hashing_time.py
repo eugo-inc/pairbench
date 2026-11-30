@@ -16,6 +16,12 @@ take less than ``LONG_LIMIT_S`` seconds of CPU, a limit with room for a slow
 machine; elsewhere each check compares two times taken in that process. That
 process is stopped after ``TIME_LIMIT_S``, so a reader that takes the square of
 the time fails its test within the limit instead of running for hours.
+
+``LONG_LIMIT_S`` is one limit for all cases, sized for the costliest on a slow machine,
+so a cheap case fails it only far past its usual cost; the ratio of the two times
+catches only growth close to the square. A cost raised at every length, or growing more
+than in proportion but well below the square, passes while under the limit, and off
+Linux no limit applies. A limit per case, scaled to its own cost, would catch it.
 """
 
 from __future__ import annotations
