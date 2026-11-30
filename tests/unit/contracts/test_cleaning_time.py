@@ -10,15 +10,18 @@ The text of a program, a value of many words and a shell text with operators
 are cleaned, and read for the hash that hides their secrets, in one pass too.
 Each cleaner is timed on the CPU of a process of its own, the best of a few
 tries, so a busy machine does not make it look slow; an argument eight times as
-long takes about eight times as long, never the square of it. No check reads how
-fast the machine is: each compares two times taken in that process. It is
-stopped after ``TIME_LIMIT_S``, so a cleaner that takes the square of the time
-fails its test within the limit instead of running for hours.
+long takes about eight times as long, never the square of it. On Linux the long
+argument must also take less than ``LONG_LIMIT_S`` seconds of CPU, a limit with
+room for a slow machine; elsewhere each check compares two times taken in that
+process. That process is stopped after ``TIME_LIMIT_S``, so a cleaner that takes
+the square of the time fails its test within the limit instead of running for
+hours.
 """
 
 from __future__ import annotations
 
 import json
+import math
 import os
 import shlex
 import subprocess
@@ -38,6 +41,11 @@ SRC = Path(model.__file__).resolve().parents[1]
 # The lengths timed: one unbroken argument of each shape, and one eight times as long.
 SHORT = 16_000
 LONG = 128_000
+# The longest one cleaner may take on the long argument, in seconds of CPU, on Linux. It is
+# set well above what the cleaner needs, with room for a slow machine, so a cleaner that
+# does far more work than it should fails even when its two times keep their proportion.
+# Other systems have no such limit.
+LONG_LIMIT_S = 4.0 if sys.platform == "linux" else math.inf
 # A try that takes longer than this, in seconds of CPU, is the last try of a call: no other
 # try comes near it, and the best is then that try.
 LAST_TRY_S = 4.0
@@ -169,6 +177,7 @@ def test_a_long_argument_shown_as_typed_is_cleaned_in_proportion_to_its_length(
     short_s, long_s = _cpu_times(
         cpu_times, name, [(short, _shown(name, shape, short)), (long, _shown(name, shape, long))]
     )
+    assert long_s < LONG_LIMIT_S
     assert long_s / max(short_s, TIMER_GRAIN_S) < RATIO_LIMIT
 
 
@@ -186,6 +195,7 @@ def test_a_long_hexadecimal_argument_is_hidden_in_proportion_to_its_length(
             (long, _as_typed(name, long) if shown is None else shown),
         ],
     )
+    assert long_s < LONG_LIMIT_S
     assert long_s / max(short_s, TIMER_GRAIN_S) < RATIO_LIMIT
 
 
@@ -241,6 +251,7 @@ def test_a_long_case_id_of_words_in_brackets_is_cleaned_in_proportion_to_its_len
         for length in (SHORT, LONG)
     )
     short_s, long_s = _cpu_times(cpu_times, "public_case", [(short, short), (long, long)])
+    assert long_s < LONG_LIMIT_S
     assert long_s / max(short_s, TIMER_GRAIN_S) < RATIO_LIMIT
 
 
@@ -285,6 +296,7 @@ def test_a_long_name_given_a_value_is_read_in_proportion_to_its_length(
         "public_command",
         [(short, _name_shown(shape, short)), (long, _name_shown(shape, long))],
     )
+    assert long_s < LONG_LIMIT_S
     assert long_s / max(short_s, TIMER_GRAIN_S) < RATIO_LIMIT
 
 
@@ -587,6 +599,7 @@ def test_a_long_program_text_or_value_of_many_words_is_cleaned_and_hashed_in_pro
         short_s, long_s = _cpu_times(
             cpu_times, f"{shape}: {read}", [(short, short_out), (long, long_out)]
         )
+        assert long_s < LONG_LIMIT_S
         assert long_s / max(short_s, TIMER_GRAIN_S) < RATIO_LIMIT
 
 
@@ -642,6 +655,7 @@ def test_a_shell_text_that_uses_its_arguments_in_many_commands_is_read_in_propor
         calls["hashed"].append((argv, json.dumps([*head, *hidden(count)])))
     for read, pairs in calls.items():
         short_s, long_s = _cpu_times(cpu_times, f"parameters: {read}", pairs)
+        assert long_s < LONG_LIMIT_S
         assert long_s / max(short_s, TIMER_GRAIN_S) < RATIO_LIMIT
 
 
@@ -743,6 +757,7 @@ def test_a_long_path_over_spaced_words_is_cleaned_in_proportion_to_its_length(
         name,
         [(short, _spaced_shown(name, shape, short)), (long, _spaced_shown(name, shape, long))],
     )
+    assert long_s < LONG_LIMIT_S
     assert long_s / max(short_s, TIMER_GRAIN_S) < RATIO_LIMIT
 
 
@@ -778,6 +793,7 @@ def test_a_long_line_of_paths_after_escaped_double_quotes_is_cleaned_in_proporti
         name,
         [(short, _escaped_quotes_shown(name, short)), (long, _escaped_quotes_shown(name, long))],
     )
+    assert long_s < LONG_LIMIT_S
     assert long_s / max(short_s, TIMER_GRAIN_S) < RATIO_LIMIT
 
 
@@ -820,4 +836,5 @@ def test_a_long_relative_path_that_may_climb_is_cleaned_in_proportion_to_its_len
             (long, _climbing_shown(name, shape, long)),
         ],
     )
+    assert long_s < LONG_LIMIT_S
     assert long_s / max(short_s, TIMER_GRAIN_S) < RATIO_LIMIT

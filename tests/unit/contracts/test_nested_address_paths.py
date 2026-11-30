@@ -28,7 +28,9 @@ length. Every folder name here is made up.
 
 from __future__ import annotations
 
+import math
 import shlex
+import sys
 from collections.abc import Callable
 
 import pytest
@@ -720,6 +722,11 @@ def test_a_random_looking_folder_of_a_nested_path_is_hidden_in_the_command_and_t
 # The lengths timed: one address of each shape, and one eight times as long.
 SHORT = 16_000
 LONG = 128_000
+# The longest one cleaner may take on the long address, in seconds of CPU, on Linux. It is
+# set well above what the cleaner needs, with room for a slow machine, so a cleaner that
+# does far more work than it should fails even when its two times keep their proportion.
+# Other systems have no such limit.
+LONG_LIMIT_S = 4.0 if sys.platform == "linux" else math.inf
 # A try that takes longer than this, in seconds of CPU, is the last try of a call: no other
 # try comes near it, and the best is then that try.
 LAST_TRY_S = 4.0
@@ -792,6 +799,7 @@ def test_a_long_address_with_nested_paths_is_cleaned_in_proportion_to_its_length
 
     assert short_text == _expected(name, short_shown)
     assert long_text == _expected(name, long_shown)
+    assert long_s < LONG_LIMIT_S
     assert long_s / max(short_s, TIMER_GRAIN_S) < RATIO_LIMIT
 
 
@@ -807,6 +815,7 @@ def test_a_long_relative_path_with_absolute_paths_in_it_is_cleaned_in_proportion
 
     assert short_text == _expected(name, before + "a/../b:/d=")
     assert long_text == _expected(name, before + "a/../b:/d=")
+    assert long_s < LONG_LIMIT_S
     assert long_s / max(short_s, TIMER_GRAIN_S) < RATIO_LIMIT
 
 
@@ -827,4 +836,5 @@ def test_a_long_case_id_with_query_parameters_cut_whole_is_cleaned_in_proportion
 
     assert short_text == cut * (SHORT // len(piece))
     assert long_text == cut * (LONG // len(piece))
+    assert long_s < LONG_LIMIT_S
     assert long_s / max(short_s, TIMER_GRAIN_S) < RATIO_LIMIT

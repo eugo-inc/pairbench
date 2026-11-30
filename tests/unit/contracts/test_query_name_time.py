@@ -9,13 +9,15 @@ cleaned for the shown command and read for the hash in a process of its own,
 which is stopped after ``PROCESS_LIMIT_S``: a time that grows as the square of
 the length runs far past that on the long argument. In that process each
 cleaner is timed on its CPU, the best of a few tries, and an argument eight
-times as long takes about eight times as long. No check reads how fast the
-machine is: each compares the times of the two lengths.
+times as long takes about eight times as long. On Linux the long argument must
+also take less than ``LONG_LIMIT_S`` seconds of CPU, a limit with room for a
+slow machine; elsewhere each check compares the times of the two lengths.
 """
 
 from __future__ import annotations
 
 import json
+import math
 import os
 import subprocess
 import sys
@@ -31,6 +33,11 @@ SRC = Path(model.__file__).resolve().parents[1]
 # The lengths of the run of letters: one, and one eight times as long.
 SHORT = 16_000
 LONG = 128_000
+# The longest one cleaner may take on the long argument, in seconds of CPU, on Linux. It is
+# set well above what the cleaner needs, with room for a slow machine, so a cleaner that
+# does far more work than it should fails even when its two times keep their proportion.
+# Other systems have no such limit.
+LONG_LIMIT_S = 4.0 if sys.platform == "linux" else math.inf
 # How many times as long the long argument may take as the short one: eight times as long
 # is in proportion, and sixty-four times would be the square.
 RATIO_LIMIT = 24.0
@@ -126,6 +133,7 @@ def test_a_long_run_of_name_letters_is_read_in_proportion_to_its_length(form: st
     assert isinstance(short_times, dict) and isinstance(long_times, dict)
 
     for cleaner in ("shown", "hashed"):
+        assert long_times[cleaner] < LONG_LIMIT_S
         assert long_times[cleaner] / max(short_times[cleaner], TIMER_GRAIN_S) < RATIO_LIMIT
 
 

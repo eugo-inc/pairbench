@@ -11,15 +11,18 @@ next to an address. A config is read through ``config_inputs``, which reads
 the commands of the config as ``_hashed_config`` does. Each reader is timed on
 the CPU of a process of its own, the best of a few tries, so a busy machine
 does not make it look slow; an argument eight times as long takes about eight
-times as long, never the square of it. No check reads how fast the machine is:
-each compares two times taken in that process. It is stopped after
-``TIME_LIMIT_S``, so a reader that takes the square of the time fails its test
-within the limit instead of running for hours.
+times as long, never the square of it. On Linux the long argument must also
+take less than ``LONG_LIMIT_S`` seconds of CPU, a limit with room for a slow
+machine; elsewhere each check compares two times taken in that process. That
+process is stopped after ``TIME_LIMIT_S``, so a reader that takes the square of
+the time fails its test within the limit instead of running for hours.
 """
 
 from __future__ import annotations
 
 import json
+import math
+import sys
 from collections.abc import Callable
 
 import pytest
@@ -29,6 +32,11 @@ from pairbench import model
 # The lengths timed: one unbroken argument of each shape, and one eight times as long.
 SHORT = 16_000
 LONG = 128_000
+# The longest one reader may take on the long argument, in seconds of CPU, on Linux. It is
+# set well above what the reader needs, with room for a slow machine, so a reader that
+# does far more work than it should fails even when its two times keep their proportion.
+# Other systems have no such limit.
+LONG_LIMIT_S = 4.0 if sys.platform == "linux" else math.inf
 # A try that takes longer than this, in seconds of CPU, is the last try of a call: no other
 # try comes near it, and the best is then that try.
 LAST_TRY_S = 4.0
@@ -141,6 +149,7 @@ def test_a_long_argument_kept_as_typed_is_read_for_the_hash_in_proportion_to_its
     short_s, long_s = _cpu_times(
         cpu_times, name, [(short, as_typed(short)), (long, as_typed(long))]
     )
+    assert long_s < LONG_LIMIT_S
     assert long_s / max(short_s, TIMER_GRAIN_S) < RATIO_LIMIT
 
 
@@ -159,4 +168,5 @@ def test_a_long_hexadecimal_argument_is_read_for_the_hash_in_proportion_to_its_l
             (long, as_typed(long if kept else model.HIDDEN)),
         ],
     )
+    assert long_s < LONG_LIMIT_S
     assert long_s / max(short_s, TIMER_GRAIN_S) < RATIO_LIMIT
