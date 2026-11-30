@@ -364,8 +364,11 @@ check stop_file: pass
 
 `gate wait-quiet -- COMMAND...` runs the command once the machine is quiet and exits with the
 command's own exit code. If the machine does not become quiet in time, the exit code is 4 and
-the command is not run. The quiet settings are those of `gates.quiet.*`, and the GPUs it
-watches follow `launch.gpus` and each side's own `gpus`, as in `run`.
+the command is not run. On macOS the quiet check reads only the load average, so it is at best
+`degraded`, and `gate wait-quiet` exits 4 there without running the command; see
+[shared machines](../method/shared-machines.md#by-platform). The quiet settings are those of
+`gates.quiet.*`, and the GPUs it watches follow `launch.gpus` and each side's own `gpus`, as
+in `run`.
 
 The wait includes the readiness checks whose key is set: a sample counts as quiet only when
 each of them would pass at that sample. After the wait each of them runs once, and the command

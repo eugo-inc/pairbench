@@ -24,7 +24,9 @@ of its entry on this page.
 | 130 | interrupted |
 
 `pairbench doctor` always exits 0. `pairbench gate wait-quiet` exits with the code of the
-command it ran, or 4 when the machine did not become quiet in time.
+command it ran, or 4 when the machine did not become quiet in time. On macOS it always exits 4
+without running the command, because its quiet check reads only the load average and so is at
+best `degraded`; see [shared machines](../method/shared-machines.md#by-platform).
 
 ## Text codes
 
