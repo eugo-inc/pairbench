@@ -257,3 +257,25 @@ Use conventional commit subjects, such as `fix(stats): ...` or `docs(guides): ..
 pull request to one change, and say in it how you tested it. There is no rule either way on
 crediting the tools that helped write a change, AI assistants included: add a credit line or
 leave it out.
+
+## Branches and releases
+
+Releases are made from `main` and tagged `v` and the version, such as `v0.5.0`.
+
+A release is one commit on `main`, with a subject such as `chore(release): 0.5.0`, that:
+
+1. sets the version in `pyproject.toml`, in `TOOL_VERSION` in `src/pairbench/model.py` and in
+   `CITATION.cff`;
+2. adds the release's entry at the top of `docs/changelog.md`, under `## ` and the version.
+   The changelog check reads the newest entry as the release of the package version, and a
+   text code is added only in a minor or a major release;
+3. for a new minor or major version, moves the documentation folder, such as `0.5/`, in the
+   addresses the pages and the tests write: the address a refusal prints names the folder of
+   the minor version installed.
+
+The tag is made on that commit and pushed after `main`. Pushing the tag uploads nothing.
+The upload to PyPI runs when a GitHub release of the tag is published with the wheel, the
+sdist and `SHA256SUMS.txt` attached: the publish workflow builds both files again from the
+tag and uploads them only when they are the attached files, byte for byte. The site of the
+release is built with `--published`, as [the site of a release](#the-site-of-a-release)
+says.

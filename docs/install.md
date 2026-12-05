@@ -1,5 +1,5 @@
 ---
-description: "Install pairbench with pip on Linux or macOS with Python 3.11 or newer; optional extras add charts, the tool server, GPU readings and load tools."
+description: "Install pairbench with pip on Linux or macOS with Python 3.11 or newer; optional extras add charts, the tool server, GPU readings, load tools and py-spy."
 ---
 
 # Install pairbench
@@ -34,6 +34,10 @@ yourself:
 
 - **Docker or Podman** for image and serving sides.
 - **`perf`** for the `perf` driver and for counters and sampled stacks in the explain step.
+- **py-spy** for sampled Python stacks in the explain step, with
+  `explain.stack_instrument = "pyspy"`. The `pyspy` extra asks your package manager to
+  install it from its own project, under its own license (MIT); pairbench runs it as an
+  external program and never imports it.
 - **`nvidia-smi`** for GPU state and power, when the `gpu` extra is not installed.
 - **Nsight Systems or Nsight Compute** for `pairbench profile --tool nsys|ncu`.
 - The benchmark tools its drivers read: see the [guides](guides/index.md).

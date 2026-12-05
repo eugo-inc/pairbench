@@ -113,6 +113,10 @@ every side, and neither `stacks` nor `pystacks` runs. Install it with
 - **Counts, not times.** py-spy writes how long each sample stands for; pairbench reads only
   how many samples fell on each stack. Like every explain launch, the py-spy launch is
   untimed and is never part of a comparison.
+- **Missed samples.** When py-spy could not take some of its samples of a side,
+  `diagnostics.json` holds the note `pyspy_errors`, printed with the other notes of the
+  run, which says how many of the side's samples it could not take; the stacks hold only the
+  samples it took.
 
 ## What is made from the stacks
 

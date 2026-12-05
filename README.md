@@ -254,8 +254,10 @@ no twin, reads `NO VERDICT` with its reason.
   that the cost could noticeably move
   ([launch cost](https://eugo.io/docs/pairbench/latest/method/launch-cost/)).
 - **The diagnostics.** After the measured rounds, each side is launched again under
-  instruments, untimed: resource figures, counters and sampled stacks, with findings that
-  describe a difference and never name a cause
+  instruments, untimed: resource figures, counters and sampled stacks, from `perf`, from a
+  sampler of pairbench's own or, with `explain.stack_instrument = "pyspy"` and the `pyspy`
+  extra, from py-spy, which also samples the processes a side starts. Findings describe a
+  difference and never name a cause
   ([diagnostics](https://eugo.io/docs/pairbench/latest/method/diagnostics/)).
 - **The charts and the report page.** With the `plot` extra a run draws its charts, and every
   run writes one self-contained `report.html` with the verdicts, the controls and the

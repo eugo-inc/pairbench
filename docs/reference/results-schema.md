@@ -330,7 +330,10 @@ Schema `pairbench/diagnostics/v1`. Numbers in this example are made up.
 
 - `instruments[].status` is `ok`, `skipped` or `failed`; `reason` is one of `not_installed`,
   `not_permitted`, `not_in_image`, `no_capability`, `launcher_cannot`, `side_changed`,
-  `lock`, `launch_failed`, `interpreter_too_old`, or null.
+  `lock`, `launch_failed`, `interpreter_too_old`, `no_python_process`, or null.
+  `instruments[].name` is `counters`, `stacks`, `pystacks` or `pyspy`; `pyspy` runs only
+  with `explain.stack_instrument = "pyspy"`, in place of `stacks` and `pystacks`, and
+  `no_python_process` is its reason when no Python process of the side appeared to sample.
 - A finding is a sentence made by code from a fixed template, with the numbers it was made
   from. See [diagnostics](../method/diagnostics.md#what-a-finding-says-and-what-it-does-not).
 - `name_map` maps a real name to the file name used for it, where the real name is unsafe in

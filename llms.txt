@@ -9,7 +9,7 @@ The documentation is published at https://eugo.io/docs/pairbench/latest/, where 
 ## Start
 
 - [Is a benchmark difference real or noise?](docs/index.md): pairbench runs two sides in paired, alternating rounds beside identical twins, measures the noise and gives each case a verdict: real difference or noise.
-- [Install pairbench](docs/install.md): Install pairbench with pip on Linux or macOS with Python 3.11 or newer; optional extras add charts, the tool server, GPU readings and load tools.
+- [Install pairbench](docs/install.md): Install pairbench with pip on Linux or macOS with Python 3.11 or newer; optional extras add charts, the tool server, GPU readings, load tools and py-spy.
 - [Compare two Python environments: a first run](docs/quickstart.md): A first comparison step by step: a workload, the plan, the run, the verdict, and a number from the results put into a document.
 - [What are sides, twins, rounds, cases and verdicts?](docs/concepts.md): The terms pairbench uses on every page: side, baseline, twin, lineup, round, launch, case, primary case, noise floor, bar, verdict, capture and results.
 

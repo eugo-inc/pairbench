@@ -112,4 +112,5 @@ text, which `pairbench fill` puts into documents. See the
 After the measured rounds, each subject and the baseline are launched again under
 instruments, untimed. The **diagnostics**, `diagnostics.json`, say how the sides differ in
 what they used: resource figures, counters and sampled stacks. They describe and never name a
-cause. See [diagnostics](method/diagnostics.md).
+cause. The stacks come from `perf`, from a sampler of pairbench's own, or from py-spy with
+`explain.stack_instrument = "pyspy"`. See [diagnostics](method/diagnostics.md).
