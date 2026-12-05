@@ -16,6 +16,10 @@
   marker ``needs_plot`` or with ``needs.plot()``. With
   ``PAIRBENCH_REQUIRE_PLOT=1`` set, a test that is skipped for want of the
   extra fails.
+* A test that runs the real py-spy and cannot, because py-spy is not
+  installed or the system does not permit it, says so with
+  ``needs.pyspy_unmet(reason)``. With ``PAIRBENCH_REQUIRE_PYSPY=1`` set, that
+  skip fails.
 * ``cli`` calls the command line in this process and returns the exit code,
   standard output and standard error.
 * The ``example_*`` fixtures give a fresh copy of an example document with
@@ -47,6 +51,11 @@ ENGINES = ("docker", "podman")
 REQUIRE_ENGINE = os.environ.get("PAIRBENCH_REQUIRE_ENGINE", "").strip().lower()
 GPU_TESTS = os.environ.get("PAIRBENCH_TEST_GPU", "").strip().lower() in ("1", "true", "yes")
 REQUIRE_PLOT = os.environ.get("PAIRBENCH_REQUIRE_PLOT", "").strip().lower() in ("1", "true", "yes")
+REQUIRE_PYSPY = os.environ.get("PAIRBENCH_REQUIRE_PYSPY", "").strip().lower() in (
+    "1",
+    "true",
+    "yes",
+)
 
 # The module the ``plot`` extra provides.
 PLOT_MODULE = "matplotlib"
@@ -210,6 +219,12 @@ class Needs:
     def plot(self) -> None:
         """Skip unless the ``plot`` extra is installed."""
         _plot(self._nodeid)
+
+    def pyspy_unmet(self, reason: str) -> None:
+        """Skip because the real py-spy cannot run here, or fail if it is required."""
+        _unmet_need(
+            self._nodeid, reason, required=REQUIRE_PYSPY, switch="PAIRBENCH_REQUIRE_PYSPY=1"
+        )
 
 
 @pytest.fixture

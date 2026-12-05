@@ -21,6 +21,14 @@ from pairbench.diagnose.instruments import HostFacts
 from pairbench.errors import Refusal
 
 FIXTURES = Path(__file__).resolve().parents[2] / "fixtures" / "diagnose"
+
+
+@pytest.fixture(autouse=True)
+def _no_pyspy_beside_the_interpreter(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Look for py-spy only where a test puts it, not next to the interpreter running the tests."""
+    monkeypatch.setattr(instruments, "INTERPRETER_FOLDER", tmp_path / "no-interpreter-folder")
+
+
 EVENTS = (
     "instructions,cycles,branches,branch-misses,cache-references,cache-misses,"
     "task-clock,context-switches,cpu-migrations,page-faults"
@@ -524,7 +532,7 @@ def test_the_doctor_reports_perf_missing(tmp_path: Path, monkeypatch: pytest.Mon
     monkeypatch.setattr(instruments, "PROC", _proc(tmp_path / "proc", "2", "0"))
     (tmp_path / "empty").mkdir()
     reports = instruments.doctor_reports({"PATH": str(tmp_path / "empty")})
-    assert sorted(reports) == ["counters", "pystacks", "stacks"]
+    assert sorted(reports) == ["counters", "pyspy", "pystacks", "stacks"]
     assert reports["counters"].status == "unavailable"
     assert reports["counters"].summary == "perf: its program is not installed"
     assert reports["stacks"] == reports["counters"]

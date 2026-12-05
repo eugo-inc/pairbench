@@ -588,7 +588,7 @@ ENUMS: dict[tuple[str, str, str], list[Any]] = {
         "no_instrument",
         None,
     ],
-    ("diagnostics", "InstrumentRun", "name"): ["counters", "stacks", "pystacks"],
+    ("diagnostics", "InstrumentRun", "name"): ["counters", "stacks", "pystacks", "pyspy"],
     ("diagnostics", "InstrumentRun", "status"): ["ok", "skipped", "failed"],
     ("diagnostics", "InstrumentRun", "reason"): [
         "not_installed",
@@ -600,9 +600,10 @@ ENUMS: dict[tuple[str, str, str], list[Any]] = {
         "lock",
         "launch_failed",
         "interpreter_too_old",
+        "no_python_process",
         None,
     ],
-    ("diagnostics", "StackSummary", "instrument"): ["stacks", "pystacks"],
+    ("diagnostics", "StackSummary", "instrument"): ["stacks", "pystacks", "pyspy"],
     ("diagnostics", "ResourceRow", "outcome"): [
         "better",
         "worse",

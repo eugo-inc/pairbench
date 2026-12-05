@@ -21,6 +21,7 @@ need:
 | `gpu` | `nvidia-ml-py` | reading GPU power and state through the management library |
 | `llm` | GuideLLM, AIPerf | load tools for serving sides |
 | `micro` | pytest-benchmark | the `pytest-benchmark` driver's tool |
+| `pyspy` | py-spy | sampled Python stacks of every process of a side in the explain step, with `explain.stack_instrument = "pyspy"` |
 
 ```
 pip install "pairbench[plot,mcp]"

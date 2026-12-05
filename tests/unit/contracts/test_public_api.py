@@ -825,6 +825,7 @@ def test_the_extras() -> None:
         "llm": ["guidellm", "aiperf"],
         "micro": ["pytest-benchmark"],
         "plot": ["matplotlib>=3.7"],
+        "pyspy": ["py-spy>=0.4.4,<0.5"],
     }
 
 

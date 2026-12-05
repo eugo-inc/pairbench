@@ -77,6 +77,7 @@ def test_file_values_and_defaults(tmp_path: Path) -> None:
     assert experiment.subjects == ("new",)
     assert experiment.gates.mode == "warn"
     assert experiment.explain.mode == "always"
+    assert experiment.explain.stack_instrument == "auto"
     assert experiment.plots.mode == "auto"
 
 
@@ -326,6 +327,7 @@ def test_set_reaches_a_key_of_every_table() -> None:
         "gates.quiet.samples=7",
         "controls.positive=off",
         "explain.mode=off",
+        'explain.stack_instrument="pyspy"',
         "plots.max_round_charts=3",
         "report.html=false",
         "launch_cost.launches=0",
@@ -339,6 +341,7 @@ def test_set_reaches_a_key_of_every_table() -> None:
     assert experiment.gates.quiet.samples == 7
     assert experiment.controls.positive == "off"
     assert experiment.explain.mode == "off"
+    assert experiment.explain.stack_instrument == "pyspy"
     assert experiment.plots.max_round_charts == 3
     assert experiment.report.html is False
     assert experiment.launch_cost.launches == 0

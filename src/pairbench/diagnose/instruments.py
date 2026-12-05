@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026, Eugo, Inc.
-"""The three instruments of the explain step, and what each can do on this machine.
+"""The four instruments of the explain step, and what each can do on this machine.
 
 * ``counters``: ``perf stat`` counts the events of ``COUNTER_EVENTS`` for the
   whole launch and writes them in its machine-readable form (``-x``).
@@ -9,6 +9,11 @@
   the side's binaries and the symbol maps of the process are.
 * ``pystacks``: the sampler of ``pysampler.py`` runs the workload of a side
   whose command starts with a Python interpreter, on that interpreter.
+* ``pyspy``: the outside program py-spy (MIT license,
+  https://github.com/benfred/py-spy) starts the launch as its child and
+  samples the Python stacks of it and of every process it starts, from
+  outside those processes. It is taken only when the setting
+  ``explain.stack_instrument`` asks for it.
 
 Each instrument is the command that wraps a launch, and each output has a
 reader here. The formats of ``perf`` were read from its public
@@ -48,13 +53,23 @@ left no output. No capability: an image side whose launch setting
 when the variable ``PYTHONPERFSUPPORT`` is set, from Python 3.12 on
 (https://docs.python.org/3.13/howto/perf_profiling.html); the ``stacks``
 launch sets it.
+
+py-spy reads the memory of the processes it samples, so the kernel must let
+it trace them. Started as their ancestor, it may under the Yama setting
+``kernel.yama.ptrace_scope`` 0 or 1; 2 needs the capability
+``CAP_SYS_PTRACE`` and 3 forbids it
+(https://raw.githubusercontent.com/torvalds/linux/v6.12/Documentation/admin-guide/LSM/Yama.rst).
+On macOS py-spy runs only as root. pairbench never asks for a privilege and
+never changes a setting; ``pairbench doctor`` names the one that forbids it.
 """
 
 from __future__ import annotations
 
 import math
 import os
+import re
 import shutil
+import sys
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -98,6 +113,25 @@ CAP_SYS_ADMIN: Final = 21
 CAP_PERFMON: Final = 38
 # The root of the process file system, read for the kernel setting and the capabilities.
 PROC: Path = Path("/proc")
+PYSPY_PROGRAM: Final = "py-spy"
+# The folder of this interpreter's programs, where ``pairbench[pyspy]`` installs py-spy.
+INTERPRETER_FOLDER: Path = Path(sys.executable).parent
+PYSPY_OUTPUT: Final = "pyspy.json"
+PYSPY_RC: Final = "pyspy-rc"
+CAP_SYS_PTRACE: Final = 19
+# The highest Yama setting under which a process may trace its own descendants
+# without a capability, and the setting that forbids tracing to everyone.
+PTRACE_SCOPE_HIGHEST_OPEN: Final = 1
+PTRACE_SCOPE_NONE: Final = 3
+# What py-spy prints when the system refuses it the memory of a process, and
+# when it found no Python process in the launch (it says the same when the
+# system refused it every process it looked at).
+PYSPY_REFUSED: Final = "Permission Denied"
+PYSPY_NO_PYTHON: Final = "No python processes found"
+# py-spy's closing line, which it prints to its standard output after the
+# launch has ended: how many samples it took and how many it could not take.
+# Only a line of py-spy's own is read, not one the side printed.
+PYSPY_TALLY: Final = re.compile(r"^py-spy> .*Samples: (\d+) Errors: (\d+)", re.MULTILINE)
 
 Place = Literal["host", "container", "unknown"]
 
@@ -274,6 +308,139 @@ class PyStacks:
         )
 
 
+# The shell script of the ``pyspy`` launch. Its arguments are the output
+# folder, the sampling rate, the path of py-spy (empty to look it up on
+# ``PATH``) and then the command, so no part of the command is ever written
+# into the script's text. py-spy runs the command through two more shells: the
+# inner one writes the command's exit code to a file, because py-spy itself
+# exits with zero whatever the command did; the script then exits with that
+# code. py-spy ends the process it started, the outer of the two, as soon as
+# no Python process is left, or when it found none; a shell it ends that way
+# writes nothing, so the code is written by the inner shell, which py-spy does
+# not end. py-spy follows every process the command starts
+# (``--subprocesses``), so the two shells are sampled as no Python process.
+# The inner shell writes its process id when it starts, and the script waits
+# while that shell runs, so no process of the command outlives the launch.
+PYSPY_SCRIPT: Final = (
+    "out=$1; hz=$2; spy=$3; shift 3; "
+    'if [ -z "$spy" ] || [ ! -x "$spy" ]; then spy=$(command -v py-spy 2>/dev/null); fi; '
+    'if [ -z "$spy" ]; then exit 127; fi; '
+    f'"$spy" record --format speedscope --output "$out/{PYSPY_OUTPUT}" --rate "$hz" '
+    "--subprocesses --nolineno -- "
+    """sh -c 'run=$1; shift; sh -c "$run" "$0" "$@"; exit "$?"' """
+    f'"$out/{PYSPY_RC}" '
+    """'echo "$$" > "$0.started"; "$@"; echo "$?" > "$0"' "$@"; """
+    "rc=$?; "
+    f'if [ ! -s "$out/{PYSPY_OUTPUT}" ] && [ ! -s "$out/{PYSPY_RC}.started" ]; then sleep 1; fi; '
+    f'if [ -s "$out/{PYSPY_RC}.started" ]; then read -r shell < "$out/{PYSPY_RC}.started"; '
+    f'while [ ! -s "$out/{PYSPY_RC}" ] && kill -0 "$shell" 2>/dev/null; do sleep 1; done; fi; '
+    f'if [ -s "$out/{PYSPY_RC}" ]; then read -r code < "$out/{PYSPY_RC}"; exit "$code"; fi; '
+    'exit "$rc"'
+)
+
+
+def find_pyspy(environ: Mapping[str, str] | None = None) -> str | None:
+    """Return the path of py-spy, or ``None``.
+
+    py-spy is looked for next to this interpreter first, where
+    ``pip install 'pairbench[pyspy]'`` puts it, then on ``PATH``.
+    """
+    beside = INTERPRETER_FOLDER / PYSPY_PROGRAM
+    if beside.is_file() and os.access(beside, os.X_OK):
+        return str(beside)
+    env = os.environ if environ is None else environ
+    return shutil.which(PYSPY_PROGRAM, path=env.get("PATH", os.defpath))
+
+
+# The first bytes of an ELF file, and the type of the program header that
+# names a program interpreter (the dynamic loader).
+_ELF_MAGIC: Final = b"\x7fELF"
+_PT_INTERP: Final = 3
+_MOST_HEADERS: Final = 4096
+
+
+def is_static_elf(path: Path) -> bool:
+    """Say whether ``path`` is an ELF program with no program interpreter: one linked statically.
+
+    Only such a program runs in a container whatever libraries the image
+    holds. Anything that cannot be read as an ELF file is not one.
+    """
+    try:
+        with path.open("rb") as handle:
+            head = handle.read(64)
+            if len(head) < 64 or head[:4] != _ELF_MAGIC or head[4] not in (1, 2):
+                return False
+            order: Literal["little", "big"] = "little" if head[5] == 1 else "big"
+            if head[4] == 2:
+                offset = int.from_bytes(head[32:40], order)
+                size = int.from_bytes(head[54:56], order)
+                count = int.from_bytes(head[56:58], order)
+            else:
+                offset = int.from_bytes(head[28:32], order)
+                size = int.from_bytes(head[42:44], order)
+                count = int.from_bytes(head[44:46], order)
+            if size < 4 or count == 0 or count > _MOST_HEADERS:
+                return False
+            handle.seek(offset)
+            table = handle.read(size * count)
+    except OSError:
+        return False
+    if len(table) < size * count:
+        return False
+    return all(
+        int.from_bytes(table[i * size : i * size + 4], order) != _PT_INTERP for i in range(count)
+    )
+
+
+@dataclass(frozen=True)
+class PySpy:
+    """``pyspy``: py-spy starts the launch and samples the Python stacks of all its processes.
+
+    ``program`` is the path of py-spy on this machine, or ``None``. A side on
+    this machine runs it from there. A container side gets it mounted
+    read-only when it is linked statically, the form the py-spy wheels for
+    Linux ship; otherwise the image must hold ``py-spy`` on its ``PATH``.
+    """
+
+    hz: int = 99
+    program: str | None = None
+    name: str = "pyspy"
+
+    @property
+    def tool_files(self) -> tuple[Path, ...]:
+        if self.program is None or not is_static_elf(Path(self.program)):
+            return ()
+        return (Path(self.program),)
+
+    def wrap(
+        self, argv: Sequence[str], *, out: str, tools: Mapping[str, str]
+    ) -> InstrumentedCommand:
+        """Run the command under py-spy through ``PYSPY_SCRIPT``.
+
+        The script gets the mounted copy where there is one, else the path on
+        this machine: a side on this machine runs it from there, and in a
+        container, where that path is no program, the script looks py-spy up
+        on the image's ``PATH``.
+        """
+        given = self.tool_files
+        spy = tools.get(given[0].name, str(given[0])) if given else (self.program or "")
+        command = ("sh", "-c", PYSPY_SCRIPT, "pairbench-pyspy", out, str(self.hz), spy, *argv)
+        return InstrumentedCommand(argv=command, outputs=(PYSPY_OUTPUT,))
+
+
+def pyspy_tally(text: str) -> tuple[int, int] | None:
+    """Return the samples py-spy took and could not take, from the last tally it printed.
+
+    ``text`` is the standard output of the launch, where py-spy prints its
+    tally after the side's own output.
+    """
+    found = PYSPY_TALLY.findall(text)
+    if not found:
+        return None
+    samples, errors = found[-1]
+    return int(samples), int(errors)
+
+
 counters: Final = Counters()
 stacks: Final = Stacks()
 pystacks: Final = PyStacks()
@@ -356,6 +523,9 @@ class HostFacts:
     paranoid: int | None = None
     capabilities: int | None = None
     euid: int | None = None
+    pyspy: str | None = None
+    ptrace_scope: int | None = None
+    platform: str = sys.platform
 
     def forbidding(self) -> str | None:
         """Name the setting that forbids ``perf`` for this process, or ``None`` when none does."""
@@ -369,6 +539,27 @@ class HostFacts:
         return (
             f"the kernel setting perf_event_paranoid is {self.paranoid}, which forbids it "
             "for a process without the capability CAP_PERFMON"
+        )
+
+    def forbidding_pyspy(self) -> str | None:
+        """Name what forbids py-spy to read the memory of the launch's processes, or ``None``.
+
+        On macOS py-spy runs only as root. On Linux the Yama setting
+        ``kernel.yama.ptrace_scope`` 2 needs ``CAP_SYS_PTRACE`` and 3 forbids
+        tracing to everyone; a machine without Yama has no such setting.
+        """
+        if self.platform == "darwin":
+            return None if self.euid == 0 else "on macOS py-spy runs only as root"
+        scope = self.ptrace_scope
+        if scope is None or scope <= PTRACE_SCOPE_HIGHEST_OPEN:
+            return None
+        if scope >= PTRACE_SCOPE_NONE:
+            return f"the kernel setting kernel.yama.ptrace_scope is {scope}, which forbids it"
+        if self.euid == 0 or (self.capabilities or 0) & (1 << CAP_SYS_PTRACE):
+            return None
+        return (
+            f"the kernel setting kernel.yama.ptrace_scope is {scope}, which forbids it "
+            "for a process without the capability CAP_SYS_PTRACE"
         )
 
 
@@ -398,7 +589,21 @@ def host_facts(environ: Mapping[str, str] | None = None) -> HostFacts:
             except ValueError:
                 capabilities = None
     euid = os.geteuid() if hasattr(os, "geteuid") else None
-    return HostFacts(perf=perf, paranoid=paranoid, capabilities=capabilities, euid=euid)
+    scope: int | None = None
+    scope_text = _read(PROC / "sys" / "kernel" / "yama" / "ptrace_scope")
+    if scope_text is not None:
+        try:
+            scope = int(scope_text.strip())
+        except ValueError:
+            scope = None
+    return HostFacts(
+        perf=perf,
+        paranoid=paranoid,
+        capabilities=capabilities,
+        euid=euid,
+        pyspy=find_pyspy(env),
+        ptrace_scope=scope,
+    )
 
 
 def skip_before_launch(
@@ -411,6 +616,13 @@ def skip_before_launch(
     privilege and is never skipped here.
     """
     if instrument == "pystacks":
+        return None
+    if instrument == "pyspy":
+        if place == "host":
+            if facts.pyspy is None:
+                return "not_installed"
+            if facts.forbidding_pyspy() is not None:
+                return "not_permitted"
         return None
     if place == "host":
         if facts.perf is None:
@@ -450,6 +662,7 @@ _NEEDED: Final[Mapping[str, str]] = {
     "counters": STAT_OUTPUT,
     "stacks": SCRIPT_OUTPUT,
     "pystacks": pysampler.FOLDED_OUTPUT,
+    "pyspy": PYSPY_OUTPUT,
 }
 
 
@@ -482,6 +695,17 @@ def judge_launch(
             return "ok", None
         if launch.rc == pysampler.EXIT_TOO_OLD and _wrote(launch, pysampler.TOO_OLD_OUTPUT):
             return "skipped", "interpreter_too_old"
+        return "failed", "launch_failed"
+    if instrument == "pyspy":
+        # py-spy exits with zero whatever the command did; the script exits
+        # with the command's own code, so zero with no output is py-spy's failure.
+        messages = _messages(launch)
+        if PYSPY_REFUSED in messages:
+            return "skipped", "not_permitted"
+        if PYSPY_NO_PYTHON in messages:
+            return "skipped", "no_python_process"
+        if launch.rc == EXIT_NOT_FOUND and not wrote:
+            return "skipped", ("not_in_image" if place == "container" else "not_installed")
         return "failed", "launch_failed"
     if PERF_REFUSED in _messages(launch):
         return "skipped", "not_permitted"
@@ -527,4 +751,34 @@ def doctor_reports(environ: Mapping[str, str] | None = None) -> Mapping[str, Doc
             "side's interpreter, Python 3.8 or newer, where perf cannot run"
         ),
     )
-    return {"counters": perf, "stacks": perf, "pystacks": sampler}
+    return {"counters": perf, "stacks": perf, "pystacks": sampler, "pyspy": _pyspy_report(facts)}
+
+
+def _pyspy_report(facts: HostFacts) -> DoctorReport:
+    """Say whether py-spy can run for a side on this machine, and what forbids it."""
+    if facts.pyspy is None:
+        return DoctorReport(
+            status="unavailable",
+            summary="py-spy is not installed; pip install 'pairbench[pyspy]' installs it",
+        )
+    refused = facts.forbidding_pyspy()
+    if refused is None:
+        return DoctorReport(
+            status="ok",
+            summary=(
+                "py-spy is installed and may read the processes it starts; the explain step "
+                "uses it only when explain.stack_instrument is pyspy"
+            ),
+        )
+    detail: dict[str, object] = (
+        {"user": "root"}
+        if facts.platform == "darwin"
+        else {
+            "setting": "kernel.yama.ptrace_scope",
+            "value": facts.ptrace_scope,
+            "capability": "CAP_SYS_PTRACE",
+        }
+    )
+    return DoctorReport(
+        status="unavailable", summary=f"py-spy is installed, but {refused}", detail=detail
+    )

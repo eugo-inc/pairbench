@@ -194,6 +194,7 @@ CONTROL_EXPLAIN_AND_CHART_KEYS = (
     "explain.sample_hz",
     "explain.call_graph",
     "explain.top",
+    "explain.stack_instrument",
     "plots.mode",
     "plots.max_round_charts",
     "report.html",
@@ -203,11 +204,11 @@ CONTROL_EXPLAIN_AND_CHART_KEYS = (
 
 
 def test_the_config_keys_of_the_controls_the_explain_step_and_the_charts() -> None:
-    assert len(CONTROL_EXPLAIN_AND_CHART_KEYS) == 15
+    assert len(CONTROL_EXPLAIN_AND_CHART_KEYS) == 16
     for key in CONTROL_EXPLAIN_AND_CHART_KEYS:
         assert key in model.CONFIG_KEYS, key
-    assert len(model.CONFIG_KEYS) == 106
-    assert len(set(model.CONFIG_KEYS)) == 106
+    assert len(model.CONFIG_KEYS) == 107
+    assert len(set(model.CONFIG_KEYS)) == 107
 
 
 FLAG_KEYS = {
@@ -269,9 +270,10 @@ def test_every_flag_the_reference_lists_for_the_run_command_has_its_key() -> Non
 # ---------------------------------------------------------------------------
 
 
-def test_the_three_instruments() -> None:
-    assert model.INSTRUMENTS == ("counters", "stacks", "pystacks")
-    assert model.STACK_INSTRUMENTS == ("stacks", "pystacks")
+def test_the_four_instruments() -> None:
+    assert model.INSTRUMENTS == ("counters", "stacks", "pystacks", "pyspy")
+    assert model.STACK_INSTRUMENTS == ("stacks", "pystacks", "pyspy")
+    assert model.STACK_CHOICES == ("auto", "pyspy")
     assert model.INSTRUMENT_STATUSES == ("ok", "skipped", "failed")
     assert model.INSTRUMENT_REASONS == (
         "not_installed",
@@ -283,6 +285,7 @@ def test_the_three_instruments() -> None:
         "lock",
         "launch_failed",
         "interpreter_too_old",
+        "no_python_process",
     )
     assert tuple(model.INSTRUMENT_REASON_WORDS) == model.INSTRUMENT_REASONS
     assert model.PYSAMPLER_MIN_PYTHON == (3, 8)

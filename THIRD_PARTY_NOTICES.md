@@ -19,6 +19,7 @@ you have installed it yourself, and its use is governed by its own licence.
 | `nvidia-smi` | reads GPU state, the GPU witness and power samples | NVIDIA's licence for its driver software | <https://docs.nvidia.com/deploy/nvidia-smi/index.html> |
 | Nsight Systems (`nsys`) | `pairbench profile --tool nsys` | NVIDIA's licence for the tool | <https://developer.nvidia.com/nsight-systems> |
 | Nsight Compute (`ncu`) | `pairbench profile --tool ncu` | NVIDIA's licence for the tool | <https://developer.nvidia.com/nsight-compute> |
+| py-spy | samples Python stacks in the explain step when `explain.stack_instrument` is `pyspy` | MIT | <https://github.com/benfred/py-spy> |
 | conda | resolves `conda` sides | BSD-3-Clause | <https://github.com/conda/conda> |
 | hyperfine | the `hyperfine` driver | MIT or Apache-2.0 | <https://github.com/sharkdp/hyperfine> |
 | Google Benchmark | the `gbench` driver reads its JSON output | Apache-2.0 | <https://github.com/google/benchmark> |
@@ -49,6 +50,7 @@ These Python packages are installed only when you ask for the extra. None is bun
 | `gpu` | `nvidia-ml-py` | BSD-3-Clause | <https://pypi.org/project/nvidia-ml-py/> |
 | `llm` | GuideLLM, AIPerf | Apache-2.0 | see above |
 | `micro` | pytest-benchmark | BSD-2-Clause | see above |
+| `pyspy` | py-spy, a program installed as a wheel, not bundled | MIT | see above |
 
 ## The documentation site
 

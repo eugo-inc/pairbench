@@ -52,6 +52,9 @@ mcp = ["mcp>=1.21.1,<3"]
 llm = ["guidellm", "aiperf"]
 micro = ["pytest-benchmark"]
 plot = ["matplotlib>=3.7"]
+# py-spy, an outside program, samples stacks in the explain step when
+# explain.stack_instrument is "pyspy". 0.4.4 is the release its tests pass with.
+pyspy = ["py-spy>=0.4.4,<0.5"]
 
 [project.urls]
 Documentation = "https://eugo.io/docs/pairbench/latest/"

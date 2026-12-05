@@ -233,3 +233,10 @@ def test_gate_settings_built_in_python_keep_the_same_rules() -> None:
         model.GateSettings(min_gpu_free_mib=0.0)
     with pytest.raises(ValueError, match=r"also in gates\.locks"):
         model.GateSettings(locks=("made-up/a.lock",), check_locks=("made-up/a.lock",))
+
+
+def test_the_stack_instrument_is_recorded_only_when_py_spy_is_chosen() -> None:
+    assert "stack_instrument" not in _load().to_json()["explain"]
+    chosen = _load(['explain.stack_instrument="pyspy"'])
+    assert chosen.to_json()["explain"]["stack_instrument"] == "pyspy"
+    assert model.config_sha256(chosen.to_json()) != DEFAULT_SHA256

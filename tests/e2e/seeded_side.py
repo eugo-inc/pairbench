@@ -32,6 +32,10 @@ names each case by a path under that folder that starts with three ``/``
 after a bracket. ``--form nested`` names each case by a local address under
 that folder in the query of an address with no host, and ``--form climb`` by a
 path that climbs two folders up and then down to that folder, in the same place.
+``--spin`` keeps the processor busy that long inside ``e2e_spin_marker_qz8``,
+for a sampler that leaves out idle threads, such as py-spy; with
+``--spin-child`` a child process started by ``multiprocessing`` spins as
+long in the same function at the same time.
 """
 
 from __future__ import annotations
@@ -39,6 +43,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import multiprocessing
 import os
 import sys
 import time
@@ -82,6 +87,14 @@ def e2e_privacy_marker_qz7(seconds: float) -> None:
     time.sleep(seconds)
 
 
+def e2e_spin_marker_qz8(seconds: float) -> None:
+    """Keep the processor busy for ``seconds`` inside a function a stack sampler records."""
+    end = time.monotonic() + seconds
+    total = 0
+    while time.monotonic() < end:
+        total += sum(range(1000))
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--factor", type=float, required=True)
@@ -91,6 +104,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--seed-file", default="")
     parser.add_argument("--folder", default="")
     parser.add_argument("--form", choices=sorted(FORMS), default="path")
+    parser.add_argument("--spin", type=float, default=0.0)
+    parser.add_argument("--spin-child", action="store_true")
     options = parser.parse_args(argv)
     seed = options.seed
     if options.seed_file:
@@ -105,6 +120,15 @@ def main(argv: list[str] | None = None) -> int:
         print("::pairbench:: " + json.dumps(record))
     if options.wait > 0:
         e2e_privacy_marker_qz7(options.wait)
+    if options.spin > 0:
+        child = None
+        if options.spin_child:
+            context = multiprocessing.get_context("spawn")
+            child = context.Process(target=e2e_spin_marker_qz8, args=(options.spin,))
+            child.start()
+        e2e_spin_marker_qz8(options.spin)
+        if child is not None:
+            child.join()
     return 0
 
 

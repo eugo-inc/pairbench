@@ -50,6 +50,14 @@ REQUIRED_TITLES = (
     "publish a sidecar that cannot be shared",
     "judge the twin note on the uncorrected p-value of a side",
     "score a twin round by the mean of its primary cases",
+    "keep a process frame of py-spy in the stacks",
+    "keep the folders of the file of a py-spy frame",
+    "launch a serving side under py-spy",
+    "exit a py-spy launch with the code of py-spy",
+    "record the stack instrument when it is the default",
+    "judge a launch where py-spy found no Python process as failed",
+    "let py-spy run under Yama 2 without the capability",
+    "mount a py-spy that is not linked statically",
 )
 
 

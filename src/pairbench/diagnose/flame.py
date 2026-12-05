@@ -61,6 +61,11 @@ INSTRUMENT_WORDS: Final[Mapping[str, str]] = {
         "Stacks sampled by the pystacks sampler of pairbench: Python frames only; time in "
         "native code shows in the Python function that called it."
     ),
+    "pyspy": (
+        "Stacks sampled by py-spy from outside the side's processes, child processes "
+        "included: Python frames only, idle threads left out. Widths are shares of samples, "
+        "not measured times."
+    ),
 }
 
 _NOT_XML = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff￾￿]")

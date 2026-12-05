@@ -415,4 +415,88 @@ MUTANTS: tuple[Mutant, ...] = (
         new="            sign = _round_sign(terms)",
         test="tests/unit/stats/test_rules.py::test_a_round_is_scored_by_the_median_of_its_primary_cases",
     ),
+    Mutant(
+        id="M36",
+        title="keep a process frame of py-spy in the stacks",
+        file="src/pairbench/diagnose/folded.py",
+        old="    if not file and _PYSPY_PROCESS.match(name):\n        return None",
+        new="    if not file and _PYSPY_PROCESS.match(name):\n        return clean_name(name)",
+        test=(
+            "tests/unit/diagnose/test_pyspy.py::"
+            "test_the_speedscope_file_gives_samples_and_no_host_identity"
+        ),
+    ),
+    Mutant(
+        id="M37",
+        title="keep the folders of the file of a py-spy frame",
+        file="src/pairbench/diagnose/folded.py",
+        old='    base = str(file or "").replace("\\\\", "/").rpartition("/")[2]',
+        new='    base = str(file or "")',
+        test=(
+            "tests/unit/diagnose/test_pyspy.py::"
+            "test_the_speedscope_file_gives_samples_and_no_host_identity"
+        ),
+    ),
+    Mutant(
+        id="M38",
+        title="launch a serving side under py-spy",
+        file="src/pairbench/diagnose/explain.py",
+        old='    if reason is None and serving:\n        reason = "launcher_cannot"',
+        new="    if reason is None and serving:\n        pass",
+        test=(
+            "tests/unit/diagnose/test_explain.py::test_a_serving_side_is_not_launched_under_py_spy"
+        ),
+    ),
+    Mutant(
+        id="M39",
+        title="exit a py-spy launch with the code of py-spy, not of the command",
+        file="src/pairbench/diagnose/instruments.py",
+        old='then read -r code < "$out/{PYSPY_RC}"; exit "$code"; fi; \'',
+        new='then read -r code < "$out/{PYSPY_RC}"; exit "$rc"; fi; \'',
+        test=(
+            "tests/unit/diagnose/test_pyspy.py::"
+            "test_the_script_exits_with_the_code_of_the_command_not_of_py_spy"
+        ),
+    ),
+    Mutant(
+        id="M40",
+        title="record the stack instrument when it is the default",
+        file="src/pairbench/model.py",
+        old='                    if exp.explain.stack_instrument == "auto"',
+        new='                    if exp.explain.stack_instrument == "none"',
+        test=(
+            "tests/unit/config/test_ready_keys.py::"
+            "test_the_stack_instrument_is_recorded_only_when_py_spy_is_chosen"
+        ),
+    ),
+    Mutant(
+        id="M41",
+        title="judge a launch where py-spy found no Python process as failed",
+        file="src/pairbench/diagnose/instruments.py",
+        old='            return "skipped", "no_python_process"',
+        new='            return "failed", "launch_failed"',
+        test=(
+            "tests/unit/diagnose/test_pyspy.py::"
+            "test_a_py_spy_launch_is_judged_from_its_code_its_output_and_its_messages"
+        ),
+    ),
+    Mutant(
+        id="M42",
+        title="let py-spy run under Yama 2 without the capability",
+        file="src/pairbench/diagnose/instruments.py",
+        old="        if self.euid == 0 or (self.capabilities or 0) & (1 << CAP_SYS_PTRACE):",
+        new="        if self.euid is not None or (self.capabilities or 0) & (1 << CAP_SYS_PTRACE):",
+        test="tests/unit/diagnose/test_pyspy.py::test_what_forbids_py_spy_is_named",
+    ),
+    Mutant(
+        id="M43",
+        title="mount a py-spy that is not linked statically",
+        file="src/pairbench/diagnose/instruments.py",
+        old="        if self.program is None or not is_static_elf(Path(self.program)):",
+        new="        if self.program is None:",
+        test=(
+            "tests/unit/diagnose/test_pyspy.py::"
+            "test_a_py_spy_that_is_not_static_is_named_by_its_path_and_not_mounted"
+        ),
+    ),
 )

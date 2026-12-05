@@ -1026,6 +1026,7 @@ class ExplainSettings:
     sample_hz: int = 99
     call_graph: CallGraph = 'fp'
     top: int = 20
+    stack_instrument: StackChoice = 'auto'
 ```
 
 The explain step: untimed launches under instruments after the last round.
@@ -1033,7 +1034,9 @@ The explain step: untimed launches under instruments after the last round.
 `mode` is `always`, `auto` (only when a primary case came out
 better or worse) or `off`. `sample_hz` is the number of stack samples
 per second, `call_graph` how call graphs are collected, and `top` how
-many functions and shared objects are kept per side.
+many functions and shared objects are kept per side. `stack_instrument`
+is `auto` (`stacks`, or `pystacks` where `stacks` cannot run) or
+`pyspy` (py-spy, an outside program, samples the stacks of every side).
 
 ### <span id="pairbench.Floors"></span>`pairbench.Floors`
 

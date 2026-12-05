@@ -2,8 +2,10 @@
 # Copyright (c) 2026, Eugo, Inc.
 """Folded stacks, the difference between two sides, and where samples fell.
 
-The folding is written for this package from the text ``perf script`` prints
-and from the folded output of the ``pystacks`` sampler. The format of that
+The folding is written for this package from the text ``perf script`` prints,
+from the folded output of the ``pystacks`` sampler and from the speedscope
+file py-spy writes for ``pyspy`` (https://www.speedscope.app/file-format-schema.json:
+shared frames, and per profile its samples as lists of frame indices). The format of that
 text was read from the public documentation of ``perf script`` and the source
 that prints a call chain, Linux v6.12:
 
@@ -292,6 +294,95 @@ def profile_from_folded(text: str, instrument: str = "pystacks") -> Profile:
     for stack, count in stacks.items():
         leaves[(stack[-1], None)] += count
     return Profile(instrument=instrument, stacks=stacks, leaves=dict(leaves))
+
+
+# A frame of a whole process in what py-spy writes with ``--subprocesses``: the
+# word, the process id, a colon and the quoted command line. It is no frame of
+# the user's code, and it holds the process id, paths and arguments.
+_PYSPY_PROCESS = re.compile(r"process \d+:")
+# The frame that stands for one level of child process below the launch's first.
+SUBPROCESS = "[subprocess]"
+# The process frames that start every stack of a py-spy launch and are left
+# out: the two shells of the launch's script and the launch's own command.
+_PYSPY_LAUNCH_PROCESSES = 3
+
+
+def _pyspy_frame(frame: object) -> str | None:
+    """Return the name of one speedscope frame of py-spy, or ``None`` for a process frame.
+
+    A frame is named ``function (file)`` with the last part of the file's
+    path, as the ``pystacks`` sampler names it, so no folder of the machine
+    is kept.
+    """
+    if not isinstance(frame, Mapping):
+        raise ValueError("a frame of the speedscope file is not an object")
+    name, file = frame.get("name"), frame.get("file")
+    if not isinstance(name, str):
+        raise ValueError("a frame of the speedscope file has no name")
+    if not file and _PYSPY_PROCESS.match(name):
+        return None
+    base = str(file or "").replace("\\", "/").rpartition("/")[2]
+    return clean_name(f"{name} ({base})" if base else name)
+
+
+def profile_from_speedscope(text: str) -> Profile:
+    """Build the profile of a side from the speedscope file py-spy writes.
+
+    Each entry of a profile's ``samples`` is one sample, its frames from the
+    outermost to the innermost; the weights, which are times, are not read,
+    so the profile counts samples only. With ``--subprocesses`` every stack
+    starts with one frame per process from the launch down to the sampled
+    one: the first three are the two shells that keep the exit code and the
+    launch's own command, and are left out; each further one becomes
+    ``SUBPROCESS``. A file that is not such a document is refused with
+    ``ValueError``.
+    """
+    import json
+
+    try:
+        document = json.loads(text)
+    except ValueError as error:
+        raise ValueError(f"the speedscope file is no JSON document: {error}") from None
+    if not isinstance(document, Mapping):
+        raise ValueError("the speedscope file is not an object")
+    shared = document.get("shared")
+    frames = shared.get("frames") if isinstance(shared, Mapping) else None
+    profiles = document.get("profiles")
+    if not isinstance(frames, list) or not isinstance(profiles, list):
+        raise ValueError("the speedscope file has no frames or no profiles")
+    names = [_pyspy_frame(frame) for frame in frames]
+    stacks: Counter[Stack] = Counter()
+    for profile in profiles:
+        if not isinstance(profile, Mapping) or profile.get("type") != "sampled":
+            continue
+        samples = profile.get("samples")
+        if not isinstance(samples, list):
+            raise ValueError("a sampled profile of the speedscope file has no samples")
+        for sample in samples:
+            if not isinstance(sample, list):
+                raise ValueError("a sample of the speedscope file is not a list")
+            stack: list[str] = []
+            processes = 0
+            for index in sample:
+                if (
+                    not isinstance(index, int)
+                    or isinstance(index, bool)
+                    or not (0 <= index < len(names))
+                ):
+                    raise ValueError("a sample of the speedscope file names no frame")
+                name = names[index]
+                if name is None:
+                    processes += 1
+                    if processes > _PYSPY_LAUNCH_PROCESSES:
+                        stack.append(SUBPROCESS)
+                    continue
+                stack.append(name)
+            if stack:
+                stacks[tuple(stack)] += 1
+    leaves: Counter[tuple[str, str | None]] = Counter()
+    for found, count in stacks.items():
+        leaves[(found[-1], None)] += count
+    return Profile(instrument="pyspy", stacks=dict(stacks), leaves=dict(leaves))
 
 
 def stack_text(stack: Stack) -> str:

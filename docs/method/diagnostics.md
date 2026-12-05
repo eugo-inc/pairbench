@@ -52,6 +52,7 @@ estimated time and how to turn the step off.
 | `counters` | `perf stat` | event counts for the whole launch: instructions, cycles, branches, branch misses, cache references, cache misses, task clock, context switches, CPU migrations, page faults |
 | `stacks` | `perf record`, read back with `perf script` | sampled call stacks, native and Python frames, 99 times per second by default (`explain.sample_hz`), call graphs by frame pointer, DWARF or LBR (`explain.call_graph`) |
 | `pystacks` | a sampler that is part of pairbench | sampled call stacks, Python frames only |
+| `pyspy` | py-spy, when `explain.stack_instrument = "pyspy"` | sampled call stacks, Python frames only, of every process the side starts |
 
 Counters and stacks are taken in separate launches, because sampling disturbs the counts.
 For `stacks`, the launch's environment gets the variable that makes CPython report Python
@@ -73,6 +74,45 @@ An image side is measured inside its container, so the image must hold `perf`, a
 launch needs `perf_counters = true` in its launch settings, which gives the container the
 capability to use performance counters and nothing else. See
 [perf in an image](../guides/perf-in-an-image.md).
+
+### py-spy in place of `stacks` and `pystacks`
+
+With `explain.stack_instrument = "pyspy"` (default `"auto"`), py-spy samples the stacks of
+every side, and neither `stacks` nor `pystacks` runs. Install it with
+`pip install "pairbench[pyspy]"`. py-spy is an outside program under the MIT license.
+
+- **What it adds.** It reads the side's processes from outside, so it adds no thread to the
+  workload, and it follows every process the side starts: worker processes and an engine
+  that runs in a child process are sampled too, each level of child process under a frame
+  `[subprocess]`. It works on any command, not only one that starts with a Python
+  interpreter, as long as the first Python process starts within about two seconds: py-spy
+  waits that long at most, then stops, and the side is skipped with the reason
+  `no_python_process`. The side's command still runs to its end, so that explain launch
+  lasts as long as the command does, not about two seconds. An image whose entrypoint
+  prepares for longer first gets no stacks.
+- **What it leaves out.** Python frames only: native frames are not asked for, because on
+  Arm machines py-spy reports many of them as bare addresses, which never match between two
+  sides. A thread that py-spy finds idle is not sampled, so the shares are of time spent
+  working, as with `perf`, not of wall-clock time, as with `pystacks`. py-spy stops sampling
+  as soon as no Python process of the side is left: a side that runs Python programs one
+  after another is sampled in the first only, and the rest still runs.
+- **Permission.** py-spy starts the side as its child and reads its memory. Linux allows that
+  under the Yama setting `kernel.yama.ptrace_scope` 0 or 1; 2 needs the capability
+  `CAP_SYS_PTRACE` and 3 forbids it. On macOS py-spy runs only as root. pairbench never asks for
+  a privilege and never changes a setting: a side py-spy may not read is skipped with a loud
+  note, and `pairbench doctor` names the setting.
+- **Image sides.** A py-spy linked statically (pairbench checks; the 0.4.4 wheel for 64-bit
+  Arm Linux is) is
+  mounted read-only into the container; otherwise the image must hold `py-spy` on its `PATH`.
+  Where py-spy starts the side as its child, a container on a machine with the Yama setting
+  at 0 or 1 needed no added capability when this was tested (Docker 29.8 on Linux 6.17, with
+  every capability dropped); another engine or kernel may differ.
+- **Serving sides.** pairbench stops a server with a signal that also ends py-spy before it
+  writes its file, so in this release a serving side is not launched under py-spy: its row says
+  the side cannot be started under the instrument.
+- **Counts, not times.** py-spy writes how long each sample stands for; pairbench reads only
+  how many samples fell on each stack. Like every explain launch, the py-spy launch is
+  untimed and is never part of a comparison.
 
 ## What is made from the stacks
 

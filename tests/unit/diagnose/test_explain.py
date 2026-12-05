@@ -1687,3 +1687,154 @@ def test_a_folder_moved_away_while_it_is_removed_is_not_climbed_out_of(
             explain._remove_tree(top)
         assert caught.value.strerror == "a folder in it was moved away while it was being removed"
     assert [p.read_text(encoding="utf-8") for p in kept] == [LEFT_PERF_DATA]
+
+
+# ---------------------------------------------------------------------------
+# py-spy in place of stacks and pystacks
+# ---------------------------------------------------------------------------
+
+PYSPY_FACTS = HostFacts(
+    perf="/usr/bin/perf", paranoid=2, capabilities=0, euid=1000, pyspy="/x/py-spy", ptrace_scope=1
+)
+PYSPY_NEW = json.dumps(
+    {
+        "shared": {
+            "frames": [
+                {"name": 'process 7:"sh -c x"', "file": ""},
+                {"name": 'process 8:"python3 /srv/someone/bench.py"', "file": ""},
+                {"name": "<module>", "file": "/srv/someone/bench.py"},
+                {"name": "spin", "file": "/srv/someone/bench.py"},
+            ]
+        },
+        "profiles": [{"type": "sampled", "samples": [[0, 1, 2, 3], [0, 1, 2, 3], [0, 1, 2]]}],
+    }
+)
+PYSPY_OLD = json.dumps(
+    {
+        "shared": {
+            "frames": [
+                {"name": 'process 9:"sh -c x"', "file": ""},
+                {"name": 'process 10:"python3 bench.py"', "file": ""},
+                {"name": "<module>", "file": "bench.py"},
+            ]
+        },
+        "profiles": [{"type": "sampled", "samples": [[0, 1, 2]]}],
+    }
+)
+
+
+def _with_pyspy(experiment: Experiment) -> Experiment:
+    return dataclasses.replace(
+        experiment, explain=dataclasses.replace(experiment.explain, stack_instrument="pyspy")
+    )
+
+
+def test_with_stack_instrument_pyspy_each_side_is_sampled_by_py_spy_after_counters(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, example_results: dict[str, Any]
+) -> None:
+    session = FakeSession(
+        {
+            ("new", "counters"): writes({"perf-stat.txt": STAT}),
+            ("new", "pyspy"): writes({"pyspy.json": PYSPY_NEW}),
+            ("old", "counters"): writes({"perf-stat.txt": OLD_STAT}),
+            ("old", "pyspy"): writes({"pyspy.json": PYSPY_OLD}),
+        }
+    )
+    wire(monkeypatch, Opener(session), facts=PYSPY_FACTS)
+    made = explain.explain_run(_with_pyspy(_experiment()), _results(example_results), out=tmp_path)
+    assert session.launched == [
+        ("new", "counters"),
+        ("new", "pyspy"),
+        ("old", "counters"),
+        ("old", "pyspy"),
+    ]
+    assert session.instruments[1] == instruments.PySpy(hz=49, program="/x/py-spy")
+    assert made.instruments == (
+        _row("counters", "new", "ok", None, 0),
+        _row("pyspy", "new", "ok", None, 0),
+        _row("counters", "old", "ok", None, 0),
+        _row("pyspy", "old", "ok", None, 0),
+    )
+    assert [(s.side, s.instrument, s.samples) for s in made.stacks] == [
+        ("new", "pyspy", 3),
+        ("old", "pyspy", 1),
+    ]
+    assert made.files.folded_diff == ("profiles/new_vs_old.folded-diff.tsv",)
+    folded_new = (tmp_path / "profiles" / "new.folded").read_text(encoding="utf-8")
+    assert "<module> (bench.py);spin (bench.py) 2\n" in folded_new
+    assert "someone" not in folded_new
+    assert made.notes == ()
+    assert made.state() == DiagnosticsState(status="written")
+
+
+def test_without_py_spy_the_step_says_how_to_install_it_and_tries_no_other_sampler(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, example_results: dict[str, Any]
+) -> None:
+    session = FakeSession(
+        {
+            ("new", "counters"): writes({"perf-stat.txt": STAT}),
+            ("old", "counters"): writes({"perf-stat.txt": OLD_STAT}),
+        }
+    )
+    facts = dataclasses.replace(PYSPY_FACTS, pyspy=None)
+    wire(monkeypatch, Opener(session), facts=facts)
+    made = explain.explain_run(_with_pyspy(_experiment()), _results(example_results), out=tmp_path)
+    assert session.launched == [("new", "counters"), ("old", "counters")]
+    assert made.instruments[1] == _row("pyspy", "new", "skipped", "not_installed", None)
+    words = "py-spy is not installed: pip install 'pairbench[pyspy]'"
+    assert made.notes == (_skip_note("pyspy", "new", words), _skip_note("pyspy", "old", words))
+    assert made.stacks == ()
+
+
+def test_samples_py_spy_could_not_take_are_told_in_a_note(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, example_results: dict[str, Any]
+) -> None:
+    # The real py-spy prints its tally to its standard output, after the side's
+    # own output; its standard error here holds a tally that is not its own.
+    tally = "side output\npy-spy> Wrote speedscope file to 'x'. Samples: 38 Errors: 100\n"
+    other = "py-spy> Wrote speedscope file to 'x'. Samples: 1 Errors: 9\n"
+    session = FakeSession(
+        {
+            ("new", "counters"): writes({"perf-stat.txt": STAT}),
+            ("new", "pyspy"): writes(
+                {"pyspy.json": PYSPY_NEW, "stdout.txt": tally, "stderr.txt": other}
+            ),
+            ("old", "counters"): writes({"perf-stat.txt": OLD_STAT}),
+            ("old", "pyspy"): writes({"pyspy.json": "not json"}),
+        }
+    )
+    wire(monkeypatch, Opener(session), facts=PYSPY_FACTS)
+    made = explain.explain_run(_with_pyspy(_experiment()), _results(example_results), out=tmp_path)
+    assert made.instruments[3] == _row("pyspy", "old", "failed", "launch_failed", 0)
+    assert made.notes == (
+        Note(
+            code="pyspy_errors",
+            message="instrument pyspy could not take 100 of 138 samples for side new: the "
+            "stacks hold only those it took",
+        ),
+        _skip_note("pyspy", "old", "the launch under the instrument failed"),
+    )
+    assert [s.side for s in made.stacks] == ["new"]
+
+
+def test_a_serving_side_is_not_launched_under_py_spy(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, example_results: dict[str, Any]
+) -> None:
+    session = FakeSession(
+        {
+            ("new", "counters"): writes({"perf-stat.txt": STAT}),
+            ("old", "counters"): writes({"perf-stat.txt": OLD_STAT}),
+        }
+    )
+    wire(monkeypatch, Opener(session), facts=PYSPY_FACTS)
+    experiment = _with_pyspy(_experiment())
+    serving = tuple(
+        dataclasses.replace(s, kind="serve", spec={"launcher": "host", "argv": ["python3", "s.py"]})
+        for s in experiment.sides
+    )
+    made = explain.explain_run(
+        dataclasses.replace(experiment, sides=serving), _results(example_results), out=tmp_path
+    )
+    assert session.launched == [("new", "counters"), ("old", "counters")]
+    assert made.instruments[1] == _row("pyspy", "new", "skipped", "launcher_cannot", None)
+    assert made.instruments[3] == _row("pyspy", "old", "skipped", "launcher_cannot", None)

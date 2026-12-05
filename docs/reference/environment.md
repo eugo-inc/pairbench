@@ -356,6 +356,12 @@ Defined by pairbench.
 Set to `1` to turn the skip of the tests that build and install the wheel, when they cannot,
 into a failure.
 
+### `PAIRBENCH_REQUIRE_PYSPY`
+
+Defined by pairbench.
+Set to `1` to turn the skip of the tests that run the real py-spy (the end-to-end tests and one
+unit test), when py-spy is not installed or the system does not permit it, into a failure.
+
 ## Where the definitions come from
 
 Each "Defined by" above names the software whose own documentation or source defines the

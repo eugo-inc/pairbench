@@ -25,7 +25,7 @@ as "invoked as an external program, not bundled", with its license and source: t
 engines, `perf`, `nvidia-smi`, the GPU profilers, and the benchmark and load tools the drivers
 read.
 
-The optional extras (`plot`, `mcp`, `gpu`, `llm`, `micro`) are installed by your package
+The optional extras (`plot`, `mcp`, `gpu`, `llm`, `micro`, `pyspy`) are installed by your package
 manager from their own projects, under their own licenses, and are not bundled either.
 
 Fixtures in the repository are synthetic, or come from a real run of a public tool on a public
@@ -46,10 +46,11 @@ publish results made with it.
 
 ## Profilers
 
-pairbench can call a profiler if you have installed it yourself: a GPU profiler, or `perf` for
-counters and sampled stacks. It does not include, download or redistribute one. Your use of a
-profiler, and what you may publish from its output, is governed by the license you accepted
-with it. Read it before publishing results. Its output holds names from your code. The
+pairbench can call a profiler if you have installed it yourself: a GPU profiler, `perf` for
+counters and sampled stacks, or py-spy for sampled Python stacks. It does not include, download
+or redistribute one. The `pyspy` extra asks your package manager to install py-spy from its own
+project, under its own license (MIT). Your use of a profiler, and what you may publish from its
+output, is governed by the license you accepted with it. Read it before publishing results. Its output holds names from your code. The
 showcases here publish no output of a GPU profiler.
 
 ## Your results

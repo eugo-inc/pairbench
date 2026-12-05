@@ -1392,5 +1392,6 @@ with its registry and `oci-archive:/made/up/new.tar` with its folders.
 | `explain.sample_hz` | 99 | stack samples per second |
 | `explain.call_graph` | `"fp"` | how call graphs are collected: `"fp"`, `"dwarf"` or `"lbr"` |
 | `explain.top` | 20 | how many functions and shared objects are kept per side |
+| `explain.stack_instrument` | `"auto"` | which instrument samples stacks: `"auto"` (`perf`, or the sampler of pairbench where `perf` cannot run) or `"pyspy"` (py-spy, from `pairbench[pyspy]`) |
 | `plots.mode` | `"auto"` | `"auto"` draws the charts when the `plot` extra is installed; `"on"` refuses without it; `"off"` |
 | `plots.max_round_charts` | 12 | the most round-by-round charts that are drawn |

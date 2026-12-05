@@ -41,6 +41,10 @@ KEPT_RESULTS = "docs/figures/launch-cost/results.json"
 # The unit job's limit in minutes, long enough for every unit and mutant test to finish on the
 # slowest runner of its matrix.
 UNIT_LIMIT = "90"
+# The unit test of py-spy that runs the real py-spy: the unit job installs no py-spy, so the
+# delivery job, which installs it and requires it, runs that test.
+PYSPY_PIN = '"py-spy>=0.4.4,<0.5"'
+PYSPY_UNIT = "run: python -m pytest tests/unit/diagnose/test_pyspy.py"
 
 
 def _lines(repo_root: Path) -> list[str]:
@@ -135,3 +139,15 @@ def test_the_readme_step_checks_against_the_kept_results_only(repo_root: Path) -
 
     assert run == README_CHECK
     assert (repo_root / KEPT_RESULTS).is_file()
+
+
+def test_the_delivery_job_runs_the_unit_tests_of_py_spy_with_py_spy_required(
+    repo_root: Path,
+) -> None:
+    job = _job(repo_root, "delivery")
+    install = _step_run(job, "Install the tools that build and test the wheel")
+    step = job.index("      - name: Unit tests of py-spy")
+
+    assert any(PYSPY_PIN in command for command in install)
+    assert _value(job, "PAIRBENCH_REQUIRE_PYSPY") == ['"1"']
+    assert PYSPY_UNIT in [line.strip() for line in job[step + 1 :] if line.strip()][:3]

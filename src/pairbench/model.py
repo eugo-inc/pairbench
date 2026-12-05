@@ -437,8 +437,11 @@ ControlStatus = Literal["ok", "failed", "not_run"]
 ExplainMode = Literal["always", "auto", "off"]
 CallGraph = Literal["fp", "dwarf", "lbr"]
 PlotMode = Literal["auto", "on", "off"]
-InstrumentName = Literal["counters", "stacks", "pystacks"]
-StackInstrument = Literal["stacks", "pystacks"]
+InstrumentName = Literal["counters", "stacks", "pystacks", "pyspy"]
+StackInstrument = Literal["stacks", "pystacks", "pyspy"]
+# Which instrument samples stacks in the explain step: ``auto`` takes ``stacks``
+# and ``pystacks`` where ``stacks`` cannot run; ``pyspy`` takes py-spy for both.
+StackChoice = Literal["auto", "pyspy"]
 InstrumentStatus = Literal["ok", "skipped", "failed"]
 InstrumentReason = Literal[
     "not_installed",
@@ -450,6 +453,7 @@ InstrumentReason = Literal[
     "lock",
     "launch_failed",
     "interpreter_too_old",
+    "no_python_process",
 ]
 FindingId = Literal[
     "cores_used",
@@ -515,6 +519,7 @@ CONTROL_VIAS: Final[tuple[str, ...]] = get_args(ControlVia)
 CONTROL_STATUSES: Final[tuple[str, ...]] = get_args(ControlStatus)
 EXPLAIN_MODES: Final[tuple[str, ...]] = get_args(ExplainMode)
 CALL_GRAPHS: Final[tuple[str, ...]] = get_args(CallGraph)
+STACK_CHOICES: Final[tuple[str, ...]] = get_args(StackChoice)
 PLOT_MODES: Final[tuple[str, ...]] = get_args(PlotMode)
 INSTRUMENTS: Final[tuple[str, ...]] = get_args(InstrumentName)
 STACK_INSTRUMENTS: Final[tuple[str, ...]] = get_args(StackInstrument)
@@ -583,6 +588,21 @@ INSTRUMENT_REASON_WORDS: Final[Mapping[str, str]] = {
     "lock": "a lock could not be taken",
     "launch_failed": "the launch under the instrument failed",
     "interpreter_too_old": "the interpreter of the side is older than Python 3.8",
+    "no_python_process": (
+        "py-spy found no Python process to sample: the side runs none, its first one started "
+        "too late for py-spy, which waits about two seconds, or the system does not permit "
+        "py-spy to read the memory of its processes"
+    ),
+}
+# The words of a reason where py-spy's differ from those of perf.
+PYSPY_REASON_WORDS: Final[Mapping[str, str]] = {
+    "not_installed": "py-spy is not installed: pip install 'pairbench[pyspy]'",
+    "not_permitted": (
+        "the system does not permit py-spy to read the memory of the side's processes: "
+        "the kernel setting kernel.yama.ptrace_scope or, on macOS, a user other than root "
+        "forbids it"
+    ),
+    "not_in_image": "the image does not hold py-spy and none could be given to it",
 }
 # The explain step launches each side once under each of two instruments:
 # counters, and one of the two that sample stacks.
@@ -872,6 +892,8 @@ NOTE_EXPLAIN_SKIPPED: Final = "explain_skipped"
 NOTE_EXPLAIN_FAILED: Final = "explain_failed"
 NOTE_STACK_INSTRUMENTS_DIFFER: Final = "stack_instruments_differ"
 NOTE_STACKS_NOT_SAMPLED: Final = "stacks_not_sampled"
+# py-spy could not take some of its samples of a side.
+NOTE_PYSPY_ERRORS: Final = "pyspy_errors"
 NOTE_FINDING_LEFT_OUT: Final = "finding_left_out"
 NOTE_CHARTS_NOT_DRAWN: Final = "charts_not_drawn"
 NOTE_CHARTS_FAILED: Final = "charts_failed"
@@ -3161,7 +3183,9 @@ class ExplainSettings(_Model):
     ``mode`` is ``always``, ``auto`` (only when a primary case came out
     better or worse) or ``off``. ``sample_hz`` is the number of stack samples
     per second, ``call_graph`` how call graphs are collected, and ``top`` how
-    many functions and shared objects are kept per side.
+    many functions and shared objects are kept per side. ``stack_instrument``
+    is ``auto`` (``stacks``, or ``pystacks`` where ``stacks`` cannot run) or
+    ``pyspy`` (py-spy, an outside program, samples the stacks of every side).
     """
 
     LIMITS: ClassVar[Mapping[str, Mapping[str, Any]]] = {
@@ -3173,6 +3197,7 @@ class ExplainSettings(_Model):
     sample_hz: int = 99
     call_graph: CallGraph = "fp"
     top: int = 20
+    stack_instrument: StackChoice = "auto"
 
 
 @dataclass(frozen=True)
@@ -3914,6 +3939,7 @@ def _read_config(data: Mapping[str, Any]) -> Experiment:
         sample_hz=explain_t.take("sample_hz", _c_limited(_c_int, ExplainSettings, "sample_hz"), 99),
         call_graph=explain_t.take("call_graph", _c_enum(*CALL_GRAPHS), "fp"),
         top=explain_t.take("top", _c_limited(_c_int, ExplainSettings, "top"), 20),
+        stack_instrument=explain_t.take("stack_instrument", _c_enum(*STACK_CHOICES), "auto"),
     )
     explain_t.done()
 
@@ -4116,6 +4142,15 @@ def _experiment_to_config(exp: Experiment, *, redact: bool) -> dict[str, Any]:
             "sample_hz": exp.explain.sample_hz,
             "call_graph": exp.explain.call_graph,
             "top": exp.explain.top,
+            # Recorded only when it is not the default, so a run that does not
+            # choose py-spy keeps the recorded config and the config hash it had.
+            **_drop_unset(
+                {
+                    "stack_instrument": None
+                    if exp.explain.stack_instrument == "auto"
+                    else exp.explain.stack_instrument
+                }
+            ),
         },
         "plots": {"mode": exp.plots.mode, "max_round_charts": exp.plots.max_round_charts},
     }
@@ -4203,6 +4238,7 @@ CONFIG_KEYS: Final[tuple[str, ...]] = (
     "explain.sample_hz",
     "explain.call_graph",
     "explain.top",
+    "explain.stack_instrument",
     "plots.mode",
     "plots.max_round_charts",
 )
@@ -16194,6 +16230,8 @@ class InstrumentRun(_Model):
         if self.reason is None:
             return None
         words = INSTRUMENT_REASON_WORDS[self.reason]
+        if self.name == "pyspy":
+            words = PYSPY_REASON_WORDS.get(self.reason, words)
         return Note(
             code=NOTE_INSTRUMENT_SKIPPED,
             message=f"instrument {self.name} did not run for side {self.side}: {words}",
@@ -16466,6 +16504,7 @@ __all__ = [
     "PUBLIC_IDENTITY_LIST_KEYS",
     "PUBLIC_IDENTITY_TEXT_KEYS",
     "PYSAMPLER_MIN_PYTHON",
+    "PYSPY_REASON_WORDS",
     "P_SMALLEST_WRITTEN",
     "READINESS_GATES",
     "REASONS",
@@ -16486,6 +16525,7 @@ __all__ = [
     "SHOWN_GATES",
     "SHOWN_KINDS",
     "SIDE_NAME_PATTERN",
+    "STACK_CHOICES",
     "STACK_INSTRUMENTS",
     "STARTUP_PREFIX",
     "STRICT",

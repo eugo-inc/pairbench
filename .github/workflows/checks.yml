@@ -98,6 +98,8 @@ jobs:
     timeout-minutes: 20
     env:
       PAIRBENCH_REQUIRE_DELIVERY: "1"
+      # py-spy is installed below, so a py-spy test that skips is a failure.
+      PAIRBENCH_REQUIRE_PYSPY: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -108,9 +110,13 @@ jobs:
       - name: Install the tools that build and test the wheel
         run: |
           python -m pip install "pip==${PIP_VERSION}"
-          python -m pip install --group dev
+          python -m pip install --group dev "py-spy>=0.4.4,<0.5"
       - name: Delivery tests
         run: python -m pytest tests/e2e --ignore=tests/e2e/test_containers.py
+      - name: Unit tests of py-spy
+        # The unit job installs no py-spy, so the unit test that runs the real
+        # py-spy runs here, where py-spy is installed and its skip is a failure.
+        run: python -m pytest tests/unit/diagnose/test_pyspy.py
 
   containers:
     name: real containers (docker required)
@@ -119,6 +125,7 @@ jobs:
     env:
       PAIRBENCH_REQUIRE_ENGINE: docker
       PAIRBENCH_REQUIRE_DELIVERY: "1"
+      PAIRBENCH_REQUIRE_PYSPY: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -129,7 +136,7 @@ jobs:
       - name: Install the tools that build and test the wheel
         run: |
           python -m pip install "pip==${PIP_VERSION}"
-          python -m pip install --group dev
+          python -m pip install --group dev "py-spy>=0.4.4,<0.5"
       - name: Container tests
         run: python -m pytest tests/e2e/test_containers.py -k docker
 

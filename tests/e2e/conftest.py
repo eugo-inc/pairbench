@@ -34,6 +34,13 @@ REQUIRE_DELIVERY = os.environ.get("PAIRBENCH_REQUIRE_DELIVERY", "").strip().lowe
     "true",
     "yes",
 )
+# py-spy for the end-to-end tests of the explain step's py-spy instrument
+# (test_pyspy.py); with it set, the skip without py-spy is a failure.
+REQUIRE_PYSPY = os.environ.get("PAIRBENCH_REQUIRE_PYSPY", "").strip().lower() in (
+    "1",
+    "true",
+    "yes",
+)
 ENGINES = ("docker", "podman")
 # Variables a run of the installed command keeps from the test's environment.
 KEPT_VARIABLES = (

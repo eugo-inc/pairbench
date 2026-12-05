@@ -186,6 +186,7 @@ need:
 | `pairbench[gpu]` | reads GPU power |
 | `pairbench[llm]` | installs load tools for serving sides |
 | `pairbench[micro]` | installs a benchmark tool for the `pytest-benchmark` driver |
+| `pairbench[pyspy]` | installs py-spy, a stack sampler the explain step can use |
 
 ```
 pip install "pairbench[plot,mcp]"

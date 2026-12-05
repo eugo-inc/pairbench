@@ -11,7 +11,8 @@ for each instrument that is installed and permitted, through the session of
 ``pairbench.runner:open_explain``, the one way this package reaches a side:
 ``counters`` first, then ``stacks``, or ``pystacks`` in place of ``stacks``
 where ``stacks`` cannot run and the side's command starts with a Python
-interpreter.
+interpreter. With ``explain.stack_instrument = "pyspy"``, ``pyspy`` takes
+the place of both for every side.
 
 What can be told without a launch is skipped without one: ``perf`` is not
 installed or the system forbids it (for a side on this machine), or an image
@@ -61,6 +62,7 @@ from pairbench.model import (
     KIND_VENV,
     NOTE_EXPLAIN_SKIPPED,
     NOTE_FINDING_LEFT_OUT,
+    NOTE_PYSPY_ERRORS,
     NOTE_STACK_INSTRUMENTS_DIFFER,
     NOTE_STACKS_NOT_SAMPLED,
     REDACTED,
@@ -94,12 +96,16 @@ STACKS_CANNOT_RUN: Final = frozenset(
 )
 # Reasons found on the ``counters`` launch that hold for ``stacks`` on the same side.
 SAME_FOR_STACKS: Final = frozenset({"not_in_image", "launcher_cannot", "side_changed"})
+# Reasons found on the ``counters`` launch that hold for ``pyspy`` on the same
+# side: whether perf is in the image says nothing about py-spy.
+SAME_FOR_PYSPY: Final = frozenset({"launcher_cannot", "side_changed"})
 _ON_HOST: Final = frozenset({KIND_CMD, KIND_PYTHON, KIND_VENV, KIND_CONDA})
 # The outputs an instrument's tool opens itself and that would take the
 # umask's mode: each is made owner-only before its launch, and the tool keeps
 # that mode when it writes into it.
 _MADE_BY_THE_TOOL: Final[Mapping[str, tuple[str, ...]]] = {
     "counters": (instruments.STAT_OUTPUT,),
+    "pyspy": (instruments.PYSPY_OUTPUT, instruments.PYSPY_RC),
 }
 _NOTHING_TO_LAUNCH: Final = frozenset({KIND_FILE, KIND_ROWS})
 
@@ -394,9 +400,10 @@ def _explain_side(
 ) -> None:
     """Launch one side under ``counters`` and under one stack instrument, recording each."""
     kind_place, perf_counters = where(experiment, side)
+    use_pyspy = experiment.explain.stack_instrument == "pyspy"
     if kind_place == "none":
         step.record(_skipped("counters", side, "launcher_cannot"))
-        step.record(_skipped("stacks", side, "launcher_cannot"))
+        step.record(_skipped("pyspy" if use_pyspy else "stacks", side, "launcher_cannot"))
         return
     place: Place = kind_place
     hz, graph = experiment.explain.sample_hz, experiment.explain.call_graph
@@ -414,6 +421,13 @@ def _explain_side(
         if counters_row.status == "ok" and launched is not None:
             reading = instruments.read_counters(_read(launched.artifacts, instruments.STAT_OUTPUT))
             step.counts[side] = reading.values
+
+    if use_pyspy:
+        serving = _kind(experiment, side) == KIND_SERVE
+        _pyspy_side(
+            session, side, folder, facts, place, perf_counters, counters_row, hz, serving, step
+        )
+        return
 
     reason = instruments.skip_before_launch("stacks", place, facts, perf_counters)
     if reason is None and counters_row.reason in SAME_FOR_STACKS:
@@ -467,6 +481,73 @@ def _explain_side(
             )
             return
         step.profiles[side] = profile
+
+
+def _kind(experiment: Experiment, name: str) -> str | None:
+    """Return the kind of a side, or ``None`` for a side the experiment does not hold."""
+    try:
+        return experiment.side(name).kind
+    except Refusal:
+        return None
+
+
+def _pyspy_side(
+    session: ExplainSession,
+    side: str,
+    folder: Path,
+    facts: HostFacts,
+    place: Place,
+    perf_counters: bool,
+    counters_row: InstrumentRun,
+    hz: int,
+    serving: bool,
+    step: _Step,
+) -> None:
+    """Launch one side under ``pyspy`` and keep its stacks, or record why it did not run.
+
+    A serving side is not launched: its server is stopped with a signal that
+    ends py-spy before py-spy writes its file.
+    """
+    reason = instruments.skip_before_launch("pyspy", place, facts, perf_counters)
+    if reason is None and serving:
+        reason = "launcher_cannot"
+    if reason is None and counters_row.reason in SAME_FOR_PYSPY:
+        reason = counters_row.reason
+    if reason is not None:
+        step.record(_skipped("pyspy", side, reason))
+        return
+    spy = instruments.PySpy(hz=hz, program=facts.pyspy)
+    row, launched = _launch(session, side, spy, folder / "pyspy", place)
+    step.record(row)
+    if row.status != "ok" or launched is None:
+        return
+    try:
+        profile = folded.profile_from_speedscope(
+            _read(launched.artifacts, instruments.PYSPY_OUTPUT)
+        )
+    except ValueError:
+        step.rows[-1] = failed = InstrumentRun(
+            name="pyspy", side=side, status="failed", reason="launch_failed", rc=launched.rc
+        )
+        note = failed.note()
+        if note is not None:
+            step.notes.append(note)
+        return
+    tally = instruments.pyspy_tally(_read(launched.artifacts, api.ARTIFACT_STDOUT))
+    if tally is not None and tally[1] > 0:
+        step.heard(
+            NOTE_PYSPY_ERRORS,
+            f"instrument pyspy could not take {tally[1]} of {tally[0] + tally[1]} samples "
+            f"for side {side}: the stacks hold only those it took",
+        )
+    if not profile.stacks:
+        step.heard(
+            NOTE_STACKS_NOT_SAMPLED,
+            f"instrument pyspy took no samples for side {side}: the launch ended before the "
+            "first sample, or no Python process ran",
+        )
+        return
+    step.profiles[side] = profile
 
 
 def _write_profiles(
