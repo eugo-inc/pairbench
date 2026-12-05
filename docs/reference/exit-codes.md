@@ -53,7 +53,7 @@ results keeps the message as it is.
 ```console
 $ pairbench compare
 E_USAGE: compare needs capture files or --side NAME=file:GLOB
-pairbench: see https://eugo.io/docs/pairbench/0.4/reference/exit-codes/#e_usage
+pairbench: see https://eugo.io/docs/pairbench/0.5/reference/exit-codes/#e_usage
 ```
 
 | Text code | Exit | Scope | When |
@@ -199,7 +199,7 @@ pairbench with `kill` sees 130, as after Ctrl-C.
 ## What each text code means
 
 Each entry's address is the one a refusal prints on its second line, for example
-`pairbench: see https://eugo.io/docs/pairbench/0.4/reference/exit-codes/#e_usage`.
+`pairbench: see https://eugo.io/docs/pairbench/0.5/reference/exit-codes/#e_usage`.
 
 ### E_USAGE
 

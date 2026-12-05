@@ -354,12 +354,12 @@ def test_the_changelog_is_read_by_the_rule_and_its_newest_entry_is_this_release(
     entry = newest_entry(_real_changelog())
     assert entry is not None
     assert entry[0] == _version(pairbench.__version__)
-    assert "`pairbench.analyse` is now `pairbench.analyze`" in entry[1]
+    assert '`explain.stack_instrument = "pyspy"` samples the' in entry[1]
     assert "## " not in entry[1]
 
 
 # The real changelog with one more line in its newest entry, after the line that ends it.
-REAL_LAST_LINE = "  in 0.3.1.\n"
+REAL_LAST_LINE = "  as they are.\n"
 
 
 def _real_with(line: str) -> str:

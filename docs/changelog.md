@@ -6,6 +6,31 @@ description: "What each release of pairbench added and changed, newest first."
 
 This page lists what each release of pairbench added and changed, newest first.
 
+## 0.5.0
+
+py-spy as an opt-in stack instrument of the explain step, which follows every process a side
+starts, installed by the new extra `pairbench[pyspy]`.
+
+- **Added, py-spy in the explain step**: `explain.stack_instrument = "pyspy"` samples the
+  stacks of every side with py-spy, an outside program under the MIT license, installed by the
+  new extra `pairbench[pyspy]`. It follows the processes a side starts and starts the side
+  itself, so it needs no privilege under the common Yama setting. The instrument is named
+  `pyspy` in `diagnostics.json`; a new reason `no_python_process` and a new note
+  `pyspy_errors` say when it found nothing to sample or missed samples. `pairbench doctor`
+  reports it. The default, `"auto"`, keeps the instruments of the release before.
+- **Not sampled by py-spy**: a serving side is skipped with the reason `launcher_cannot`,
+  because the signal that stops its server ends py-spy before py-spy writes its file. Native
+  frames are not recorded. A side with no Python process still runs its command to its end,
+  so its explain launch lasts as long as the command.
+- **Checks**: end-to-end tests run py-spy through the installed command on two command sides
+  and on two image sides, and run once more when py-spy misses a side or a child process. The
+  delivery job also runs the unit test with the real py-spy. The delivery and container jobs
+  install py-spy, and `PAIRBENCH_REQUIRE_PYSPY=1` turns their skips into failures. The
+  mutation job holds eight more changes, each to a guard of the py-spy code.
+- **Unchanged**: the statistics, the verdicts, the text codes, the exit codes and the results
+  format. Only values were added to the diagnostics and config schemas, so their versions stay
+  as they are.
+
 ## 0.4.0
 
 `analyze` in place of `analyse`, the pages, docstrings, help and messages in American English,

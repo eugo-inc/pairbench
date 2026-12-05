@@ -237,7 +237,7 @@ def test_a_refused_run_reports_its_text_code_and_exit_code(tmp_path: Path) -> No
     assert ended["refusal"] == {
         "code": "E_LAUNCH_FAILED",
         "message": "side new exited with code 1",
-        "docs": "https://eugo.io/docs/pairbench/0.4/reference/exit-codes/#e_launch_failed",
+        "docs": "https://eugo.io/docs/pairbench/0.5/reference/exit-codes/#e_launch_failed",
     }
 
 
@@ -254,7 +254,7 @@ def test_a_refusal_line_keeps_a_backslash_whose_escape_names_no_character(
     assert ended["refusal"] == {
         "code": "E_LAUNCH_FAILED",
         "message": "side new\\Uffffffff\\U00110000\\qA exited",
-        "docs": "https://eugo.io/docs/pairbench/0.4/reference/exit-codes/#e_launch_failed",
+        "docs": "https://eugo.io/docs/pairbench/0.5/reference/exit-codes/#e_launch_failed",
     }
 
 
@@ -285,7 +285,7 @@ def test_a_report_row_named_like_a_refusal_after_the_refusal_leaves_it_as_it_is(
     assert ended["refusal"] == {
         "code": "E_LAUNCH_FAILED",
         "message": "side new exited with code 1",
-        "docs": "https://eugo.io/docs/pairbench/0.4/reference/exit-codes/#e_launch_failed",
+        "docs": "https://eugo.io/docs/pairbench/0.5/reference/exit-codes/#e_launch_failed",
     }
 
 
@@ -364,7 +364,7 @@ def test_a_refusal_that_reads_back_to_a_surrogate_is_answered_as_text_utf_8_enco
     assert ended["refusal"] == {
         "code": "E_LAUNCH_FAILED",
         "message": "side a\udcffb exited",
-        "docs": "https://eugo.io/docs/pairbench/0.4/reference/exit-codes/#e_launch_failed",
+        "docs": "https://eugo.io/docs/pairbench/0.5/reference/exit-codes/#e_launch_failed",
     }
 
 
