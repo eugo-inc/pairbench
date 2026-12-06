@@ -1693,8 +1693,16 @@ def test_a_folder_moved_away_while_it_is_removed_is_not_climbed_out_of(
 # py-spy in place of stacks and pystacks
 # ---------------------------------------------------------------------------
 
+# The platform is pinned: its default is the platform the tests run on, and on
+# macOS py-spy runs only as root, so these Linux facts would forbid it there.
 PYSPY_FACTS = HostFacts(
-    perf="/usr/bin/perf", paranoid=2, capabilities=0, euid=1000, pyspy="/x/py-spy", ptrace_scope=1
+    perf="/usr/bin/perf",
+    paranoid=2,
+    capabilities=0,
+    euid=1000,
+    pyspy="/x/py-spy",
+    ptrace_scope=1,
+    platform="linux",
 )
 PYSPY_NEW = json.dumps(
     {
@@ -1782,6 +1790,30 @@ def test_without_py_spy_the_step_says_how_to_install_it_and_tries_no_other_sampl
     assert session.launched == [("new", "counters"), ("old", "counters")]
     assert made.instruments[1] == _row("pyspy", "new", "skipped", "not_installed", None)
     words = "py-spy is not installed: pip install 'pairbench[pyspy]'"
+    assert made.notes == (_skip_note("pyspy", "new", words), _skip_note("pyspy", "old", words))
+    assert made.stacks == ()
+
+
+def test_on_macos_py_spy_is_not_launched_for_a_user_other_than_root(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, example_results: dict[str, Any]
+) -> None:
+    session = FakeSession(
+        {
+            ("new", "counters"): writes({"perf-stat.txt": STAT}),
+            ("old", "counters"): writes({"perf-stat.txt": OLD_STAT}),
+        }
+    )
+    facts = dataclasses.replace(PYSPY_FACTS, platform="darwin", ptrace_scope=None, euid=501)
+    wire(monkeypatch, Opener(session), facts=facts)
+    made = explain.explain_run(_with_pyspy(_experiment()), _results(example_results), out=tmp_path)
+    assert session.launched == [("new", "counters"), ("old", "counters")]
+    assert made.instruments[1] == _row("pyspy", "new", "skipped", "not_permitted", None)
+    assert made.instruments[3] == _row("pyspy", "old", "skipped", "not_permitted", None)
+    words = (
+        "the system does not permit py-spy to read the memory of the side's processes: "
+        "the kernel setting kernel.yama.ptrace_scope or, on macOS, a user other than root "
+        "forbids it"
+    )
     assert made.notes == (_skip_note("pyspy", "new", words), _skip_note("pyspy", "old", words))
     assert made.stacks == ()
 
