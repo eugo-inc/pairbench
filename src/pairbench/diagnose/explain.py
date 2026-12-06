@@ -661,10 +661,12 @@ def explain_run(experiment: Experiment, results: Results, *, out: Path) -> Diagn
     step = _Step()
     if any(s.kind in _NOTHING_TO_LAUNCH for s in results.sides if s.name in sides):
         # A run read from result files or rows plans no explain launch (and
-        # takes no lock for one): every row says the side cannot be started.
+        # takes no lock for one): every row says the side cannot be started,
+        # under the stack instrument the config names.
+        stack = "pyspy" if experiment.explain.stack_instrument == "pyspy" else "stacks"
         for side in sides:
             step.record(_skipped("counters", side, "launcher_cannot"))
-            step.record(_skipped("stacks", side, "launcher_cannot"))
+            step.record(_skipped(stack, side, "launcher_cannot"))
         made = Diagnostics(
             run=run,
             instruments=tuple(step.rows),

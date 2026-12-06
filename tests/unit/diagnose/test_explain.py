@@ -858,6 +858,29 @@ def test_a_run_read_from_files_or_rows_launches_nothing(
     assert _files(tmp_path) == ["diagnostics.json"]
 
 
+@pytest.mark.parametrize("kind", ["file", "rows"])
+def test_with_py_spy_a_run_read_from_files_or_rows_names_py_spy_in_its_rows(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, example_results: dict[str, Any], kind: str
+) -> None:
+    opener = Opener(FakeSession({}))
+    wire(monkeypatch, opener)
+    made = explain.explain_run(
+        _with_pyspy(_experiment()), _results(example_results, kind), out=tmp_path
+    )
+    assert opener.calls == []
+    assert made.instruments == (
+        _row("counters", "new", "skipped", "launcher_cannot", None),
+        _row("pyspy", "new", "skipped", "launcher_cannot", None),
+        _row("counters", "old", "skipped", "launcher_cannot", None),
+        _row("pyspy", "old", "skipped", "launcher_cannot", None),
+    )
+    assert made.notes[1] == _skip_note(
+        "pyspy", "new", "the side cannot be started under the instrument"
+    )
+    assert made.state() == DiagnosticsState(status="skipped", reason="no_instrument")
+    assert _files(tmp_path) == ["diagnostics.json"]
+
+
 def test_the_resource_rows_and_findings_need_no_launch(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, example_results: dict[str, Any]
 ) -> None:
