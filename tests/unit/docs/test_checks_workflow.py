@@ -45,6 +45,20 @@ UNIT_LIMIT = "90"
 # delivery job, which installs it and requires it, runs that test.
 PYSPY_PIN = '"py-spy>=0.4.4,<0.5"'
 PYSPY_UNIT = "run: python -m pytest tests/unit/diagnose/test_pyspy.py"
+# The step of the delivery job that installs the wheel with the extra that installs py-spy,
+# and the lines of it that install it, run doctor without py-spy on its PATH and read its
+# report of py-spy.
+PYSPY_EXTRA_STEP = "The wheel with the pyspy extra"
+PYSPY_EXTRA = "pyspy"
+PYSPY_EXTRA_INSTALL = (
+    '"$RUNNER_TEMP/extra/bin/python" -m pip install '
+    '"$(ls "$RUNNER_TEMP"/wheel/pairbench-*.whl)[pyspy]"'
+)
+PYSPY_EXTRA_DOCTOR = (
+    'PATH=/usr/bin:/bin "$RUNNER_TEMP/extra/bin/pairbench" doctor --json '
+    '> "$RUNNER_TEMP/doctor.json"'
+)
+PYSPY_EXTRA_REPORT = '["instruments"]["pyspy"]'
 
 
 def _lines(repo_root: Path) -> list[str]:
@@ -151,3 +165,17 @@ def test_the_delivery_job_runs_the_unit_tests_of_py_spy_with_py_spy_required(
     assert any(PYSPY_PIN in command for command in install)
     assert _value(job, "PAIRBENCH_REQUIRE_PYSPY") == ['"1"']
     assert PYSPY_UNIT in [line.strip() for line in job[step + 1 :] if line.strip()][:3]
+
+
+def test_the_delivery_job_installs_the_wheel_with_the_pyspy_extra_and_doctor_finds_py_spy(
+    repo_root: Path,
+) -> None:
+    project = tomllib.loads((repo_root / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    run = _step_run(_job(repo_root, "delivery"), PYSPY_EXTRA_STEP)
+
+    # The extra the step installs is the package's, and the pin the jobs install py-spy with
+    # is the pin of that extra.
+    assert project["optional-dependencies"][PYSPY_EXTRA] == [PYSPY_PIN.strip('"')]
+    assert PYSPY_EXTRA_INSTALL in run
+    assert PYSPY_EXTRA_DOCTOR in run
+    assert any(PYSPY_EXTRA_REPORT in command and '!= "ok"' in command for command in run)

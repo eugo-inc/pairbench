@@ -28,8 +28,8 @@ starts, installed by the new extra `pairbench[pyspy]`.
   install py-spy, and `PAIRBENCH_REQUIRE_PYSPY=1` turns their skips into failures. The
   mutation job holds eight more changes, each to a guard of the py-spy code.
 - **Unchanged**: the statistics, the verdicts, the text codes, the exit codes and the results
-  format. Only values were added to the diagnostics and config schemas, so their versions stay
-  as they are.
+  format. The config schema gained only an optional field, `explain.stack_instrument`, and the
+  diagnostics schema only new values, so the versions of both stay as they are.
 
 ## 0.4.0
 

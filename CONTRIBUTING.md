@@ -264,18 +264,59 @@ Releases are made from `main` and tagged `v` and the version, such as `v0.5.0`.
 
 A release is one commit on `main`, with a subject such as `chore(release): 0.5.0`, that:
 
-1. sets the version in `pyproject.toml`, in `TOOL_VERSION` in `src/pairbench/model.py` and in
-   `CITATION.cff`;
+1. sets the version in `pyproject.toml`, in `TOOL_VERSION` in `src/pairbench/model.py`, in
+   `CITATION.cff`, and twice in `test_the_version_is_the_static_version_of_the_package` in
+   `tests/unit/contracts/test_public_api.py`;
 2. adds the release's entry at the top of `docs/changelog.md`, under `## ` and the version.
    The changelog check reads the newest entry as the release of the package version, and a
-   text code is added only in a minor or a major release;
+   text code is added only in a minor or a major release. In
+   `tests/unit/contracts/test_code_stability.py`, the phrase that
+   `test_the_changelog_is_read_by_the_rule_and_its_newest_entry_is_this_release` looks for
+   becomes a phrase of the new entry, and `REAL_LAST_LINE` the entry's last line;
 3. for a new minor or major version, moves the documentation folder, such as `0.5/`, in the
    addresses the pages and the tests write: the address a refusal prints names the folder of
    the minor version installed.
 
-The tag is made on that commit and pushed after `main`. Pushing the tag uploads nothing.
-The upload to PyPI runs when a GitHub release of the tag is published with the wheel, the
-sdist and `SHA256SUMS.txt` attached: the publish workflow builds both files again from the
-tag and uploads them only when they are the attached files, byte for byte. The site of the
-release is built with `--published`, as [the site of a release](#the-site-of-a-release)
-says.
+Steps 1 and 2 apply to every release, a patch release included: without the edits of the
+tests the checks fail.
+
+The publish workflow does not wait for the checks, so a release is published only after the
+checks have passed on its commit:
+
+1. Push the release commit to `main`. The push starts a run of the checks workflow on that
+   commit.
+2. Wait until that run has ended with every job passed, the macOS job included; the run takes
+   about 45 minutes. `gh run list` gives the run of the commit, `gh run watch` waits for it
+   and exits 0 only when it passed, and `gh run view RUN` lists its jobs:
+
+   ```
+   gh run list --workflow checks --commit "$(git rev-parse HEAD)" \
+     --json databaseId,status,conclusion
+   gh run watch RUN --exit-status
+   ```
+
+   When a job fails, fix it with a commit on `main`, and wait for the run of that commit. A
+   commit whose run failed or has not ended is never tagged or released.
+3. Make the tag on the commit whose run passed and push it. Pushing the tag uploads nothing.
+4. Build the wheel and the sdist as the publish workflow builds them, so the files match its
+   build byte for byte: in a fresh clone of the tag, with Python 3.12, install the versions
+   that the step "Install the pinned build backend" of `.github/workflows/publish.yml` pins,
+   with the options it gives `pip`, and run
+
+   ```
+   python -m build --no-isolation --outdir dist .
+   cd dist && sha256sum -- pairbench-*.whl pairbench-*.tar.gz > SHA256SUMS.txt
+   ```
+
+   `SHA256SUMS.txt` holds a line for each file: its sum, two spaces and the bare file name, as
+   `sha256sum` writes it. The publish workflow checks it with `sha256sum --check --strict`.
+   The `build` group of `pyproject.toml` pins no version, and a build in an isolated
+   environment takes the newest backend, so either can make other bytes, and the upload then
+   stops.
+5. Publish a GitHub release of the tag with the wheel, the sdist and `SHA256SUMS.txt`
+   attached. The upload to PyPI runs when the release is published: the publish workflow
+   builds both files again from the tag and uploads them only when they are the attached
+   files, byte for byte. A release marked as a prerelease is never uploaded.
+
+The site of the release is built with `--published`, as
+[the site of a release](#the-site-of-a-release) says.

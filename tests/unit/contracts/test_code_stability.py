@@ -359,7 +359,7 @@ def test_the_changelog_is_read_by_the_rule_and_its_newest_entry_is_this_release(
 
 
 # The real changelog with one more line in its newest entry, after the line that ends it.
-REAL_LAST_LINE = "  as they are.\n"
+REAL_LAST_LINE = "  diagnostics schema only new values, so the versions of both stay as they are.\n"
 
 
 def _real_with(line: str) -> str:

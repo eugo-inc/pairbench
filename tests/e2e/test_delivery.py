@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import shlex
+import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -118,11 +119,35 @@ def test_the_installed_command_is_the_wheel_not_the_source_tree(
     assert Path(done.stdout.strip()).resolve().is_relative_to(installed.venv.resolve())
 
 
-def test_the_installed_command_prints_its_version(installed: Installed, work: Path) -> None:
+def test_the_installed_command_prints_the_version_of_its_package(
+    installed: Installed, work: Path
+) -> None:
+    import subprocess
+
+    # The version of the installed distribution, as its metadata gives it, and
+    # the version of the tree the wheel was built from: the command prints the
+    # one version both name.
+    metadata = subprocess.run(
+        [
+            str(installed.python),
+            "-c",
+            "import importlib.metadata; print(importlib.metadata.version('pairbench'))",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+        cwd=work,
+        env=installed.environment(),
+    )
+    assert metadata.returncode == 0, metadata.stderr
+    pyproject = Path(__file__).resolve().parents[2] / "pyproject.toml"
+    built = tomllib.loads(pyproject.read_text(encoding="utf-8"))["project"]["version"]
+    assert metadata.stdout == f"{built}\n"
+
     done = installed.run("--version", cwd=work)
 
     assert done.code == 0
-    assert done.out.startswith("pairbench ")
+    assert done.out == f"pairbench {built}\n"
     assert done.err == ""
 
 

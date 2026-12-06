@@ -117,6 +117,16 @@ jobs:
         # The unit job installs no py-spy, so the unit test that runs the real
         # py-spy runs here, where py-spy is installed and its skip is a failure.
         run: python -m pytest tests/unit/diagnose/test_pyspy.py
+      # A user gets py-spy from the extra: the wheel is installed with it into a
+      # fresh environment, and doctor, with no folder of py-spy on its PATH,
+      # must find py-spy beside the environment's interpreter and report it ok.
+      - name: The wheel with the pyspy extra
+        run: |
+          python -m build --wheel --no-isolation --outdir "$RUNNER_TEMP/wheel" .
+          python -m venv "$RUNNER_TEMP/extra"
+          "$RUNNER_TEMP/extra/bin/python" -m pip install "$(ls "$RUNNER_TEMP"/wheel/pairbench-*.whl)[pyspy]"
+          PATH=/usr/bin:/bin "$RUNNER_TEMP/extra/bin/pairbench" doctor --json > "$RUNNER_TEMP/doctor.json"
+          python -c 'import json, sys; r = json.load(open(sys.argv[1]))["instruments"]["pyspy"]; print(r); sys.exit(r["status"] != "ok")' "$RUNNER_TEMP/doctor.json"
 
   containers:
     name: real containers (docker required)

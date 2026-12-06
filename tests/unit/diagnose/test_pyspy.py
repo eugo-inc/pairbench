@@ -432,6 +432,41 @@ def test_the_doctor_names_the_yama_setting_that_forbids_py_spy(
     }
 
 
+# The facts are given with the platform "darwin", so the macOS branch of the
+# report is tested on every system, not only on a macOS runner.
+@pytest.mark.parametrize(
+    ("euid", "status", "summary", "detail"),
+    [
+        (
+            501,
+            "unavailable",
+            "py-spy is installed, but on macOS py-spy runs only as root",
+            {"user": "root"},
+        ),
+        (
+            0,
+            "ok",
+            "py-spy is installed and may read the processes it starts; the explain step uses it "
+            "only when explain.stack_instrument is pyspy",
+            {},
+        ),
+    ],
+)
+def test_on_macos_the_doctor_says_py_spy_runs_only_as_root(
+    monkeypatch: pytest.MonkeyPatch,
+    euid: int,
+    status: str,
+    summary: str,
+    detail: dict[str, str],
+) -> None:
+    facts = HostFacts(perf=None, pyspy="/x/py-spy", euid=euid, platform="darwin")
+    monkeypatch.setattr(instruments, "host_facts", lambda environ=None: facts)
+    report = instruments.doctor_reports({"PATH": ""})["pyspy"]
+    assert report.status == status
+    assert report.summary == summary
+    assert report.detail == detail
+
+
 # ---------------------------------------------------------------------------
 # How a launch went
 # ---------------------------------------------------------------------------
