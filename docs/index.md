@@ -9,6 +9,8 @@ difference between two sides of a benchmark is real or noise. It answers that fo
 on one machine: it runs each side in paired, alternating rounds beside an identical twin,
 measures the noise from the twins, and gives every case a verdict.
 
+<a href="https://m8ven.ai/mcp/eugo-inc/pairbench?s=docs" rel="noopener"><img src="https://m8ven.ai/badge/mcp/eugo-inc/pairbench" alt="M8ven Score" height="20" /></a>
+
 A difference is called real only when it is wider than the measured noise and an exact sign
 test, corrected for testing several cases, says it is not luck.
 

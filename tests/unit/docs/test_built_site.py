@@ -154,6 +154,9 @@ HEADING_ID = re.compile(r'<h[2-6]\b[^>]*\bid="([^"]+)"')
 NOT_CLAIMED_TYPES = frozenset({"FAQPage", "Question", "Answer", "Review", "AggregateRating"})
 NOT_CLAIMED_KEYS = frozenset({"aggregateRating", "review", "reviews", "mainEntity"})
 FETCHED = re.compile(r"<(script|link|img|iframe|source)\b[^>]*\b(src|href)=\"(https?:)?//", re.I)
+# The one thing the site loads from another host: the M8ven score badge on the home page, named in full (the owner's
+# choice). Any other remote script, style, image, frame or source still fails the test below.
+REMOTE_BADGE = 'src="https://m8ven.ai/badge/mcp/eugo-inc/pairbench"'
 
 
 def tracked(repo: Path) -> list[str]:
@@ -691,8 +694,8 @@ def test_nothing_on_the_site_is_fetched_from_another_host(built: Path) -> None:
     for path in built.rglob("*.html"):
         text = path.read_text(encoding="utf-8")
         for match in FETCHED.finditer(text):
-            tag = match.group(0)
-            if 'rel="canonical"' in tag or 'rel="sitemap"' in tag:
+            tag = text[match.start() : text.index(">", match.start()) + 1]
+            if 'rel="canonical"' in tag or 'rel="sitemap"' in tag or REMOTE_BADGE in tag:
                 continue
             found.append(f"{path.relative_to(built)}: {tag}")
 

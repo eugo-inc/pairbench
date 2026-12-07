@@ -2764,6 +2764,11 @@ def check_site(dist: Path, address: Address) -> list[str]:
     return problems
 
 
+# The one image the site loads from another host: the M8ven score badge on the home page, named in full (the owner's
+# choice). Anything else fetched from another host is still refused.
+REMOTE_IMAGES = frozenset({"https://m8ven.ai/badge/mcp/eugo-inc/pairbench"})
+
+
 def _check_ref(
     dist: Path,
     address: Address,
@@ -2782,6 +2787,8 @@ def _check_ref(
     if parts.scheme not in ("http", "https"):
         return f"an address of another kind: {ref}"
     if f"{parts.scheme}://{parts.netloc}" != address.site:
+        if tag == "img" and full in REMOTE_IMAGES:
+            return None
         if fetched or tag not in ("a", "md"):
             return f"fetches from another host: {ref}"
         return None

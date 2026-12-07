@@ -377,6 +377,22 @@ def test_every_page_names_the_share_image_by_its_address_size_and_alt_text(
     assert ("twitter:card", "summary_large_image") in shown
 
 
+def test_only_the_named_score_badge_may_be_an_image_from_another_host(
+    docs_site: ModuleType, tmp_path: Path, address: object
+) -> None:
+    (badge,) = docs_site.REMOTE_IMAGES
+    page = GOOD_PAGE.replace(
+        "</head>",
+        f'</head><img src="{badge}" alt="M8ven Score"><img src="https://m8ven.ai/badge/mcp/other" alt="x">'
+        f'<script src="{badge}"></script>',
+    )
+
+    assert check(docs_site, tmp_path, address, page) == [
+        "latest/a/index.html: fetches from another host: https://m8ven.ai/badge/mcp/other",
+        f"latest/a/index.html: fetches from another host: {badge}",
+    ]
+
+
 def test_a_share_image_that_is_not_in_the_site_or_is_on_another_host_is_a_problem(
     docs_site: ModuleType, repo_root: Path, tmp_path: Path, address: object
 ) -> None:
