@@ -2,7 +2,7 @@
 
 <div align="center">
 
-<a href="https://pypi.org/project/pairbench/"><img alt="PyPI version" src="https://img.shields.io/pypi/v/pairbench?label=pypi&color=6a5cff&labelColor=160f3d"></a> <a href="https://github.com/eugo-inc/pairbench/blob/main/pyproject.toml"><img alt="Python versions" src="https://img.shields.io/pypi/pyversions/pairbench?label=python&color=1a74c4&labelColor=160f3d"></a> <a href="https://github.com/eugo-inc/pairbench/blob/main/LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-55566b?labelColor=160f3d"></a> <a href="https://eugo.io/docs/pairbench/latest/"><img alt="Documentation" src="https://img.shields.io/badge/docs-latest-6a5cff?labelColor=160f3d"></a>
+<a href="https://pypi.org/project/pairbench/"><img alt="PyPI version" src="https://img.shields.io/pypi/v/pairbench?label=pypi&color=6a5cff&labelColor=160f3d"></a> <a href="https://github.com/eugo-inc/pairbench/blob/main/pyproject.toml"><img alt="Python versions" src="https://img.shields.io/pypi/pyversions/pairbench?label=python&color=1a74c4&labelColor=160f3d"></a> <a href="https://github.com/eugo-inc/pairbench/blob/main/LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-55566b?labelColor=160f3d"></a> <a href="https://eugo.io/docs/pairbench/latest/"><img alt="Documentation" src="https://img.shields.io/badge/docs-latest-6a5cff?labelColor=160f3d"></a> <a href="https://m8ven.ai/mcp/eugo-inc-pairbench-p7xkdn?s=readme"><img alt="M8ven Score" src="https://m8ven.ai/badge/mcp/eugo-inc-pairbench-p7xkdn?v=da8ba2e476da89389853bd14737e37ec"></a>
 
 **Is one side really faster than another on this workload, on this machine, or is the difference noise?**
 
