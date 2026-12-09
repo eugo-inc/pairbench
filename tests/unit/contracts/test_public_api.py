@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import dataclasses
 import inspect
+import json
 import sys
 import tomllib
 import types
@@ -174,9 +175,35 @@ def test_the_names_the_package_exports() -> None:
 
 def test_the_version_is_the_static_version_of_the_package() -> None:
     project = tomllib.loads((REPO / "pyproject.toml").read_text(encoding="utf-8"))["project"]
-    assert project["version"] == "0.5.0"
-    assert pairbench.__version__ == "0.5.0"
+    assert project["version"] == "0.5.1"
+    assert pairbench.__version__ == "0.5.1"
     assert "dynamic" not in project
+
+
+# The name of the tool server in the official MCP Registry, and the line by which the registry
+# checks that the package on PyPI belongs to it.
+REGISTRY_NAME = "io.github.eugo-inc/pairbench"
+REGISTRY_LINE = "<!-- mcp-name: io.github.eugo-inc/pairbench -->\n"
+
+
+def test_the_registry_entry_names_this_release_and_the_package_description_names_it() -> None:
+    server = json.loads((REPO / "server.json").read_text(encoding="utf-8"))
+    (package,) = server["packages"]
+    assert server["name"] == REGISTRY_NAME
+    assert server["version"] == "0.5.1"
+    assert package["version"] == "0.5.1"
+    assert package["registryType"] == "pypi"
+    assert package["identifier"] == "pairbench"
+    assert package["transport"] == {"type": "stdio"}
+    assert package["runtimeArguments"] == [
+        {"type": "named", "name": "--with", "value": "pairbench[mcp]"}
+    ]
+    assert package["packageArguments"] == [{"type": "positional", "value": "mcp"}]
+    project = tomllib.loads((REPO / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    assert project["readme"] == "README.md"
+    for name in ("README.md", "docs/readme/README.in.md"):
+        text = (REPO / name).read_text(encoding="utf-8")
+        assert text.count(REGISTRY_LINE) == 1, name
 
 
 # ---------------------------------------------------------------------------

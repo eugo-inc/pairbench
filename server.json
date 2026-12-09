@@ -1,0 +1,25 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.eugo-inc/pairbench",
+  "title": "pairbench",
+  "description": "Tells real benchmark differences from noise: paired runs, a measured noise floor, exact p-values.",
+  "repository": {
+    "url": "https://github.com/eugo-inc/pairbench",
+    "source": "github",
+    "id": "1466863496"
+  },
+  "websiteUrl": "https://eugo.io/docs/pairbench/latest/",
+  "version": "0.5.1",
+  "packages": [
+    {
+      "registryType": "pypi",
+      "registryBaseUrl": "https://pypi.org",
+      "identifier": "pairbench",
+      "version": "0.5.1",
+      "runtimeHint": "uvx",
+      "runtimeArguments": [{ "type": "named", "name": "--with", "value": "pairbench[mcp]" }],
+      "packageArguments": [{ "type": "positional", "value": "mcp" }],
+      "transport": { "type": "stdio" }
+    }
+  ]
+}

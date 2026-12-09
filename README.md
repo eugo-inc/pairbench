@@ -354,6 +354,8 @@ A client that reads an MCP settings file starts the tool server with:
 {"mcpServers": {"pairbench": {"command": "pairbench", "args": ["mcp"]}}}
 ```
 
+<!-- mcp-name: io.github.eugo-inc/pairbench -->
+
 ## How it relates to other tools
 
 Most of these pieces exist in other tools. pairbench combines paired alternating rounds, a

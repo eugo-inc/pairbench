@@ -354,12 +354,12 @@ def test_the_changelog_is_read_by_the_rule_and_its_newest_entry_is_this_release(
     entry = newest_entry(_real_changelog())
     assert entry is not None
     assert entry[0] == _version(pairbench.__version__)
-    assert '`explain.stack_instrument = "pyspy"` samples the' in entry[1]
+    assert '`uvx --with "pairbench[mcp]" pairbench==0.5.1 mcp`' in entry[1]
     assert "## " not in entry[1]
 
 
 # The real changelog with one more line in its newest entry, after the line that ends it.
-REAL_LAST_LINE = "  diagnostics schema only new values, so the versions of both stay as they are.\n"
+REAL_LAST_LINE = "  command line and every schema are as in 0.5.0.\n"
 
 
 def _real_with(line: str) -> str:

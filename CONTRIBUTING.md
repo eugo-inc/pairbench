@@ -265,7 +265,9 @@ Releases are made from `main` and tagged `v` and the version, such as `v0.5.0`.
 A release is one commit on `main`, with a subject such as `chore(release): 0.5.0`, that:
 
 1. sets the version in `pyproject.toml`, in `TOOL_VERSION` in `src/pairbench/model.py`, in
-   `CITATION.cff`, and twice in `test_the_version_is_the_static_version_of_the_package` in
+   `CITATION.cff`, twice in `server.json`, the entry of the official MCP Registry, and twice
+   each in `test_the_version_is_the_static_version_of_the_package` and
+   `test_the_registry_entry_names_this_release_and_the_package_description_names_it` in
    `tests/unit/contracts/test_public_api.py`;
 2. adds the release's entry at the top of `docs/changelog.md`, under `## ` and the version.
    The changelog check reads the newest entry as the release of the package version, and a
@@ -317,6 +319,19 @@ checks have passed on its commit:
    attached. The upload to PyPI runs when the release is published: the publish workflow
    builds both files again from the tag and uploads them only when they are the attached
    files, byte for byte. A release marked as a prerelease is never uploaded.
+6. Once the release is on PyPI, publish `server.json` to the official MCP Registry with
+   `mcp-publisher`, from a checkout of the tag. The registry checks the package description
+   on PyPI for the line `mcp-name: io.github.eugo-inc/pairbench`, so this step comes after the
+   upload. The name is in the namespace of the `eugo-inc` organization, which the registry
+   grants only to an owner of the organization signed in with a personal access token that
+   may read its members (a classic token with the `read:org` scope, or a fine-grained token
+   with read access to the organization's members), not through the browser sign-in of
+   `mcp-publisher login github`:
+
+   ```
+   mcp-publisher login github --token TOKEN
+   mcp-publisher publish
+   ```
 
 The site of the release is built with `--published`, as
 [the site of a release](#the-site-of-a-release) says.

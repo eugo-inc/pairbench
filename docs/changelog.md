@@ -6,6 +6,29 @@ description: "What each release of pairbench added and changed, newest first."
 
 This page lists what each release of pairbench added and changed, newest first.
 
+## 0.5.1
+
+The tool server ready for the official MCP Registry, under the name
+`io.github.eugo-inc/pairbench`, and the py-spy row of a run read from files or rows named as
+the instrument it is.
+
+- **Added, the MCP Registry entry**: `server.json` at the root of the repository describes the
+  tool server for the registry: the package `pairbench` on PyPI at this version, started over
+  standard input and output as `pairbench mcp` with the `mcp` extra, which a client runs as
+  `uvx --with "pairbench[mcp]" pairbench==0.5.1 mcp`. The package description on PyPI carries
+  the line by which the registry checks that the package belongs to that name.
+- **Fixed, the py-spy row of files and rows**: with `explain.stack_instrument = "pyspy"`, a run
+  whose sides are read from result files or rows named the skipped stack row of each side
+  `stacks`. It is now named `pyspy`, as for any other side the explain step cannot start; the
+  reason stays `launcher_cannot` and nothing is launched.
+- **Checks**: the py-spy tests name the platform they expect, so they pass on macOS too; the
+  delivery test of `--version` checks the exact version; the delivery job installs the built
+  wheel with the `pyspy` extra and requires `pairbench doctor` to report py-spy ok.
+- **Documentation**: the contributing guide publishes a release only after the checks of its
+  commit have passed, and then its entry in the MCP Registry.
+- **Unchanged in 0.5.1**: the statistics, the verdicts, the text codes, the exit codes, the
+  command line and every schema are as in 0.5.0.
+
 ## 0.5.0
 
 py-spy as an opt-in stack instrument of the explain step, which follows every process a side
