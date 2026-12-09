@@ -154,8 +154,9 @@ HEADING_ID = re.compile(r'<h[2-6]\b[^>]*\bid="([^"]+)"')
 NOT_CLAIMED_TYPES = frozenset({"FAQPage", "Question", "Answer", "Review", "AggregateRating"})
 NOT_CLAIMED_KEYS = frozenset({"aggregateRating", "review", "reviews", "mainEntity"})
 FETCHED = re.compile(r"<(script|link|img|iframe|source)\b[^>]*\b(src|href)=\"(https?:)?//", re.I)
-# The one thing the site loads from another host: the M8ven score badge on the home page, named in full (the owner's
-# choice). Any other remote script, style, image, frame or source still fails the test below.
+# The one thing the site loads from another host: the M8ven score badge on the home page,
+# named in full (the owner's choice). Any other remote script, style, image, frame or source
+# still fails the test below.
 REMOTE_BADGE = 'src="https://m8ven.ai/badge/mcp/eugo-inc/pairbench"'
 
 

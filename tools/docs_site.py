@@ -2764,8 +2764,8 @@ def check_site(dist: Path, address: Address) -> list[str]:
     return problems
 
 
-# The one image the site loads from another host: the M8ven score badge on the home page, named in full (the owner's
-# choice). Anything else fetched from another host is still refused.
+# The one image the site loads from another host: the M8ven score badge on the home page,
+# named in full (the owner's choice). Anything else fetched from another host is still refused.
 REMOTE_IMAGES = frozenset({"https://m8ven.ai/badge/mcp/eugo-inc/pairbench"})
 
 

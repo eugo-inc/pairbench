@@ -383,7 +383,8 @@ def test_only_the_named_score_badge_may_be_an_image_from_another_host(
     (badge,) = docs_site.REMOTE_IMAGES
     page = GOOD_PAGE.replace(
         "</head>",
-        f'</head><img src="{badge}" alt="M8ven Score"><img src="https://m8ven.ai/badge/mcp/other" alt="x">'
+        f'</head><img src="{badge}" alt="M8ven Score">'
+        '<img src="https://m8ven.ai/badge/mcp/other" alt="x">'
         f'<script src="{badge}"></script>',
     )
 
