@@ -1,12 +1,16 @@
 <h1 align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="https://github.com/eugo-inc/pairbench/raw/main/docs/readme/banner-dark.svg"><img alt="pairbench: tells real benchmark differences from noise, with the verdicts FASTER, SLOWER, TIE, UNRESOLVED and NO VERDICT" src="https://github.com/eugo-inc/pairbench/raw/main/docs/readme/banner-light.svg" width="100%"></picture></h1>
 
+pairbench is a command-line tool and Python package that says whether one side is really
+faster than another on a workload, or whether the difference is noise. Documentation:
+[https://eugo.io/docs/pairbench/latest/](https://eugo.io/docs/pairbench/latest/)
+
 <div align="center">
 
 <a href="https://pypi.org/project/pairbench/"><img alt="PyPI version" src="https://img.shields.io/pypi/v/pairbench?label=pypi&color=6a5cff&labelColor=160f3d"></a> <a href="https://github.com/eugo-inc/pairbench/blob/main/pyproject.toml"><img alt="Python versions" src="https://img.shields.io/pypi/pyversions/pairbench?label=python&color=1a74c4&labelColor=160f3d"></a> <a href="https://github.com/eugo-inc/pairbench/blob/main/LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-55566b?labelColor=160f3d"></a> <a href="https://eugo.io/docs/pairbench/latest/"><img alt="Documentation" src="https://img.shields.io/badge/docs-latest-6a5cff?labelColor=160f3d"></a> <a href="https://m8ven.ai/mcp/eugo-inc-pairbench-p7xkdn?s=readme"><img alt="M8ven Score" src="https://m8ven.ai/badge/mcp/eugo-inc-pairbench-p7xkdn?v=da8ba2e476da89389853bd14737e37ec"></a> <a href="https://glama.ai/mcp/servers/eugo-inc/pairbench"><img alt="eugo-inc/pairbench MCP server" src="https://glama.ai/mcp/servers/eugo-inc/pairbench/badges/score.svg" height="20"></a>
 
 **Is one side really faster than another on this workload, on this machine, or is the difference noise?**
 
-**[Documentation](https://eugo.io/docs/pairbench/latest/)** · [Quick start](https://eugo.io/docs/pairbench/latest/quickstart/) · [How it decides](#how-it-decides) · [For AI agents](#for-ai-agents) · [Showcases](#showcases)
+**[Documentation](https://eugo.io/docs/pairbench/latest/)** · [Quick start](https://eugo.io/docs/pairbench/latest/quickstart/) · [How it decides](#how-it-decides) · [FAQ](https://eugo.io/docs/pairbench/latest/faq/) · [Examples](#showcases) · [For AI agents](#for-ai-agents) · [Status and help](#status-roadmap-and-help)
 
 </div>
 
@@ -156,6 +160,15 @@ value). A missing figure stops the command with exit code 7 and lists every miss
 
 ## Install and quick start
 
+### Requirements
+
+- Python 3.11 or newer, on Linux or macOS; Windows is not supported.
+- Nothing else for command and Python environment sides: the core uses only the standard
+  library.
+- Docker or Podman, which you install yourself, for container image and serving sides.
+- The benchmark tool a driver reads, and `perf` for counters, only when a run uses them; the
+  [install page](https://eugo.io/docs/pairbench/latest/install/) lists every external program.
+
 ```
 pip install pairbench
 pairbench doctor
@@ -198,6 +211,9 @@ Container images run under docker or podman, which you install yourself; the
 </details>
 
 ## How it decides
+
+How a verdict is reached, step by step; the [FAQ](https://eugo.io/docs/pairbench/latest/faq/) answers the questions people ask
+most, such as why a case reads `UNRESOLVED` or `NO VERDICT`.
 
 <p align="center">
   <picture>
@@ -325,7 +341,8 @@ download or redistribute any of them. See
 
 ## Showcases
 
-Each showcase is a folder with a config, a one-command `run.sh`, images pinned by digest and
+Worked examples you can run, also on the [showcases page](https://eugo.io/docs/pairbench/latest/showcases/) of the documentation
+site. Each showcase is a folder with a config, a one-command `run.sh`, images pinned by digest and
 its workload. No approved result is published for any of them yet.
 
 | Showcase | Compares |
@@ -406,6 +423,24 @@ alpha of 5 percent.
   the repository may hold and how to add a driver or a showcase.
 - [SECURITY.md](https://github.com/eugo-inc/pairbench/blob/main/SECURITY.md) says how to report
   a vulnerability privately.
+
+### Status, roadmap and help
+
+- **Status: beta.** The package is marked `Development Status :: 4 - Beta`, and its releases
+  are numbered 0.x. A release can still change the command line or the Python names; the
+  [changelog](https://eugo.io/docs/pairbench/latest/changelog/) lists every change and marks the breaking ones, and a change to
+  the meaning of a results document comes with a new schema version.
+- **Roadmap.** No roadmap is published. The [changelog](https://eugo.io/docs/pairbench/latest/changelog/) says what each release
+  added, [Limits](#limits) lists what pairbench does not do today, and a request for a feature
+  goes to [GitHub Issues](https://github.com/eugo-inc/pairbench/issues).
+- **Questions and help.** The [documentation](https://eugo.io/docs/pairbench/latest/) and its [FAQ](https://eugo.io/docs/pairbench/latest/faq/) answer the common
+  questions, and `pairbench doctor` says what your machine supports. Ask a question or report
+  a problem in [GitHub Issues](https://github.com/eugo-inc/pairbench/issues); report a
+  vulnerability privately as [SECURITY.md](https://github.com/eugo-inc/pairbench/blob/main/SECURITY.md)
+  says.
+- **Website.** The documentation site, <https://eugo.io/docs/pairbench/latest/>, with a
+  [quick start](https://eugo.io/docs/pairbench/latest/quickstart/) and the [showcases](https://eugo.io/docs/pairbench/latest/showcases/), comparisons you can run
+  with one command each. There is no hosted playground: pairbench measures your own machine.
 
 <br>
 
