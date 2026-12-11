@@ -32,20 +32,23 @@ TEMPLATE = "docs/readme/README.in.md"
 README = "README.md"
 EXIT_OK = 0
 
-# The thirteen sections of the outline, in order, after the title.
+# The fifteen sections of the outline, in order, after the title.
 SECTIONS = (
     "The headline command",
     "Four problems it solves",
     "Install and quick start",
-    "How it decides",
+    "How it works",
+    "FAQ",
     "What a run tells you besides the verdict",
     "Why pairbench is not written in native code",
     "The tools it launches and reads",
-    "Showcases",
+    "Examples",
     "For AI agents",
+    "Documentation",
     "How it relates to other tools",
     "Limits",
     "Cite, license, contributing, security",
+    "Questions, help and links",
 )
 NATIVE = "Why pairbench is not written in native code"
 # The six points of the section on native code, in order, each by words it holds.

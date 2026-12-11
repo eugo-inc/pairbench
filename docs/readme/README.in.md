@@ -1,8 +1,8 @@
-<h1 align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="https://github.com/eugo-inc/pairbench/raw/main/docs/readme/banner-dark.svg"><img alt="pairbench: tells real benchmark differences from noise, with the verdicts FASTER, SLOWER, TIE, UNRESOLVED and NO VERDICT" src="https://github.com/eugo-inc/pairbench/raw/main/docs/readme/banner-light.svg" width="100%"></picture></h1>
+<h1 align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="https://github.com/eugo-inc/pairbench/raw/main/docs/readme/banner-dark.svg"><img alt="pairbench is a benchmark tool that tells real differences from noise, with the verdicts FASTER, SLOWER, TIE, UNRESOLVED and NO VERDICT" src="https://github.com/eugo-inc/pairbench/raw/main/docs/readme/banner-light.svg" width="100%"></picture></h1>
 
-pairbench is a command-line tool and Python package that says whether one side is really
-faster than another on a workload, or whether the difference is noise. Documentation:
-[https://eugo.io/docs/pairbench/latest/](https://eugo.io/docs/pairbench/latest/)
+pairbench is a command-line tool and Python package that benchmarks two sides of a workload and says whether the difference between them is real or noise, then profiles each side untimed.
+
+Documentation and website: [https://eugo.io/docs/pairbench/latest/](https://eugo.io/docs/pairbench/latest/) · Package: [pairbench on PyPI](https://pypi.org/project/pairbench/) · Questions: [GitHub Issues](https://github.com/eugo-inc/pairbench/issues)
 
 <div align="center">
 
@@ -10,7 +10,7 @@ faster than another on a workload, or whether the difference is noise. Documenta
 
 **Is one side really faster than another on this workload, on this machine, or is the difference noise?**
 
-**[Documentation](https://eugo.io/docs/pairbench/latest/)** · [Quick start](https://eugo.io/docs/pairbench/latest/quickstart/) · [How it decides](#how-it-decides) · [FAQ](https://eugo.io/docs/pairbench/latest/faq/) · [Examples](#showcases) · [For AI agents](#for-ai-agents) · [Status and help](#status-roadmap-and-help)
+**[Website and documentation](https://eugo.io/docs/pairbench/latest/)** · [Quick start](https://eugo.io/docs/pairbench/latest/quickstart/) · [How it works](#how-it-works) · [FAQ](#faq) · [Examples](#examples) · [Documentation](#documentation) · [For AI agents](#for-ai-agents) · [Questions and help](#questions-help-and-links)
 
 </div>
 
@@ -210,10 +210,9 @@ Container images run under docker or podman, which you install yourself; the
 
 </details>
 
-## How it decides
+## How it works
 
-How a verdict is reached, step by step; the [FAQ](https://eugo.io/docs/pairbench/latest/faq/) answers the questions people ask
-most, such as why a case reads `UNRESOLVED` or `NO VERDICT`.
+How a run reaches a verdict, step by step: paired, alternating rounds, a twin of every side for the noise floor, an exact sign test, a positive control, and then untimed profiling. The [FAQ](#faq) below answers the questions people ask most, such as why a case reads `UNRESOLVED` or `NO VERDICT`.
 
 <p align="center">
   <picture>
@@ -239,6 +238,8 @@ most, such as why a case reads `UNRESOLVED` or `NO VERDICT`.
 6. A verdict needs a gap wider than the sum of both noise floors and a significant
    direction; a tie needs the opposite, and everything else says why it has no verdict
    ([verdicts](https://eugo.io/docs/pairbench/latest/method/verdicts/)).
+7. One more entry in every round, the positive control, runs the baseline's workload twice in one start and must read as twice the value; if it does not, every comparison of the run gets `NO VERDICT` ([positive control](https://eugo.io/docs/pairbench/latest/method/positive-control/)).
+8. After the measured rounds, each side is launched again under instruments, untimed, for resource figures, counters and sampled stacks; these findings describe a difference and never name a cause ([diagnostics](https://eugo.io/docs/pairbench/latest/method/diagnostics/)).
 
 The rule `strict`, for a case where lower is better:
 
@@ -258,6 +259,30 @@ no twin, reads `NO VERDICT` with its reason.
 </p>
 
 <p align="center"><i>The verdict chart of the run in the recording, made-up values, as the <code>plot</code> extra draws it: a verdict needs the dot outside the band and a significant direction.</i></p>
+
+## FAQ
+
+Short answers from the [FAQ page](https://eugo.io/docs/pairbench/latest/faq/) of the documentation, which has more.
+
+### Why so many launches?
+
+Each round launches every side and its twin, plus the positive control: for two sides that is five launches per round, and 16 rounds by default. The twins measure the noise in the same run, and the control checks the instrument; without them a verdict would rest on an assumption. The plan prints the launches and the estimated time before anything runs.
+
+### Why did I get UNRESOLVED?
+
+Either the gap is outside the noise but the direction is not significant (`not_significant`), and more rounds may decide it; or the direction is significant but the gap is inside the noise (`inside_noise`), and a quieter machine, pinning with `--cpus`, or a workload with less variation may decide it; or a downgrade applied, `order_unbalanced` or `sensitive_to_disturbed_rounds`. See [verdicts](https://eugo.io/docs/pairbench/latest/method/verdicts/).
+
+### Why NO VERDICT?
+
+The comparison could not be graded, and `reason` says why: too few rounds, no twin, a value of zero, a failed positive control and others. See [the reasons](https://eugo.io/docs/pairbench/latest/method/verdicts/#reasons-for-no-verdict).
+
+### Can I run on a shared or busy machine?
+
+Yes. Under the default `warn` mode a busy machine widens the noise floor instead of voiding the run, and the results say the machine was busy. Pin with `--cpus`, take a lock with `--lock` if others agree to use it, or wait with `--wait-quiet`. See [shared machines](https://eugo.io/docs/pairbench/latest/method/shared-machines/).
+
+### Is there a config file that is read by default?
+
+No. A config file launches containers and commands, so only `--config` or `PAIRBENCH_CONFIG` loads one. Treat a config from someone else as code.
 
 ## What a run tells you besides the verdict
 
@@ -339,11 +364,9 @@ yourself, can be called for counters, sampled stacks and profiles; pairbench doe
 download or redistribute any of them. See
 [THIRD_PARTY_NOTICES.md](https://github.com/eugo-inc/pairbench/blob/main/THIRD_PARTY_NOTICES.md).
 
-## Showcases
+## Examples
 
-Worked examples you can run, also on the [showcases page](https://eugo.io/docs/pairbench/latest/showcases/) of the documentation
-site. Each showcase is a folder with a config, a one-command `run.sh`, images pinned by digest and
-its workload. No approved result is published for any of them yet.
+Worked examples you can run, called showcases, in the [showcases folder](https://github.com/eugo-inc/pairbench/tree/main/showcases) of the repository and on the [showcases page](https://eugo.io/docs/pairbench/latest/showcases/) of the documentation site. Each showcase is a folder with a config, a one-command `run.sh`, images pinned by digest and its workload. No approved result is published for any of them yet.
 
 | Showcase | Compares |
 |---|---|
@@ -354,6 +377,8 @@ its workload. No approved result is published for any of them yet.
 | [inference-server-versions](https://github.com/eugo-inc/pairbench/blob/main/showcases/inference-server-versions/README.md) | two versions of an inference server |
 | [gpu-kernel](https://github.com/eugo-inc/pairbench/blob/main/showcases/gpu-kernel/README.md) | a GPU kernel in two CUDA development images |
 | [vendor-container-vs-pip](https://github.com/eugo-inc/pairbench/blob/main/showcases/vendor-container-vs-pip/README.md) | a vendor framework container against a pip install |
+
+For a first run, the [quick start](https://eugo.io/docs/pairbench/latest/quickstart/) walks through a workload, the plan, the run and the verdict, and the [driver guides](https://eugo.io/docs/pairbench/latest/guides/) show how pairbench reads each benchmark tool.
 
 ## For AI agents
 
@@ -372,6 +397,21 @@ A client that reads an MCP settings file starts the tool server with:
 ```
 
 <!-- mcp-name: io.github.eugo-inc/pairbench -->
+
+## Documentation
+
+The full documentation is at [https://eugo.io/docs/pairbench/latest/](https://eugo.io/docs/pairbench/latest/).
+
+| Page | What it holds |
+|---|---|
+| [Install](https://eugo.io/docs/pairbench/latest/install/) | pip on Linux or macOS with Python 3.11 or newer, and the optional extras |
+| [Quick start](https://eugo.io/docs/pairbench/latest/quickstart/) | a first comparison step by step: a workload, the plan, the run and the verdict |
+| [Concepts](https://eugo.io/docs/pairbench/latest/concepts/) | the terms used on every page: side, baseline, twin, round, case, noise floor, verdict |
+| [Method](https://eugo.io/docs/pairbench/latest/method/) | the chain behind every verdict: paired rounds, the noise floor, the sign test, the correction and the rule |
+| [Guides](https://eugo.io/docs/pairbench/latest/guides/) | one guide per driver: what it reads and its default primary cases |
+| [Reference](https://eugo.io/docs/pairbench/latest/reference/) | every command, flag, config key, exit code, text code, results field and public Python name |
+| [FAQ](https://eugo.io/docs/pairbench/latest/faq/) | short answers about launches, UNRESOLVED and NO VERDICT, busy machines and more |
+| [Changelog](https://eugo.io/docs/pairbench/latest/changelog/) | what each release added and changed |
 
 ## How it relates to other tools
 
@@ -424,7 +464,7 @@ alpha of 5 percent.
 - [SECURITY.md](https://github.com/eugo-inc/pairbench/blob/main/SECURITY.md) says how to report
   a vulnerability privately.
 
-### Status, roadmap and help
+### Status and roadmap
 
 - **Status: beta.** The package is marked `Development Status :: 4 - Beta`, and its releases
   are numbered 0.x. A release can still change the command line or the Python names; the
@@ -433,14 +473,13 @@ alpha of 5 percent.
 - **Roadmap.** No roadmap is published. The [changelog](https://eugo.io/docs/pairbench/latest/changelog/) says what each release
   added, [Limits](#limits) lists what pairbench does not do today, and a request for a feature
   goes to [GitHub Issues](https://github.com/eugo-inc/pairbench/issues).
-- **Questions and help.** The [documentation](https://eugo.io/docs/pairbench/latest/) and its [FAQ](https://eugo.io/docs/pairbench/latest/faq/) answer the common
-  questions, and `pairbench doctor` says what your machine supports. Ask a question or report
-  a problem in [GitHub Issues](https://github.com/eugo-inc/pairbench/issues); report a
-  vulnerability privately as [SECURITY.md](https://github.com/eugo-inc/pairbench/blob/main/SECURITY.md)
-  says.
-- **Website.** The documentation site, <https://eugo.io/docs/pairbench/latest/>, with a
-  [quick start](https://eugo.io/docs/pairbench/latest/quickstart/) and the [showcases](https://eugo.io/docs/pairbench/latest/showcases/), comparisons you can run
-  with one command each. There is no hosted playground: pairbench measures your own machine.
+## Questions, help and links
+
+- **Ask a question or talk about pairbench:** open an issue in [GitHub Issues](https://github.com/eugo-inc/pairbench/issues). It is the place for questions, ideas and problems; the project has no forum or chat room.
+- **Help:** the [documentation](https://eugo.io/docs/pairbench/latest/) and its [FAQ](https://eugo.io/docs/pairbench/latest/faq/) answer the common questions, and `pairbench doctor` says what your machine supports.
+- **Security:** report a vulnerability privately, as [SECURITY.md](https://github.com/eugo-inc/pairbench/blob/main/SECURITY.md) says.
+- **Website:** the documentation site, [https://eugo.io/docs/pairbench/latest/](https://eugo.io/docs/pairbench/latest/), with a [quick start](https://eugo.io/docs/pairbench/latest/quickstart/) and the [showcases](https://eugo.io/docs/pairbench/latest/showcases/), comparisons you can run with one command each. There is no hosted playground or live demo: pairbench measures your own machine, and the recording at the top shows a session.
+- **Package:** [pairbench on PyPI](https://pypi.org/project/pairbench/).
 
 <br>
 
