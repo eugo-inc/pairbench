@@ -270,18 +270,20 @@ def render(results: Mapping[Cell, Tally], experiments: int, seed: int) -> str:
         "",
         "# How often does the default rule give a wrong verdict?",
         "",
-        "The tables below answer it from simulated experiments: for each number of rounds,",
-        "cases and noise, they show how often the default rule, `strict`, gives each outcome",
-        "when two sides have no true difference and when they have one. This page is written",
+        # One line per paragraph: the page is also published as plain text, where a browser
+        # shows every newline as a line break.
+        "The tables below answer it from simulated experiments: for each number of rounds, "
+        "cases and noise, they show how often the default rule, `strict`, gives each outcome "
+        "when two sides have no true difference and when they have one. This page is written "
         "by `tools/error_rates.py`.",
         "",
     ]
     flagged = over_alpha(results)
     if flagged:
         lines += [
-            "> **The default rule is not frozen.** With no true difference, the share of",
-            "> experiments with at least one FASTER or SLOWER verdict exceeds the rule's",
-            f"> alpha of {STRICT.alpha} in {len(flagged)} setting"
+            "> **The default rule is not frozen.** With no true difference, the share of "
+            "experiments with at least one FASTER or SLOWER verdict exceeds the rule's "
+            f"alpha of {STRICT.alpha} in {len(flagged)} setting"
             f"{'s' if len(flagged) != 1 else ''}:",
         ]
         for cell in flagged:
@@ -292,44 +294,44 @@ def render(results: Mapping[Cell, Tally], experiments: int, seed: int) -> str:
             )
         lines.append("")
     lines += [
-        "The same run writes the counts behind every share to a data file in the",
-        "package, which the plan of a serving experiment and the report of a serving",
+        "The same run writes the counts behind every share to a data file in the "
+        "package, which the plan of a serving experiment and the report of a serving "
         "run read to say how often their round count catches a real difference.",
         "",
         "## How the experiments are made",
         "",
-        "Each experiment has two sides, `new` and `old`, and a twin of each. The four",
-        "entries run in the order of the `rotate-reverse` schedule, and every entry",
-        "gives one value per case in every round. The values are graded by the code",
+        "Each experiment has two sides, `new` and `old`, and a twin of each. The four "
+        "entries run in the order of the `rotate-reverse` schedule, and every entry "
+        "gives one value per case in every round. The values are graded by the code "
         "an analysis uses, under the default rule, with the twins as the noise floors.",
         "",
         f"* Seed: `{seed}`. The same seed and count give the same page.",
         f"* Simulated experiments per setting: {experiments}.",
         "* Rounds: " + ", ".join(str(r) for r in ROUNDS) + ".",
         "* Primary cases: " + ", ".join(str(c) for c in CASES) + ", one floor group.",
-        "* Noise: " + ", ".join(_percent(n) for n in NOISE) + " percent: the logarithm of",
-        "  every value has that standard deviation.",
-        "* True difference: none, or one, two and four times the noise. `new` and its",
-        "  twin are slower than `old` by the factor `1 + k * noise`.",
+        "* Noise: "
+        + ", ".join(_percent(n) for n in NOISE)
+        + " percent: the logarithm of every value has that standard deviation.",
+        "* True difference: none, or one, two and four times the noise. `new` and its "
+        "twin are slower than `old` by the factor `1 + k * noise`.",
         "",
         "Two noise models:",
         "",
-        "1. **Independent noise.** Each value is a base value times independent",
-        "   log-normal noise.",
-        "2. **Shared drift.** The same, with one more log-normal term shared by every",
-        "   launch of a round, whose logarithm has a standard deviation of",
-        f"   {DRIFT_FACTOR:g} times the noise. Pairing the launches of a round removes it.",
+        "1. **Independent noise.** Each value is a base value times independent log-normal noise.",
+        "2. **Shared drift.** The same, with one more log-normal term shared by every "
+        "launch of a round, whose logarithm has a standard deviation of "
+        f"{DRIFT_FACTOR:g} times the noise. Pairing the launches of a round removes it.",
         "",
         "## Reading the table",
         "",
-        "The outcome columns give the share of all primary comparisons, in percent.",
-        "`new` is the slower side, so `worse` (SLOWER) is the right direction and",
-        "`better` (FASTER) the wrong one. The last column gives the share of",
-        "experiments in which at least one comparison was FASTER or SLOWER. With no",
-        "true difference that is the false-verdict rate of an experiment as a whole,",
+        "The outcome columns give the share of all primary comparisons, in percent. "
+        "`new` is the slower side, so `worse` (SLOWER) is the right direction and "
+        "`better` (FASTER) the wrong one. The last column gives the share of "
+        "experiments in which at least one comparison was FASTER or SLOWER. With no "
+        "true difference that is the false-verdict rate of an experiment as a whole, "
         f"held against the rule's alpha of {STRICT.alpha}.",
         "",
-        "With 10 cases, 8 rounds are fewer than the rule needs to give any verdict,",
+        "With 10 cases, 8 rounds are fewer than the rule needs to give any verdict, "
         "so those settings read NO VERDICT (`too_few_rounds`).",
     ]
     for model in MODELS:

@@ -139,7 +139,8 @@ ANY_CASE = "A name matches in any case: `http_proxy` counts as `HTTP_PROXY`."
 UPPER_KEY = re.compile(r"^[A-Z][A-Z0-9_]+$")
 TEXT_CODE = re.compile(r"^E_[A-Z0-9_]+$")
 HEADING = re.compile(r"^### `([^`]+)`\s*$")
-DEFINED_BY = re.compile(r"^Defined by (.+?)\.\s*$")
+# The first sentence of the paragraph under a heading; the page keeps each paragraph on one line.
+DEFINED_BY = re.compile(r"^Defined by (.+?)\.(?:\s|$)")
 
 
 # ---------------------------------------------------------------------------
