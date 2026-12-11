@@ -4,9 +4,7 @@ description: "The default rule, strict: when a case reads FASTER, SLOWER, TIE, U
 
 # What does each verdict mean?
 
-A case is FASTER or SLOWER when its change is wider than the noise bar and its corrected
-p-value is below 0.05, TIE when neither holds, UNRESOLVED when only one holds, and NO VERDICT,
-with the reason, when it cannot be graded.
+A case is FASTER or SLOWER when its change is wider than the noise bar and its corrected p-value is below 0.05, TIE when neither holds, UNRESOLVED when only one holds, and NO VERDICT, with the reason, when it cannot be graded.
 
 ## The quantities
 
@@ -22,11 +20,9 @@ For case `c`, subject `S` and baseline `B`, over the pairs `i`:
 | `bar` | the subject's floor plus the baseline's floor (see [noise floor](noise-floor.md)) |
 | `p` | the exact [sign test](sign-test.md), [corrected](multiple-comparisons.md) for the family |
 
-`p` is compared with 0.05 in exact arithmetic: Holm's correction runs on the exact fractions
-of the sign tests, and 0.05 is exactly 1/20, so rounding never turns whether `p` passes (see [exact arithmetic for the verdict](multiple-comparisons.md#exact-arithmetic-for-the-verdict)).
+`p` is compared with 0.05 in exact arithmetic: Holm's correction runs on the exact fractions of the sign tests, and 0.05 is exactly 1/20, so rounding never turns whether `p` passes (see [exact arithmetic for the verdict](multiple-comparisons.md#exact-arithmetic-for-the-verdict)).
 
-Every value must be positive. A value of zero or less recorded for a case on a side, in any
-round, gives that case `NO VERDICT (nonpositive_value)`.
+Every value must be positive. A value of zero or less recorded for a case on a side, in any round, gives that case `NO VERDICT (nonpositive_value)`.
 
 ## The default rule, `strict`
 
@@ -39,13 +35,9 @@ round, gives that case `NO VERDICT (nonpositive_value)`.
 | outside the bar and `p >= 0.05` | UNRESOLVED | `unresolved` | `not_significant` |
 | cannot be graded | NO VERDICT | `no_verdict` | one of the reasons below |
 
-The same evidence is required for a win, a loss and a tie: a difference needs a gap wider
-than the bar and a significant direction, and a tie needs a gap inside the bar and no
-significant direction. A direction that is significant but inside the bar is never a TIE.
+The same evidence is required for a win, a loss and a tie: a difference needs a gap wider than the bar and a significant direction, and a tie needs a gap inside the bar and no significant direction. A direction that is significant but inside the bar is never a TIE.
 
-FASTER and SLOWER are the words for cases of kind `time`; other cases read BETTER and WORSE.
-A case whose `better` is `none`, such as every resource case under `res/`, reads LOWER or
-HIGHER with the outcomes `lower` and `higher`, and is always secondary.
+FASTER and SLOWER are the words for cases of kind `time`; other cases read BETTER and WORSE. A case whose `better` is `none`, such as every resource case under `res/`, reads LOWER or HIGHER with the outcomes `lower` and `higher`, and is always secondary.
 
 Programs read `outcome` and `reason`, never the display word.
 
@@ -74,42 +66,25 @@ Setting rounds aside can only downgrade. It never produces or upgrades a verdict
 | `one_sided_floor` | only one side has a twin |
 | `zero_floor` | a floor of exactly zero on either side; every case in that group is affected |
 
-When several apply, `reasons` lists all of them and `reason` is the first in the order of the
-table. Two more reasons are reserved and are not produced by this release: `side_failed`
-and `more_than_one_node`.
+When several apply, `reasons` lists all of them and `reason` is the first in the order of the table. Two more reasons are reserved and are not produced by this release: `side_failed` and `more_than_one_node`.
 
 ## Exit codes
 
-The outcome of a comparison changes the exit code only when asked. `--fail-on OUTCOME`,
-repeated for more than one, makes the exit code 1 when any primary case has one of the named
-outcomes: `better`, `worse`, `unresolved` or `no_verdict`. `--fail-on worse` is the check for
-a slowdown; `--fail-on worse --fail-on unresolved` also fails when the run could not decide.
-Secondary cases never change the exit code. See [exit codes](../reference/exit-codes.md).
+The outcome of a comparison changes the exit code only when asked. `--fail-on OUTCOME`, repeated for more than one, makes the exit code 1 when any primary case has one of the named outcomes: `better`, `worse`, `unresolved` or `no_verdict`. `--fail-on worse` is the check for a slowdown; `--fail-on worse --fail-on unresolved` also fails when the run could not decide. Secondary cases never change the exit code. See [exit codes](../reference/exit-codes.md).
 
 ## Other rules
 
-The package ships one named rule. The Python API accepts any `Rule`: another scale
-(`percent`), floor scope, bar, alpha, inclusive or exclusive comparisons, tie handling, a
-fixed minimum round count, or grading on the uncorrected p-value (see
-[multiple comparisons](multiple-comparisons.md#what-the-family-is)). The results always
-record every field of the rule used, so a reader can see which rule gave a verdict.
+The package ships one named rule. The Python API accepts any `Rule`: another scale (`percent`), floor scope, bar, alpha, inclusive or exclusive comparisons, tie handling, a fixed minimum round count, or grading on the uncorrected p-value (see [multiple comparisons](multiple-comparisons.md#what-the-family-is)). The results always record every field of the rule used, so a reader can see which rule gave a verdict.
 
 ## How to report a verdict
 
-Say the outcome with its evidence, and name the machine and the run. A sentence that holds
-all of it (made-up numbers):
+Say the outcome with its evidence, and name the machine and the run. A sentence that holds all of it (made-up numbers):
 
-> On a 16-core x86-64 workstation, `new` was faster than `old` on `matmul`: 1.26x, outside a
-> noise bar of ±1.8%, in 15 of 16 paired rounds (p = 0.0010, corrected for testing 2 cases
-> at once). Machine state: quiet.
+> On a 16-core x86-64 workstation, `new` was faster than `old` on `matmul`: 1.26x, outside a noise bar of ±1.8%, in 15 of 16 paired rounds (p = 0.0010, corrected for testing 2 cases at once). Machine state: quiet.
 
 - **FASTER or SLOWER**: give the ratio, the bar, the p-value and the round count.
-- **TIE**: say "no difference larger than the noise of ±X% was found", never "the same
-  speed".
-- **UNRESOLVED**: give the reason in plain words and the ratio as a measurement, never as a
-  win or a loss. A gap outside the noise that is not significant may become a verdict with
-  more rounds; a significant gap inside the noise needs a quieter machine.
+- **TIE**: say "no difference larger than the noise of ±X% was found", never "the same speed".
+- **UNRESOLVED**: give the reason in plain words and the ratio as a measurement, never as a win or a loss. A gap outside the noise that is not significant may become a verdict with more rounds; a significant gap inside the noise needs a quieter machine.
 - **NO VERDICT**: give the reason and do not compare the medians.
 
-See the [reporting checklist](reporting-checklist.md) for what a published comparison should
-state.
+See the [reporting checklist](reporting-checklist.md) for what a published comparison should state.

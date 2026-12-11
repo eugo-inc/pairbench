@@ -4,9 +4,7 @@ description: "The lines driver reads values the workload prints itself, to time 
 
 # Compare values your workload prints
 
-Print one `::pairbench::` line per value from the workload and pass `--driver lines`: each line
-becomes a case. Use it to time the work alone, without the start of the process, or to compare
-any number the workload computes.
+Print one `::pairbench::` line per value from the workload and pass `--driver lines`: each line becomes a case. Use it to time the work alone, without the start of the process, or to compare any number the workload computes.
 
 ## The line
 
@@ -27,10 +25,7 @@ The line starts with `::pairbench::`; the rest is one JSON object.
 
 Every other line of the output is ignored.
 
-A launch is refused as unreadable (`E_LAUNCH_FAILED`) when it prints no such line at all, a
-line whose JSON does not parse or is no object, a key other than the four above, the same
-case twice, or a value that is not a finite number. A misspelled key is refused rather than
-ignored, because a misspelled `better` would turn a verdict around.
+A launch is refused as unreadable (`E_LAUNCH_FAILED`) when it prints no such line at all, a line whose JSON does not parse or is no object, a key other than the four above, the same case twice, or a value that is not a finite number. A misspelled key is refused rather than ignored, because a misspelled `better` would turn a verdict around.
 
 ## Example
 
@@ -52,15 +47,10 @@ print("::pairbench::", json.dumps({"case": "squares", "value": elapsed}))
 pairbench run --side new=python:python3.14 --side old=python:python3.13 --driver lines -- python bench.py
 ```
 
-The loop over `PAIRBENCH_WORK_FACTOR` lets the
-[positive control](../method/positive-control.md) ask the workload to double its work with
-`controls.positive_via = "factor"`.
+The loop over `PAIRBENCH_WORK_FACTOR` lets the [positive control](../method/positive-control.md) ask the workload to double its work with `controls.positive_via = "factor"`.
 
 ## Cases
 
-Every printed case, all primary by default, except cases whose `better` is `none`, which are
-always secondary. Choose others with `cases.primary`. When no case is primary, a loud note
-(`no_case_primary`) says so as soon as the cases are known: the run tests no case, and no
-`--fail-on` outcome can match.
+Every printed case, all primary by default, except cases whose `better` is `none`, which are always secondary. Choose others with `cases.primary`. When no case is primary, a loud note (`no_case_primary`) says so as soon as the cases are known: the run tests no case, and no `--fail-on` outcome can match.
 
 For a file side, the driver reads each file as the standard output of one launch.

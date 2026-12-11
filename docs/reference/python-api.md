@@ -4,8 +4,7 @@ description: "The Python API: the functions that plan, run, analyze, render and 
 
 # Use pairbench from Python
 
-Everything the command line does is available from Python. `import pairbench` imports no
-sub-package; the public names load on first use.
+Everything the command line does is available from Python. `import pairbench` imports no sub-package; the public names load on first use.
 
 ## Functions
 
@@ -33,42 +32,19 @@ def fill(template: str | Path, results: Results | Mapping[str, Results]) -> str
 
 - `plan` lays out the order of every launch and launches nothing.
 - `run` runs an experiment and returns its capture.
-- `analyze` analyzes one capture, or pools several of the same experiment. Refusals are
-  raised as `pairbench.errors.Refusal`, which carries the text code and the exit code.
-- `check_pool` runs the checks that pooling the captures in one analysis makes, and returns
-  what they refuse instead of raising it. See [checking a pool](#checking-a-pool).
-- `check_matching_pool` runs the pool checks of a read in the matching mode of the text
-  format and returns every refusal; `refuse_matching_pool` raises the first. See
-  [checking a pool of a matching read](#checking-a-pool-of-a-matching-read).
-- `load_capture` reads the captures in a file, one per run it holds, with the reader named or
-  the one that recognizes the file. `strict=False` reads it with the
-  [lenient mode](text-format.md#lenient-reading) of the text reader: a value that is not a
-  finite number is a missing cell, which the capture notes as `value_not_finite`, one note per
-  cell, and which `analyze` leaves unpaired while it grades the rest. Another reader is refused
-  with `E_USAGE`.
-- `read_text_matching` reads inputs of the text format in the
-  [matching mode](text-format.md#matching-reading): every row it keeps, with its run, its pass
-  order and its line, and the counts of what it could not read. See
-  [reading text in the matching mode](#reading-text-in-the-matching-mode).
-- `render` renders a results document. With `diagnostics`, the terminal and markdown reports
-  add the findings and the page adds the diagnostics; with `folder`, the page embeds the
-  chart and flame-graph files found there.
-- `explain` runs the [explain step](../method/diagnostics.md) and writes its files under
-  `out`.
-- `draw` draws the charts into `out` and returns their paths; without the `plot` extra it
-  returns an empty list.
-- `fill` reads `template` as a file when it is a `Path` and as the template text when it is a
-  `str`.
+- `analyze` analyzes one capture, or pools several of the same experiment. Refusals are raised as `pairbench.errors.Refusal`, which carries the text code and the exit code.
+- `check_pool` runs the checks that pooling the captures in one analysis makes, and returns what they refuse instead of raising it. See [checking a pool](#checking-a-pool).
+- `check_matching_pool` runs the pool checks of a read in the matching mode of the text format and returns every refusal; `refuse_matching_pool` raises the first. See [checking a pool of a matching read](#checking-a-pool-of-a-matching-read).
+- `load_capture` reads the captures in a file, one per run it holds, with the reader named or the one that recognizes the file. `strict=False` reads it with the [lenient mode](text-format.md#lenient-reading) of the text reader: a value that is not a finite number is a missing cell, which the capture notes as `value_not_finite`, one note per cell, and which `analyze` leaves unpaired while it grades the rest. Another reader is refused with `E_USAGE`.
+- `read_text_matching` reads inputs of the text format in the [matching mode](text-format.md#matching-reading): every row it keeps, with its run, its pass order and its line, and the counts of what it could not read. See [reading text in the matching mode](#reading-text-in-the-matching-mode).
+- `render` renders a results document. With `diagnostics`, the terminal and markdown reports add the findings and the page adds the diagnostics; with `folder`, the page embeds the chart and flame-graph files found there.
+- `explain` runs the [explain step](../method/diagnostics.md) and writes its files under `out`.
+- `draw` draws the charts into `out` and returns their paths; without the `plot` extra it returns an empty list.
+- `fill` reads `template` as a file when it is a `Path` and as the template text when it is a `str`.
 
 ## Checking a pool
 
-`check_pool(captures)` runs the pool checks of `analyze` on their own, with the same code, and
-returns a list of `pairbench.errors.Refusal`, each with its `code`, `exit_code`, `scope`,
-`message` and `detail`. It raises none of them and prints nothing. An empty list says the
-captures pool. The list holds every refusal found, in the order the analysis meets them. Its
-first entry is the refusal `analyze` raises for the same captures in the same order when each
-capture is complete or `allow_incomplete=True` is given; otherwise `analyze` refuses an
-incomplete capture with `E_CAPTURE_INCOMPLETE` once the first three checks below pass:
+`check_pool(captures)` runs the pool checks of `analyze` on their own, with the same code, and returns a list of `pairbench.errors.Refusal`, each with its `code`, `exit_code`, `scope`, `message` and `detail`. It raises none of them and prints nothing. An empty list says the captures pool. The list holds every refusal found, in the order the analysis meets them. Its first entry is the refusal `analyze` raises for the same captures in the same order when each capture is complete or `allow_incomplete=True` is given; otherwise `analyze` refuses an incomplete capture with `E_CAPTURE_INCOMPLETE` once the first three checks below pass:
 
 | Text code | What the check found |
 |---|---|
@@ -81,16 +57,7 @@ incomplete capture with `E_CAPTURE_INCOMPLETE` once the first three checks below
 | `E_POOL_CASES` | the case sets or units differ |
 | `E_POOL_MACHINE` | the CPU or GPU identity differs; not listed with `allow_mixed_machines=True` |
 
-Each pair of captures gives at most one of the first three. A capture whose sides differ from
-the first capture's gives one `E_POOL_SIDE_DRIFT` for its sides and none for their
-fingerprints, setups, working folders or workload, which cannot be matched; its cases and its
-machine are checked as those of every capture are, so it can also give `E_POOL_CASES` and
-`E_POOL_MACHINE`. Most checks compare each capture with the first one given, so the entries
-after the first, and the captures they name, can change with the order of the captures. One
-capture, or none, gives an empty list. `check_pool` does not check that each capture is complete
-or that its grid of rounds matches its lineup: `analyze` does that for every capture, pooled
-or not. The notes a pool adds to the results, such as `allow_mixed_machines` or
-`pool_folders_merged`, are added by `analyze`.
+Each pair of captures gives at most one of the first three. A capture whose sides differ from the first capture's gives one `E_POOL_SIDE_DRIFT` for its sides and none for their fingerprints, setups, working folders or workload, which cannot be matched; its cases and its machine are checked as those of every capture are, so it can also give `E_POOL_CASES` and `E_POOL_MACHINE`. Most checks compare each capture with the first one given, so the entries after the first, and the captures they name, can change with the order of the captures. One capture, or none, gives an empty list. `check_pool` does not check that each capture is complete or that its grid of rounds matches its lineup: `analyze` does that for every capture, pooled or not. The notes a pool adds to the results, such as `allow_mixed_machines` or `pool_folders_merged`, are added by `analyze`.
 
 <!-- example -->
 ```python
@@ -108,19 +75,12 @@ The values above are made up.
 
 ## Reading text in the matching mode
 
-`read_text_matching(inputs, *, default_order)` takes a `Path`, read as a UTF-8 file, a `str`,
-the text itself, or a list of them, and reads them as one text joined with one newline. It
-refuses no row and prints nothing; a file that cannot be read or is not UTF-8, and an input
-that is neither a `Path` nor a `str`, are refused with `E_USAGE`. `default_order` is the
-pass-order text of the rows no pass-order line orders. The rules are on the
-[text format page](text-format.md#matching-reading).
+`read_text_matching(inputs, *, default_order)` takes a `Path`, read as a UTF-8 file, a `str`, the text itself, or a list of them, and reads them as one text joined with one newline. It refuses no row and prints nothing; a file that cannot be read or is not UTF-8, and an input that is neither a `Path` nor a `str`, are refused with `E_USAGE`. `default_order` is the pass-order text of the rows no pass-order line orders. The rules are on the [text format page](text-format.md#matching-reading).
 
 It returns a frozen `pairbench.capture.matching.MatchingRead`:
 
-- `rows`: the kept rows, each a `MatchingRow` with `run`, `round`, `side`, `case`, `value`,
-  `suite`, `pass_order`, `order_from_line` and `line`;
-- `runs`: one `MatchingRun` per run with `index`, `banner_line`, `metadata`,
-  `metadata_lines`, `malformed_rows`, `kept_rows`, `pool_rows` and `pool_row_lines`;
+- `rows`: the kept rows, each a `MatchingRow` with `run`, `round`, `side`, `case`, `value`, `suite`, `pass_order`, `order_from_line` and `line`;
+- `runs`: one `MatchingRun` per run with `index`, `banner_line`, `metadata`, `metadata_lines`, `malformed_rows`, `kept_rows`, `pool_rows` and `pool_row_lines`;
 - `run_count`, `kept_rows`, `malformed_rows`, `default_order` and `sha256`.
 
 ```python
@@ -129,13 +89,7 @@ def MatchingView.capture(*, unit: str = "ns",
                          better: Literal["lower", "higher"] = "lower") -> Capture
 ```
 
-`two_sided` keeps the rows of `first` and `second` that a pass-order line of their run names
-both sides for, each as a `ViewRow` with its `row` and its `order`, `"first, second"` or
-`"second, first"`, and counts the rows it leaves out in `left_out_no_order` and
-`left_out_other_sides`. `capture` gives the view as one capture for `analyze`, with `second`
-as the baseline. `analyze` refuses it with `E_USAGE` when a case id ends like the mark a run
-adds to a name whose cut dropped words (` +` and eight hex digits, as in `t +1a2b3c4d`), which
-the pool checks of the read do not refuse.
+`two_sided` keeps the rows of `first` and `second` that a pass-order line of their run names both sides for, each as a `ViewRow` with its `row` and its `order`, `"first, second"` or `"second, first"`, and counts the rows it leaves out in `left_out_no_order` and `left_out_other_sides`. `capture` gives the view as one capture for `analyze`, with `second` as the baseline. `analyze` refuses it with `E_USAGE` when a case id ends like the mark a run adds to a name whose cut dropped words (` +` and eight hex digits, as in `t +1a2b3c4d`), which the pool checks of the read do not refuse.
 
 ## Sides
 
@@ -177,18 +131,9 @@ results = analyze(capture, baseline="old")
 ('no_verdict', 'too_few_rounds', ('too_few_rounds', 'no_floor'))
 ```
 
-The values above are made up. `Capture.from_rows(rows, *, sides, twins=None, positions=None,
-cases=None, unit="s")` takes rows of `(round, side, case, value)`. A round is any whole number,
-a label that pairs the rows of a round; the capture numbers its rounds 1, 2, 3 and on in the
-order of the labels, and an `E_GRID` refusal names a round by its label. `twins` maps a twin's name to its side. `positions` maps
-`(round, side)` to the position it ran in; without it the capture is marked "order not
-recorded" and every comparison gets `NO VERDICT (order_not_recorded)`. `cases` takes the
-`Case` records of the rows' cases, which say which cases are primary and their unit and
-direction; without it every case is primary and lower-is-better, in the unit `unit` names.
+The values above are made up. `Capture.from_rows(rows, *, sides, twins=None, positions=None, cases=None, unit="s")` takes rows of `(round, side, case, value)`. A round is any whole number, a label that pairs the rows of a round; the capture numbers its rounds 1, 2, 3 and on in the order of the labels, and an `E_GRID` refusal names a round by its label. `twins` maps a twin's name to its side. `positions` maps `(round, side)` to the position it ran in; without it the capture is marked "order not recorded" and every comparison gets `NO VERDICT (order_not_recorded)`. `cases` takes the `Case` records of the rows' cases, which say which cases are primary and their unit and direction; without it every case is primary and lower-is-better, in the unit `unit` names.
 
-Two rounds are too few for a verdict, so this example gives `NO VERDICT (too_few_rounds)`. Its
-`reasons` also list `no_floor`: without twins there is no noise floor, and with enough rounds
-that alone gives `NO VERDICT (no_floor)`. Supply twins, or noise floors measured elsewhere:
+Two rounds are too few for a verdict, so this example gives `NO VERDICT (too_few_rounds)`. Its `reasons` also list `no_floor`: without twins there is no noise floor, and with enough rounds that alone gives `NO VERDICT (no_floor)`. Supply twins, or noise floors measured elsewhere:
 
 <!-- example -->
 ```python
@@ -198,11 +143,7 @@ results = analyze(capture, baseline="old", floors=Floors(0.012))  # 1.2 percent,
 results = analyze(capture, baseline="old", floors=Floors({"new": 0.01, "old": 0.008}))
 ```
 
-A floor is in the unit of the rule's scale: a fraction under scale `ratio`, percent under
-scale `percent`. Results produced this way say `"floor": {"source": "supplied"}` and the report
-footer says so. A supplied floor too large to write as a percentage is no floor, as a measured
-one would be: the side has no floor and every case that uses it gets
-`NO VERDICT (too_far_apart)`. The command line does not expose supplied floors.
+A floor is in the unit of the rule's scale: a fraction under scale `ratio`, percent under scale `percent`. Results produced this way say `"floor": {"source": "supplied"}` and the report footer says so. A supplied floor too large to write as a percentage is no floor, as a measured one would be: the side has no floor and every case that uses it gets `NO VERDICT (too_far_apart)`. The command line does not expose supplied floors.
 
 ## Checking a pool of a matching read
 
@@ -211,13 +152,7 @@ def check_matching_pool(read: MatchingRead) -> list[Refusal]
 def refuse_matching_pool(read: MatchingRead) -> None
 ```
 
-The matching mode of the text format is reachable from Python and from
-[`pairbench compare --matching`](commands.md#compare). `check_matching_pool(read)`
-runs the pool checks of one read in that mode and returns every refusal they find, in the order
-they run. It raises none of them and prints nothing, and an empty list says the runs pool.
-`refuse_matching_pool(read)` raises the first refusal of that list as a
-`pairbench.errors.Refusal`, and returns when there is none. Both refuse an argument that is not
-a `MatchingRead` with `E_USAGE`.
+The matching mode of the text format is reachable from Python and from [`pairbench compare --matching`](commands.md#compare). `check_matching_pool(read)` runs the pool checks of one read in that mode and returns every refusal they find, in the order they run. It raises none of them and prints nothing, and an empty list says the runs pool. `refuse_matching_pool(read)` raises the first refusal of that list as a `pairbench.errors.Refusal`, and returns when there is none. Both refuse an argument that is not a `MatchingRead` with `E_USAGE`.
 
 The runs are compared only for copies. Each refusal's `detail` names its check under `check`:
 
@@ -228,9 +163,7 @@ The runs are compared only for copies. Each refusal's `detail` names its check u
 | `identical_rows` | `E_POOL_IDENTICAL_ROWS` | `runs` |
 | `truncated_copy` | `E_POOL_TRUNCATED_COPY` | `runs` |
 
-Every refusal carries exit code 6. What each check compares, and how rows are numbered, is on
-the reference page of the text format, under
-[pool checks of a matching read](text-format.md#pool-checks-of-a-matching-read).
+Every refusal carries exit code 6. What each check compares, and how rows are numbered, is on the reference page of the text format, under [pool checks of a matching read](text-format.md#pool-checks-of-a-matching-read).
 
 ## Rules
 
@@ -255,8 +188,7 @@ lenient = Rule(
 results = analyze(capture, baseline="old", rule=lenient, floors=Floors(0.01))
 ```
 
-The fields are described in [verdicts](../method/verdicts.md#other-rules). The results record
-every field of the rule used.
+The fields are described in [verdicts](../method/verdicts.md#other-rules). The results record every field of the rule used.
 
 ## Statistics primitives
 
@@ -274,14 +206,10 @@ every field of the rule used.
 8
 ```
 
-`holm` gives the floats the results write; `holm_exact` gives the exact fractions a verdict is
-decided on (see [exact arithmetic for the verdict](../method/multiple-comparisons.md#exact-arithmetic-for-the-verdict)).
+`holm` gives the floats the results write; `holm_exact` gives the exact fractions a verdict is decided on (see [exact arithmetic for the verdict](../method/multiple-comparisons.md#exact-arithmetic-for-the-verdict)).
 
 `paired(observations, a, b)` pairs the observations of two sides by capture and round.
 
 ## The data model
 
-`Experiment`, `Side`, `Plan`, `Capture`, `Case`, `Comparison`, `Results`, `Diagnostics`,
-`Rule` and the settings classes are frozen dataclasses. Each has a JSON form; the schemas are
-printed by `pairbench schema capture|results|config|diagnostics`. See the
-[results schema](results-schema.md).
+`Experiment`, `Side`, `Plan`, `Capture`, `Case`, `Comparison`, `Results`, `Diagnostics`, `Rule` and the settings classes are frozen dataclasses. Each has a JSON form; the schemas are printed by `pairbench schema capture|results|config|diagnostics`. See the [results schema](results-schema.md).

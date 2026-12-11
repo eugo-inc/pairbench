@@ -358,8 +358,9 @@ def test_the_changelog_is_read_by_the_rule_and_its_newest_entry_is_this_release(
     assert "## " not in entry[1]
 
 
-# The real changelog with one more line in its newest entry, after the line that ends it.
-REAL_LAST_LINE = "  command line and every schema are as in 0.5.0.\n"
+# The real changelog with one more line in its newest entry, after the line that ends it. The
+# changelog keeps each item on one line, so this is the end of the entry's last item.
+REAL_LAST_LINE = " command line and every schema are as in 0.5.0.\n"
 
 
 def _real_with(line: str) -> str:
