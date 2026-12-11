@@ -16,12 +16,12 @@ from pairbench import model
 PAGE = Path("docs") / "method" / "launch-cost.md"
 # The end of the paragraph of the rule, as the page writes it, with no number of seconds.
 RULE = (
-    "The default share is 0.01, a chosen number: the note appears when the cost is more than one\n"
+    "The default share is 0.01, a chosen number: the note appears when the cost is more than one "
     "percent of the value. It is a note, never a refusal."
 )
-# The example, in a paragraph of its own, as the page writes it.
+# The example, in a paragraph of its own, as the page writes it (each paragraph is one line).
 EXAMPLE = (
-    "An example with made-up numbers, not a measured launch cost: with a launch-cost median of\n"
+    "An example with made-up numbers, not a measured launch cost: with a launch-cost median of "
     "0.0005 s, a `wall` case with a median of 0.04 s gets the note and one with 0.06 s does not."
 )
 COST_S = 0.0005
