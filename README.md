@@ -1,8 +1,8 @@
-<h1 align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="https://github.com/eugo-inc/pairbench/raw/main/docs/readme/banner-dark.svg"><img alt="pairbench is a benchmark tool that tells real differences from noise, with the verdicts FASTER, SLOWER, TIE, UNRESOLVED and NO VERDICT" src="https://github.com/eugo-inc/pairbench/raw/main/docs/readme/banner-light.svg" width="100%"></picture></h1>
+<h1 align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="https://github.com/eugo-inc/pairbench/raw/main/docs/readme/banner-dark.svg"><img alt="pairbench" src="https://github.com/eugo-inc/pairbench/raw/main/docs/readme/banner-light.svg" width="100%"></picture></h1>
 
 pairbench is a command-line tool and Python package that benchmarks two sides of a workload and says whether the difference between them is real or noise, then profiles each side untimed.
 
-Documentation and website: [https://eugo.io/docs/pairbench/latest/](https://eugo.io/docs/pairbench/latest/) · Package: [pairbench on PyPI](https://pypi.org/project/pairbench/) · Questions: [GitHub Issues](https://github.com/eugo-inc/pairbench/issues)
+[Documentation](https://eugo.io/docs/pairbench/latest/) · [Website](https://eugo.io/docs/pairbench/latest/) · [Quick start](https://eugo.io/docs/pairbench/latest/quickstart/) · [PyPI](https://pypi.org/project/pairbench/) · [Discussions](https://github.com/eugo-inc/pairbench/discussions) · [Issues](https://github.com/eugo-inc/pairbench/issues)
 
 <div align="center">
 
