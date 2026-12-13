@@ -43,6 +43,8 @@ so report a reason you do not know as it is written.
 | `not_significant` | outside the noise bar, but not significant |
 | `order_unbalanced` | one side ran first more than three times as often as the other |
 | `sensitive_to_disturbed_rounds` | the outcome changes when disturbed rounds are set aside |
+| `outputs_disagree` | faster or better, but its outputs differ from the baseline's (`comparisons[].outputs`) |
+| `outputs_not_checked` | faster or better, but the output check could not judge the pair |
 | `positive_control_failed` | twice the work did not read as twice the value |
 | `nonpositive_value` | a value of zero or less was recorded |
 | `too_far_apart` | values too far apart for a figure made from them (a ratio, its inverse or percent, a noise floor) to be a finite number |

@@ -17,6 +17,7 @@ pairbench [--version] COMMAND [FLAGS]
 | [`compare`](#compare) | analyze or pool existing captures, or compare result files from other tools |
 | [`report`](#report) | render a results file |
 | [`fill`](#fill) | fill a document's figure tokens from results files |
+| [`outputs`](#outputs) | check that two saved outputs agree under a rule |
 | [`selftest`](#selftest) | run the known answers and the controls |
 | [`doctor`](#doctor) | what this machine supports, which external tools are found, what is degraded |
 | [`schema`](#schema) | print a JSON Schema |
@@ -40,7 +41,7 @@ Plans the run, checks the sides and the machine, runs warm-up and the measured r
 | Flag | Config key | Meaning |
 |---|---|---|
 | `--side NAME=KIND:SPEC` | `sides.NAME` | a side, repeated for each; `KIND` is `image`, `cmd`, `python`, `venv`, `conda` or `serve`; result files of another tool (`file`) are read by [`compare`](#compare) |
-| `--baseline NAME` | `sides.NAME.baseline` | the side every other side is compared against; default: the last side named |
+| `--baseline NAME` | `sides.NAME.baseline` | the side every other side is compared against; default: the last side named. Several names, `--baseline a,b` or the flag repeated, make each a baseline: each subject is compared with each, the positive control doubles the first in the order of the sides, and the correction counts every baseline's comparisons together ([several baselines](../method/multiple-comparisons.md#several-baselines-in-one-run)); naming every side is refused with `E_USAGE` |
 | `--driver NAME` | `workload.driver` | the driver that reads each launch; default `wall` |
 | `--case GLOB` | `cases.primary` | the primary cases, repeated for more than one pattern; a pattern that matches no case of the run, or only cases that are never primary (resource cases under `res/` and cases whose better is none), is refused once the cases are known; with no pattern and no primary case, a loud note says the run tests no case and no `--fail-on` outcome can match |
 | `--levels LIST` | `workload.levels` | the load levels of a serving experiment, for example `1,8,32`; default `1,8,32` requests in flight |
@@ -138,7 +139,7 @@ Analyzes one capture, pools several, or compares result files of another tool.
 | Flag | Meaning |
 |---|---|
 | `CAPTURE...` | capture files to analyze; several are pooled |
-| `--baseline NAME` | the side every other side is compared against |
+| `--baseline NAME` | the side every other side is compared against; several names, `--baseline a,b` or the flag repeated, compare each subject with each of them in one results file, in the order named, with one correction over all of them; with `--matching`, one name only |
 | `--rule NAME` | the verdict rule |
 | `--fail-on better\|worse\|unresolved\|no_verdict` | exit 1 when a primary case has this outcome, repeated for more |
 | `--case GLOB` | show only these cases; the correction still counts every primary case |
@@ -166,7 +167,7 @@ With `file` sides, compare reads the files into a run folder, as `run` does: `ca
 
 When it writes results files or prints the results document, also those of a refusal, `compare` prints the `command_shown` note that `run` prints.
 
-Pooled captures must be of the same experiment: the same sides, each with the same kind, twin and control relation, fingerprint, recorded setup and working folder, and the same shared workload but for its credentials (`E_POOL_SIDE_DRIFT`), the same case set and units, a name that ends with a mark made again with the key of the first capture given (`E_POOL_CASES`), the same CPU and GPU identity unless `--allow-mixed-machines` is given (`E_POOL_MACHINE`), and the same purpose (`E_POOL_MIXED_PURPOSE`). The same capture twice (`E_POOL_SAME`), identical rows (`E_POOL_IDENTICAL_ROWS`) and a copy torn from another capture (`E_POOL_TRUNCATED_COPY`) are refused. Which side is the baseline is set once for the whole pool: `--baseline NAME`, or else the baseline of the first capture given. When the captures name different baselines and no `--baseline` is given, a `pool_baseline` note says which one the pool took. Ids of the pooled captures that differ only in words that hold a `/` or in the folders of a path written with `%2F`, or only in a hidden secret, are read as one case, and a `pool_folders_merged` or `pool_secrets_merged` note on standard error and in the results names that case, never the words; if those folders are different inputs, keep the captures apart. A case whose name ends with a mark is shown with the mark the first capture's key makes, as [case ids that read alike](config.md#what-the-shared-files-hide) says.
+Pooled captures must be of the same experiment: the same sides, each with the same kind, twin and control relation, fingerprint, recorded setup and working folder, and the same shared workload but for its credentials (`E_POOL_SIDE_DRIFT`), the same case set and units, a name that ends with a mark made again with the key of the first capture given (`E_POOL_CASES`), the same CPU and GPU identity unless `--allow-mixed-machines` is given (`E_POOL_MACHINE`), and the same purpose (`E_POOL_MIXED_PURPOSE`). The same capture twice (`E_POOL_SAME`), identical rows (`E_POOL_IDENTICAL_ROWS`) and a copy torn from another capture (`E_POOL_TRUNCATED_COPY`) are refused. Which sides are the baselines is set once for the whole pool: `--baseline NAME`, or several names, or else the baselines of the first capture given. When the captures name different baselines and no `--baseline` is given, a `pool_baseline` note says which one the pool took. Ids of the pooled captures that differ only in words that hold a `/` or in the folders of a path written with `%2F`, or only in a hidden secret, are read as one case, and a `pool_folders_merged` or `pool_secrets_merged` note on standard error and in the results names that case, never the words; if those folders are different inputs, keep the captures apart. A case whose name ends with a mark is shown with the mark the first capture's key makes, as [case ids that read alike](config.md#what-the-shared-files-hide) says.
 
 ## report
 
@@ -198,6 +199,25 @@ pairbench fill TEMPLATE --results [NAME=]FILE -o OUT [--check]
 | `--check` | compare with the output file instead of writing it; a difference is exit 1 |
 
 A token is `{{fig:KEY}}`, `{{fig:KEY|FORMAT}}` with a Python format specification, or `{{fig:NAME/KEY}}` with several results files. Text outside the tokens is never changed. Every token is read before anything is refused: a missing key is `E_FIGURE_MISSING` (exit 7) and every missing key is listed; a format that cannot apply is `E_USAGE` (exit 2). The keys are listed in the [results schema](results-schema.md#figures).
+
+## outputs
+
+```
+pairbench outputs BASELINE_FILE SUBJECT_FILE --rule exact|numeric|tokens [FLAGS]
+```
+
+Checks that two saved outputs agree under the rule of the [output check](../method/output-check.md), without a run: the first file holds the baseline's outputs, the second the subject's. It prints the check on standard output, one line, or the check as JSON with `--json`, and exits 0 when the outputs agree and 1 when they do not. A file that cannot be read, a tolerance that is not a number of zero or more, and a flag the rule does not take are refused with `E_USAGE` (exit 2).
+
+| Flag | Meaning |
+|---|---|
+| `BASELINE_FILE`, `SUBJECT_FILE` | the two outputs |
+| `--rule exact\|numeric\|tokens` | how the outputs compare, as `outputs.rule`; required |
+| `--source whole\|stdout\|marked` | `whole` (the default) reads each file as it is; `stdout` and `marked` read it as a run reads a launch's standard output under `outputs.source` |
+| `--rel-tol X` | `numeric`: the relative tolerance; default `1e-9` |
+| `--abs-tol X` | `numeric`: the absolute tolerance; default `0` |
+| `--positions N` | `tokens`: how many of the first places are compared; default every place of the longer output |
+| `--min-share X` | `tokens`: the share of the places that must agree, from 0 to 1; default `1` |
+| `--json` | print the check as JSON: `rule`, `passed`, `compared`, `agreed`, `share`, `first_difference`, `reason`, `max_abs_error` and `max_rel_error` |
 
 ## selftest
 

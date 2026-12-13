@@ -3,7 +3,7 @@
 | Code | Meaning | What to do |
 |---|---|---|
 | 0 | completed and results written, whatever the verdicts | read `results.json` |
-| 1 | a requested check failed: `--fail-on` matched, a self-test control failed, `fill --check` found a stale document | report which check |
+| 1 | a requested check failed: `--fail-on` matched, a self-test control failed, `fill --check` found a stale document, `outputs` found outputs that disagree | report which check |
 | 2 | usage or config error (`E_USAGE`, `E_CONFIG`) | fix the command or the config |
 | 3 | a side was refused in preflight | read the text code: an image not found, two sides that are the same, a side that cannot be identified |
 | 4 | the machine was refused: a check under `enforce`, or a lock | wait, or run with `--gates warn` and say so in the report |

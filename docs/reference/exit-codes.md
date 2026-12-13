@@ -11,7 +11,7 @@ pairbench exits 0 when a run completed, whatever the verdicts, and with another 
 | Code | Meaning |
 |---|---|
 | 0 | completed and results written, whatever the verdicts |
-| 1 | a requested check failed: `--fail-on` matched, a self-test control failed, `fill --check` found a stale document |
+| 1 | a requested check failed: `--fail-on` matched, a self-test control failed, `fill --check` found a stale document, `outputs` found outputs that disagree |
 | 2 | usage or config error |
 | 3 | a side was refused before the run |
 | 4 | the machine was refused: a check under `enforce`, or a lock |

@@ -52,6 +52,13 @@ After the table, two conditions turn a verdict into UNRESOLVED:
 
 Setting rounds aside can only downgrade. It never produces or upgrades a verdict.
 
+With the [output check](output-check.md) on, two more conditions turn an outcome `better`, a FASTER or BETTER case, into UNRESOLVED; a loss, a tie and a case that only describes keep their outcome, with the check shown beside them:
+
+| `reason` | When |
+|---|---|
+| `outputs_disagree` | the subject's outputs differ from the baseline's under the rule in a round checked |
+| `outputs_not_checked` | the check cannot judge the pair: the subject or the baseline gave outputs that differ from its own twin's, or no round held outputs of both sides that the rule could compare |
+
 ## Reasons for NO VERDICT
 
 | `reason` | Meaning |

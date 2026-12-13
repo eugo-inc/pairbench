@@ -12,7 +12,7 @@ Everything the command line does is available from Python. `import pairbench` im
 def plan(experiment: Experiment) -> Plan
 def run(experiment: Experiment, *, out: Path | None = None) -> Capture
 def analyze(captures: Capture | Sequence[Capture], *, rule: str | Rule = "strict",
-            baseline: str | None = None, floors: Floors | None = None,
+            baseline: str | Sequence[str] | None = None, floors: Floors | None = None,
             allow_incomplete: bool = False, allow_mixed_machines: bool = False,
             assume_interleaved: bool = False) -> Results
 def check_pool(captures: Sequence[Capture], *,
@@ -32,7 +32,7 @@ def fill(template: str | Path, results: Results | Mapping[str, Results]) -> str
 
 - `plan` lays out the order of every launch and launches nothing.
 - `run` runs an experiment and returns its capture.
-- `analyze` analyzes one capture, or pools several of the same experiment. Refusals are raised as `pairbench.errors.Refusal`, which carries the text code and the exit code.
+- `analyze` analyzes one capture, or pools several of the same experiment. `baseline` names another baseline than the recorded one, or a list of several, `baseline=["old", "older"]`: each subject is then compared with each, in the order named, and the correction covers them all ([several baselines](../method/multiple-comparisons.md#several-baselines-in-one-run)). With the [output check](../method/output-check.md) on in the recorded config, each comparison carries `outputs`. Refusals are raised as `pairbench.errors.Refusal`, which carries the text code and the exit code.
 - `check_pool` runs the checks that pooling the captures in one analysis makes, and returns what they refuse instead of raising it. See [checking a pool](#checking-a-pool).
 - `check_matching_pool` runs the pool checks of a read in the matching mode of the text format and returns every refusal; `refuse_matching_pool` raises the first. See [checking a pool of a matching read](#checking-a-pool-of-a-matching-read).
 - `load_capture` reads the captures in a file, one per run it holds, with the reader named or the one that recognizes the file. `strict=False` reads it with the [lenient mode](text-format.md#lenient-reading) of the text reader: a value that is not a finite number is a missing cell, which the capture notes as `value_not_finite`, one note per cell, and which `analyze` leaves unpaired while it grades the rest. Another reader is refused with `E_USAGE`.

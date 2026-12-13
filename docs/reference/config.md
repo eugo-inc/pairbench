@@ -286,7 +286,7 @@ Each side has exactly one of the kind keys `image`, `cmd`, `python`, `venv`, `co
 | `sides.NAME.format` | a file side: the driver that reads the files |
 | `sides.NAME.kind` | a side of a kind a plug-in adds |
 | `sides.NAME.spec` | the spec of a plug-in side |
-| `sides.NAME.baseline` | `true` makes this side the baseline |
+| `sides.NAME.baseline` | `true` makes this side the baseline; set on several sides, each subject is compared with each of them, and the correction counts every baseline's comparisons together ([several baselines](../method/multiple-comparisons.md#several-baselines-in-one-run)); a config whose every side is a baseline is refused |
 
 ### Serving sides
 
@@ -335,6 +335,7 @@ ready = { http = "/health", timeout = "15m" }
 | `launch.pull`, `sides.NAME.launch.pull` | `"missing"` | `"missing"`, `"never"` or `"always"`; applies before the run only; a pull has no time limit |
 | `launch.identify`, `sides.NAME.launch.identify` | none | a command, as a list, run once inside each side to identify it |
 | `launch.perf_counters`, `sides.NAME.launch.perf_counters` | `false` | give a container the capability to use performance counters, and nothing else |
+| `launch.fresh_dirs`, `sides.NAME.launch.fresh_dirs` | `[]` | names of environment variables, such as the cache folder of a compiler; each launch of a command or Python environment side, the warm-up launches, the rounds and the positive control, gets each one set to a new empty folder inside its folder under `artifacts/`, removed when the launch ends, so a cache kept there starts cold in every launch ([cold caches](../method/paired-rounds.md#cold-caches-in-every-launch)); an image or serving side starts a new container in every launch, and the setting changes nothing there. A name is letters, digits and `_`, not starting with a digit, given once, and not one of pairbench's own `PAIRBENCH_` variables |
 | `launch.allow_identical` | `false` | allow two sides with the same fingerprint |
 
 ### `[gates]`
@@ -406,3 +407,16 @@ With `report.include_image_refs` on, the results show image references as typed,
 | `explain.stack_instrument` | `"auto"` | which instrument samples stacks: `"auto"` (`perf`, or the sampler of pairbench where `perf` cannot run) or `"pyspy"` (py-spy, from `pairbench[pyspy]`) |
 | `plots.mode` | `"auto"` | `"auto"` draws the charts when the `plot` extra is installed; `"on"` refuses without it; `"off"` |
 | `plots.max_round_charts` | 12 | the most round-by-round charts that are drawn |
+
+### `[outputs]`
+
+The output check: whether each subject gave the same outputs as each baseline, shown beside the speed. With it on, a FASTER or BETTER case of a pair whose outputs did not agree is UNRESOLVED. See [output check](../method/output-check.md).
+
+| Key | Default | Meaning |
+|---|---|---|
+| `outputs.rule` | `"off"` | `"off"`, `"exact"` (the outputs are equal byte for byte), `"numeric"` (numbers separated by white space, each pair within the tolerance) or `"tokens"` (whole numbers separated by white space, such as token ids, agreeing at enough of the first places) |
+| `outputs.source` | `"stdout"` | where a launch's outputs are read: `"stdout"`, its standard output without the lines that start with `::pairbench::`, or `"marked"`, the rest of each line of its standard output that starts with `::pairbench-output::` |
+| `outputs.rel_tol` | `1e-9` | `"numeric"`: the relative tolerance, as `math.isclose` reads it |
+| `outputs.abs_tol` | `0.0` | `"numeric"`: the absolute tolerance |
+| `outputs.positions` | none | `"tokens"`: how many of the first places are compared; none compares every place of the longer output |
+| `outputs.min_share` | `1.0` | `"tokens"`: the share of the places compared that must agree, from 0 to 1 |

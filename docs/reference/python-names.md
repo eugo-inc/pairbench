@@ -23,7 +23,7 @@ def analyze(
     captures: Capture | Sequence[Capture],
     *,
     rule: str | Rule = 'strict',
-    baseline: str | None = None,
+    baseline: str | Sequence[str] | None = None,
     floors: Floors | None = None,
     allow_incomplete: bool = False,
     allow_mixed_machines: bool = False,
@@ -34,7 +34,9 @@ def analyze(
 Analyze one capture, or pool several captures of the same experiment.
 
 `rule` is the name of a rule or a `Rule`. `baseline` names another
-baseline than the recorded one. `floors` supplies noise floors measured
+baseline than the recorded one, or a list of several: each subject is then
+compared with each, and the correction covers every baseline's primary
+comparisons together. `floors` supplies noise floors measured
 elsewhere. The three switches lift a refusal or a missing verdict and
 stamp the results: `allow_incomplete` analyzes the complete rounds of a
 capture that has no end record, `allow_mixed_machines` pools captures
@@ -369,6 +371,17 @@ def baseline(self) -> str | None
 
 The name of the baseline side, or `None` when no side has that role.
 
+When several sides are baselines it is the first of them.
+
+#### <span id="pairbench.Capture.baselines"></span>`Capture.baselines`
+
+```python
+@property
+def baselines(self) -> tuple[str, ...]
+```
+
+The names of every side whose role is `baseline`, in the order of the sides.
+
 #### <span id="pairbench.Capture.order_recorded"></span>`Capture.order_recorded`
 
 ```python
@@ -401,6 +414,17 @@ Return the settings of the positive control the recorded config holds.
 A key the recorded config does not hold, or holds with a value that
 is not valid, has its default. This is how an analysis learns the
 tolerance and how the control doubled the work.
+
+#### <span id="pairbench.Capture.output_settings"></span>`Capture.output_settings`
+
+```python
+def output_settings(self) -> OutputSettings
+```
+
+Return the settings of the output check the recorded config holds.
+
+A capture whose config has no `outputs` table, or one that is not
+valid as a whole, has the check off.
 
 #### <span id="pairbench.Capture.launch_cost_share"></span>`Capture.launch_cost_share`
 
@@ -742,6 +766,7 @@ class Comparison:
     reasons: tuple[Reason, ...] = field(default=(), kw_only=True)
     order_split: tuple[int, int]
     sensitivity: Sensitivity = field(default_factory=Sensitivity)
+    outputs: OutputsAgreement | None = None
 ```
 
 One case compared between a subject and the baseline.
@@ -756,6 +781,8 @@ rule's scale. `gap` is the absolute distance the rule compared with
 `reason` is the single main reason; `reasons` holds every reason that
 applies. `p_raw_fraction` is the p-value as an exact fraction.
 `order_split` counts how often the subject and the baseline ran first.
+`outputs` is the output check of the subject against the baseline, the
+same for every case of the pair, and `None` when the check is off.
 
 ### <span id="pairbench.ControlSettings"></span>`pairbench.ControlSettings`
 
@@ -897,13 +924,16 @@ class Experiment:
     launch_cost: LaunchCostSettings = field(default_factory=LaunchCostSettings)
     explain: ExplainSettings = field(default_factory=ExplainSettings)
     plots: PlotSettings = field(default_factory=PlotSettings)
+    outputs: OutputSettings = field(default_factory=OutputSettings)
 ```
 
 One workload compared across sides.
 
 `sides` are the user's sides, never twins. When no side has the role
-`baseline` the last one becomes the baseline. `workload` is the shared
-argument list, or `None`.
+`baseline` the last one becomes the baseline. Several sides may have
+it: each subject is then compared with each baseline, and the first
+baseline, in the order of the sides, is the one the positive control
+doubles. `workload` is the shared argument list, or `None`.
 
 #### <span id="pairbench.Experiment.baseline"></span>`Experiment.baseline`
 
@@ -912,7 +942,16 @@ argument list, or `None`.
 def baseline(self) -> str
 ```
 
-The name of the baseline side.
+The name of the baseline side: the first, in the order of the sides, when several are.
+
+#### <span id="pairbench.Experiment.baselines"></span>`Experiment.baselines`
+
+```python
+@property
+def baselines(self) -> tuple[str, ...]
+```
+
+The names of every baseline side, in the order of the sides.
 
 #### <span id="pairbench.Experiment.subjects"></span>`Experiment.subjects`
 
@@ -1116,6 +1155,8 @@ class Launch:
     runs: int = 1
     env_pad: int | None = None
     timed_out: bool = False
+    outputs: str | None = None
+    outputs_sha256: str | None = None
 ```
 
 One launch. A warm-up has round 0. `pos` is `None` when the order was not recorded.
@@ -1132,6 +1173,14 @@ environment size is not varied. `timed_out` is true when the launch ran
 into its time limit, `launch.timeout`, for every kind of side, the load
 of a serving side included; `rc` is then what the side reported for the
 stopped launch.
+
+`outputs_sha256` is the SHA-256 of the launch's outputs, as the output
+check reads them (`outputs.source`), and `outputs` the same outputs as
+UTF-8 text, a byte that is not UTF-8 read as U+FFFD; `outputs` is
+`None` when they are larger than `OUTPUTS_MAX_BYTES`. Both are kept
+only by a run whose output check is on, for the round launches of the
+subjects, the baselines and their twins; the JSON form leaves out a key
+whose value is `None`.
 
 ### <span id="pairbench.LaunchCostSettings"></span>`pairbench.LaunchCostSettings`
 
@@ -1166,6 +1215,7 @@ class LaunchSettings:
     pull: PullPolicy = 'missing'
     identify: tuple[str, ...] = ()
     perf_counters: bool = field(default=False, kw_only=True)
+    fresh_dirs: tuple[str, ...] = field(default=(), kw_only=True)
     allow_identical: bool = False
     overrides: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)
 ```
@@ -1180,7 +1230,11 @@ the side whose values are never recorded. `identify` is an argument list
 run once inside each side; an empty list means none. `perf_counters`
 gives a container the capability to use performance counters and no
 other capability; on a command side and on a Python environment side it
-changes nothing.
+changes nothing. `fresh_dirs` names environment variables that each
+launch of a command or Python environment side gets set to a new empty
+folder inside the run folder, removed after the launch, so caches kept in
+those folders start cold in every launch; on an image side and on a
+serving side, whose launches start a new container, it changes nothing.
 
 #### <span id="pairbench.LaunchSettings.for_side"></span>`LaunchSettings.for_side`
 

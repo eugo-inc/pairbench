@@ -12,7 +12,7 @@ Each round launches every side and its twin, plus the positive control. For two 
 
 ## Why did I get UNRESOLVED?
 
-Either the gap is outside the noise but the direction is not significant (`not_significant`): more rounds may decide it. Or the direction is significant but the gap is inside the noise (`inside_noise`): a quieter machine, pinning with `--cpus`, or a workload with less variation may decide it. Or one of the downgrades applied: `order_unbalanced` or `sensitive_to_disturbed_rounds`. See [verdicts](method/verdicts.md).
+Either the gap is outside the noise but the direction is not significant (`not_significant`): more rounds may decide it. Or the direction is significant but the gap is inside the noise (`inside_noise`): a quieter machine, pinning with `--cpus`, or a workload with less variation may decide it. Or one of the downgrades applied: `order_unbalanced` or `sensitive_to_disturbed_rounds`, or, with the [output check](method/output-check.md) on, `outputs_disagree` or `outputs_not_checked`. See [verdicts](method/verdicts.md).
 
 ## Why NO VERDICT?
 

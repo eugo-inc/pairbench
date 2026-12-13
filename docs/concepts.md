@@ -20,7 +20,7 @@ A **side** is one thing being compared: a container image, a command, a Python e
 
 On the command line a side is `--side NAME=KIND:SPEC`; in a config file it is a `[sides.NAME]` table. The workload after `--` is shared by every side, with one exception: an image side that gives its own `args` in the config runs those in place of the workload.
 
-The **baseline** is the side every other side is compared against: the last side named, unless `--baseline NAME` says otherwise. Every other side is a **subject**.
+The **baseline** is the side every other side is compared against: the last side named, unless `--baseline NAME` says otherwise. Every other side is a **subject**. With several baselines, `--baseline a,b`, each subject is compared with each of them ([several baselines](method/multiple-comparisons.md#several-baselines-in-one-run)).
 
 Every side is identified before the run and again after it. Two sides with the same identity and launch settings that run in the same working folder are the same side and are refused (`E_SAME_SIDE`); one program run in two working folders, such as two checkouts, is two sides, compared with a note that never names the folders. A side whose identity changed during the run fails the capture (`E_SIDE_CHANGED`).
 

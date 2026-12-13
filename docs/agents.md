@@ -30,6 +30,7 @@ pairbench fill report.in.md --results pairbench-runs/RUN/results.json -o report.
 | `comparisons[].outcome` | `better`, `worse`, `higher`, `lower`, `tie`, `unresolved`, `no_verdict` |
 | `comparisons[].reason` | why a comparison is `unresolved` or `no_verdict`; `null` otherwise |
 | `comparisons[].primary` | `true` for a case that counts toward the verdict and the exit code |
+| `comparisons[].outputs` | with the [output check](method/output-check.md) on: whether the subject's outputs agreed with the baseline's, `status` `agree`, `disagree`, `not_repeatable` or `not_checked`; absent when the check is off |
 | `controls.positive.status` | `ok`, `failed` or `not_run`; a failed control gives every comparison `no_verdict` |
 | `figures` | every number with its text, under keys such as `matmul.new_vs_old.ratio` |
 | `refusals[]` | text code, scope and message of anything refused |
@@ -41,7 +42,7 @@ The [results schema](reference/results-schema.md) page shows the fields in an ex
 | Code | Meaning |
 |---|---|
 | 0 | completed and results written, whatever the verdicts |
-| 1 | a requested check failed: `--fail-on` matched, a self-test control failed, `fill --check` found a stale document |
+| 1 | a requested check failed: `--fail-on` matched, a self-test control failed, `fill --check` found a stale document, `outputs` found outputs that disagree |
 | 2 | usage or config error |
 | 3 | a side was refused in preflight |
 | 4 | the machine was refused: a check under `enforce`, or a lock |

@@ -23,6 +23,7 @@
         { "page": "method/sign-test.md", "label": "Sign test" },
         { "page": "method/multiple-comparisons.md", "label": "Multiple comparisons" },
         { "page": "method/verdicts.md", "label": "Verdicts" },
+        { "page": "method/output-check.md", "label": "Output check" },
         { "page": "method/shared-machines.md", "label": "Shared machines" },
         { "page": "method/instrument-controls.md", "label": "Instrument controls" },
         { "page": "method/positive-control.md", "label": "Positive control" },

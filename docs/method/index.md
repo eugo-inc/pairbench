@@ -13,6 +13,7 @@ In steps: paired rounds in a rotating order, a noise floor measured from twins i
 3. [Sign test](sign-test.md): an exact test of whether one side is lower in more rounds than chance would give.
 4. [Multiple comparisons](multiple-comparisons.md): testing several cases at once needs a correction, or one of them comes out significant by luck.
 5. [Verdicts](verdicts.md): the rule that combines the gap, the bar and the p-value, every outcome and reason, and how to report one.
+6. [Output check](output-check.md): a faster side counts only when it gave the same outputs as the baseline, exact, within a tolerance or token by token.
 
 ## Checks on the instrument and the machine
 

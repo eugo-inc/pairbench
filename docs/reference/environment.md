@@ -12,6 +12,8 @@ Each variable has its own heading, so a link can point at it, for example [`envi
 
 The names you put in a `launch.env` table or a side's `env` table are yours: pairbench sets them in the launch as written, and the config written to the capture hides the value of a name that looks like a credential (see [config](config.md#setting-a-key-without-a-file)).
 
+A variable named in `launch.fresh_dirs` is yours too: pairbench sets it in each launch of a command or Python environment side to a new empty folder inside that launch's folder under `artifacts/`, in place of any value `launch.env` gives it, and removes the folder when the launch ends; the folder's path is recorded nowhere. See [cold caches](../method/paired-rounds.md#cold-caches-in-every-launch).
+
 A variable named in `launch.env_pass` is also yours, for example a model hub token that a server reads. pairbench hands it to the launch by name and never writes its value anywhere: the capture and the results hold only the name. On an image or serving side the value travels in the environment of the engine's command (`--env NAME`), so it does not show on a command line another user of the machine can list. A command or Python-environment side gets it in its environment.
 
 pairbench reads no secret of its own. The naming rule covers secrets as well: a token that pairbench itself reads is named with the same prefix, such as `PAIRBENCH_TOKEN`.

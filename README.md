@@ -300,6 +300,14 @@ No. A config file launches containers and commands, so only `--config` or `PAIRB
   extra, from py-spy, which also samples the processes a side starts. Findings describe a
   difference and never name a cause
   ([diagnostics](https://eugo.io/docs/pairbench/latest/method/diagnostics/)).
+- **The output check.** With `[outputs]` in the config, every round launch keeps its outputs
+  and each subject's are checked against each baseline's, exact, within a tolerance or token
+  by token, beside the speed; a FASTER whose outputs differ reads `UNRESOLVED`
+  ([output check](https://eugo.io/docs/pairbench/latest/method/output-check/)).
+  `pairbench outputs` checks two saved outputs the same way.
+- **Cold caches.** `launch.fresh_dirs` gives every launch of a command or Python environment
+  side new empty folders for the caches you name, so a compile cache starts cold in every
+  launch ([paired rounds](https://eugo.io/docs/pairbench/latest/method/paired-rounds/#cold-caches-in-every-launch)).
 - **The charts and the report page.** With the `plot` extra a run draws its charts, and every
   run writes one self-contained `report.html` with the verdicts, the controls and the
   flame graphs.
@@ -425,7 +433,8 @@ tools by what their own documentation says, with a link and the version read.
 
 ## Limits
 
-- One baseline: every side is compared with it, not every side with every other.
+- Baselines, not every pair: each subject is compared with each baseline (one, or several with
+  `--baseline a,b`), never every side with every other.
 - One machine: sides alternate on one host; there is no launcher for cluster schedulers yet.
 - Energy is GPU energy only; CPU and wall-socket power are not measured.
 - An endpoint that is already running cannot be a side.

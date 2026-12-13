@@ -53,3 +53,10 @@ The [positive control](positive-control.md) runs last in every round, at the pos
 ## Warm-up
 
 Before round 1, each side gets one discarded launch. It discovers the cases, proves the driver can read the output, and times a launch for the estimate of the run's duration. It is kept in the capture, marked as warm-up, and never compared. Twins and the positive control get no warm-up launch.
+
+## Cold caches in every launch
+
+Every launch is a new process, and an image side starts a new container in every launch. A command or Python environment side still shares the machine's folders between its launches, so a cache that a compiler or a framework keeps on disk, filled by the warm-up launch, is warm in every round. To measure such a side with a cold cache in every launch, name the variables that set the cache's folder in `launch.fresh_dirs`, for example `fresh_dirs = ["XDG_CACHE_HOME"]` or the cache variable your compiler documents. Each launch of the warm-up, the rounds and the positive control then gets each variable set to a new empty folder inside its own folder under `artifacts/`, and the folder is removed when the launch ends, before the next launch starts. The two runs of a positive-control launch under `repeat` each get folders of their own, so the second does not find the first one's cache.
+
+The folders change in every launch, so their paths are recorded nowhere: the capture records the names of the variables in its config, and a side's fingerprint takes the names, never the folders. Set it on one side alone with `sides.NAME.launch.fresh_dirs` to compare a cold side with a warm one; its twin gets the same setting. See [config](../reference/config.md#launch-and-sidesnamelaunch).
+

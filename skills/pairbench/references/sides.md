@@ -13,7 +13,15 @@ repeated; in a config file it is a `[sides.NAME]` table.
 | `serve` | a server image, from the config file | a server start with a load tool driving it |
 | `file` | a glob of result files from another tool | nothing; only `pairbench compare` reads them |
 
-- The baseline is the last side named, or the one given by `--baseline NAME`.
+- The baseline is the last side named, or the one given by `--baseline NAME`. Several
+  baselines, `--baseline a,b`, compare each subject with each in one results file, with one
+  correction over all of them.
+- To check that a faster side gave the same answers, turn on the output check in the config
+  (`[outputs]` with `rule = "exact"`, `"numeric"` or `"tokens"`): a FASTER whose outputs
+  differ from the baseline's reads UNRESOLVED (`outputs_disagree`). `pairbench outputs A B
+  --rule RULE` checks two saved outputs.
+- A command or Python side shares its on-disk caches between launches; `launch.fresh_dirs`,
+  a list of the variables that name a cache's folder, gives every launch new empty folders.
 - A name is not empty and holds no `~`, `=` or white space, and is not `.` or `..`; `~` is kept
   for the twin (`NAME~same`) and the positive control (`NAME~twice`).
 - A `cmd` side without `{workload}` runs exactly its own command; giving a shared workload as

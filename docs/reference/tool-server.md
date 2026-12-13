@@ -42,7 +42,7 @@ None of these messages shows a path.
 | `selftest` | none | run the known answers and the controls; launches nothing |
 | `schema` | `name` | a JSON Schema: `capture`, `results`, `config` or `diagnostics` |
 
-The arguments of `plan` and `run_start` mirror the command line: `sides` is a list of `NAME=KIND:SPEC`, `workload` the words after `--`, and `sets` a list of `KEY=VALUE` as `--set` takes them.
+The arguments of `plan` and `run_start` mirror the command line: `sides` is a list of `NAME=KIND:SPEC`, `workload` the words after `--`, and `sets` a list of `KEY=VALUE` as `--set` takes them. `baseline` names one side, or several separated by commas, as `--baseline a,b` does, in `plan`, `run_start` and `compare`.
 
 `run_start` and `run_cancel` are listed only when the server is started with `--allow-run`, because they launch commands on the machine. Without it, a call to either is answered with an `E_USAGE` refusal that says the server was started without `--allow-run` and to start it with `pairbench mcp --allow-run`. Treat a config or a side spec from someone else as code before you let an agent run it.
 

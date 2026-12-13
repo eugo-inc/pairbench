@@ -63,6 +63,12 @@ A rule whose `p_source` is `raw` grades every case on its uncorrected p-value. R
 
 A split of 18 against 6 gives p = 0.0227 on its own: a verdict. When it is the smallest of four p-values, the correction multiplies it by 4, to about 0.09, which is not below 0.05; the same split reads UNRESOLVED.
 
+## Several baselines in one run
+
+A run can compare each subject with several baselines, such as two earlier releases of one program: mark each one `baseline = true` in its side table, or name them on the command line, `--baseline a,b`. `pairbench compare CAPTURE --baseline a,b` analyzes a capture the same way, in the order the baselines are named. One results document then holds a comparison of each subject with each baseline on every case, and each report shows one table per subject and baseline.
+
+The family is every primary comparison of every baseline together: one subject on three primary cases against two baselines is a family of 6, corrected at once, and the plan counts the 6 when it sets the fewest rounds. A correction made for each baseline apart, as two runs of `compare --baseline` each with one baseline would make, multiplies each p-value by a smaller number, so together it takes a stronger direction for each verdict; this is the price of reading several baselines at once without a better chance of a false verdict among them. The baselines are not compared with each other. The positive control doubles the first baseline in the order of the sides, the explain step describes every other side against that first baseline, and a config whose every side is a baseline is refused, as there would be no subject.
+
 ## Choosing primary cases
 
 The family size sets the fewest rounds that can give a verdict (see [sign test](sign-test.md)) and how strong each direction must be. Every driver names default primary cases; the config key `cases.primary`, a list of glob patterns, chooses others. Make primary only the cases a decision rests on, and decide before the run. Choosing primary cases after seeing the results makes the correction meaningless.
