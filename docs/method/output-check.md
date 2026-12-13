@@ -22,7 +22,7 @@ rel_tol = 1e-6
 | `numeric` | they read as numbers separated by white space, hold as many numbers, and each pair lies within the tolerance: `abs(a - b) <= max(rel_tol * max(abs(a), abs(b)), abs_tol)`, the rule of `math.isclose`. A NaN agrees with no number and an infinity only with the same infinity |
 | `tokens` | they read as whole numbers separated by white space, such as token ids, and at least `min_share` of the first `positions` places hold the same number. A place one of them does not reach counts as a difference; without `positions`, every place of the longer one is compared |
 
-Two outputs with the same bytes always agree, also where they do not read as the rule's numbers. Outputs that do not read as the rule's numbers otherwise fail with the reason `outputs_unreadable`.
+Two outputs with the same bytes always agree, also where they do not read as the rule's numbers, and two whose bytes differ never agree under `exact`, also where they differ only in bytes that are not UTF-8. Outputs that do not read as the rule's numbers otherwise fail with the reason `outputs_unreadable`. A round where both outputs are empty, or under `numeric` or `tokens` hold no word, as when a workload under `source = "marked"` prints no marked line, compares nothing: it is not checked, and a pair none of whose rounds is checked is `not_checked`, never `agree`.
 
 When two sides generate text freely, every place after the first difference follows a different text, so only the places before it compare like with like. To count later places too, feed the subject the baseline's tokens and compare the token it predicts at each place.
 
@@ -60,8 +60,10 @@ A comparison whose outcome is `better`, read FASTER or BETTER, keeps it only whe
 
 Each comparison of `results.json` carries `outputs`: the `rule`, the `status`, `rounds_checked`, `rounds_agreed`, `first_round_differs`, `not_repeatable` and `check`, the check of the first round that differs or, when every round agreed, of the last one. `check` holds `passed`, `compared`, `agreed`, `share`, `first_difference`, `reason`, and for `numeric` the largest absolute and relative errors. A results document of a run with the check off has no `outputs` key, as before. See [results schema](../reference/results-schema.md).
 
+Captures whose output checks differ, on in one and off in another or with another rule, tolerance or source, are not pooled: `pairbench compare` refuses them with `E_POOL_OUTPUTS`.
+
 The terminal and Markdown reports and the report page add an `outputs` column beside the verdict, such as `agree 16/16` or `DISAGREE 3/16`, and a sentence per pair under the table.
 
 ## Checking two files
 
-`pairbench outputs BASELINE_FILE SUBJECT_FILE --rule RULE` runs the same check on two saved outputs, without a run, and exits 0 when they agree and 1 when they do not. `--source stdout` or `--source marked` reads each file as a run reads a launch's standard output. See [commands](../reference/commands.md#outputs).
+`pairbench outputs BASELINE_FILE SUBJECT_FILE --rule RULE` runs the same check on two saved outputs, without a run, the bytes of the two files included, and exits 0 when they agree and 1 when they do not, also when both hold nothing to compare (the reason `nothing_to_compare`). `--source stdout` or `--source marked` reads each file as a run reads a launch's standard output. See [commands](../reference/commands.md#outputs).

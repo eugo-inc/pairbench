@@ -135,3 +135,62 @@ def test_the_rule_is_required(cli: Cli, tmp_path: Path) -> None:
     result = cli("outputs", a, b)
     assert result.code == EXIT_USAGE
     assert result.err.startswith("E_USAGE: pairbench outputs: the following arguments are required")
+
+
+def test_files_whose_bytes_differ_do_not_agree_under_exact(cli: Cli, tmp_path: Path) -> None:
+    # Two bytes that are not UTF-8 read as one replacement character each.
+    a, b = _files(tmp_path, b"result \xff\n", b"result \xfe\n")
+    result = cli("outputs", a, b, "--rule", "exact")
+    assert (result.code, result.err) == (EXIT_CHECK_FAILED, "")
+    assert result.out == "exact: the outputs disagree (outputs_differ); 9 of 9 agree\n"
+
+
+def test_files_with_the_same_bytes_agree_under_every_rule(cli: Cli, tmp_path: Path) -> None:
+    a, b = _files(tmp_path, b"nan 1\n", b"nan 1\n")
+    result = cli("outputs", a, b, "--rule", "numeric")
+    assert (result.code, result.err) == (EXIT_OK, "")
+    assert result.out == (
+        "numeric: the outputs agree; 2 of 2 agree; largest absolute error 0; "
+        "largest relative error 0\n"
+    )
+    words = _files(tmp_path, b"done\n", b"done\n")
+    assert cli("outputs", *words, "--rule", "tokens").code == EXIT_OK
+
+
+@pytest.mark.parametrize(
+    ("rule", "baseline", "subject"),
+    [
+        ("exact", b"", b""),
+        ("numeric", b"", b"\n"),
+        ("tokens", b" ", b""),
+    ],
+)
+def test_files_that_hold_nothing_to_compare_exit_1(
+    cli: Cli, tmp_path: Path, rule: str, baseline: bytes, subject: bytes
+) -> None:
+    a, b = _files(tmp_path, baseline, subject)
+    result = cli("outputs", a, b, "--rule", rule)
+    assert (result.code, result.err) == (EXIT_CHECK_FAILED, "")
+    assert result.out == f"{rule}: nothing to compare: both outputs hold nothing the rule reads\n"
+    as_json = cli("outputs", a, b, "--rule", rule, "--json")
+    assert as_json.code == EXIT_CHECK_FAILED
+    assert json.loads(as_json.out) == {
+        "rule": rule,
+        "passed": False,
+        "compared": 0,
+        "agreed": 0,
+        "share": 1.0,
+        "first_difference": None,
+        "reason": "nothing_to_compare",
+        "max_abs_error": None,
+        "max_rel_error": None,
+    }
+
+
+def test_marked_lines_missing_from_both_files_are_nothing_to_compare(
+    cli: Cli, tmp_path: Path
+) -> None:
+    a, b = _files(tmp_path, b"answer 42\n", b"answer 41\n")
+    result = cli("outputs", a, b, "--rule", "exact", "--source", "marked")
+    assert result.code == EXIT_CHECK_FAILED
+    assert result.out == "exact: nothing to compare: both outputs hold nothing the rule reads\n"

@@ -232,3 +232,22 @@ def test_the_kept_outputs_read_back_from_the_capture_file(world: World, tmp_path
         dataclasses.astuple(x) for x in capture.launches
     ]
     assert read.output_settings() == OutputSettings(rule="exact")
+
+
+@pytest.mark.parametrize("mode", [0o300, 0o000, 0o555])
+def test_a_folder_the_launch_left_unreadable_is_removed_and_the_run_goes_on(
+    as_cmd: World, tmp_path: Path, mode: int
+) -> None:
+    def during(request: LaunchRequest) -> None:
+        if CACHE in request.env:
+            inner = Path(request.env[CACHE]) / "made-up-module" / "locked"
+            (inner / "deeper").mkdir(parents=True)
+            (inner / "deeper" / "entry").write_text("made-up cache entry\n")
+            (inner / "deeper" / "entry").chmod(0o444)
+            inner.chmod(mode)
+
+    as_cmd.behaviour.during = during
+    experiment = _experiment(CMD_SIDES, launch=LaunchSettings(fresh_dirs=(CACHE,)))
+    capture = _run(as_cmd, tmp_path, experiment)
+    assert capture.end is not None
+    assert not list((tmp_path / "run" / "artifacts").rglob(FRESH_FOLDER))

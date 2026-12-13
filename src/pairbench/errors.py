@@ -191,6 +191,11 @@ CODES: Final[Mapping[str, Code]] = _table(
         EXIT_ANALYSIS,
         "a capture of one side against its own twins is pooled with a comparison of sides",
     ),
+    Code(
+        "E_POOL_OUTPUTS",
+        EXIT_ANALYSIS,
+        "the output check, its rule, tolerances or source, differs between captures",
+    ),
     # fill
     Code("E_FIGURE_MISSING", EXIT_FIGURE_MISSING, "a document names a figure that is absent"),
     # everything else

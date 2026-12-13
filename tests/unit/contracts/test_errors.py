@@ -50,6 +50,7 @@ EXPECTED: dict[str, tuple[int, ...]] = {
     "E_POOL_CASES": (6,),
     "E_POOL_MACHINE": (6,),
     "E_POOL_MIXED_PURPOSE": (6,),
+    "E_POOL_OUTPUTS": (6,),
     "E_FIGURE_MISSING": (7,),
     "E_INTERNAL": (8,),
     "E_INTERRUPTED": (130,),

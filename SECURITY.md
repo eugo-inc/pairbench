@@ -50,8 +50,9 @@ value in a form the tool does not recognize is still in the hash, and someone wh
 rest of the command can confirm a guess at it by hashing the guess. So give a side a secret
 through the environment with `env_pass`, listing its name under `launch.env_pass`: no file
 records its value and no hash covers it. The capture and the diagnostics are for the person
-who ran the benchmark: the capture keeps the command line as typed, credentials included, and
-the diagnostics hold names from the measured code. pairbench creates the capture, and the files
+who ran the benchmark: the capture keeps the command line as typed, credentials included,
+with the output check on it keeps up to 1 MiB of what each round launch printed as its outputs,
+and the diagnostics hold names from the measured code. pairbench creates the capture, and the files
 that hold what each process, load step and server printed, readable and writable by their owner
 only (mode `0600`), so other users of a shared machine cannot read them; a new results file
 (`results.json`, `results.md`, `report.html`) is made readable by all (mode `0644`) whatever the

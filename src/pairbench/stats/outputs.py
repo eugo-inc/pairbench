@@ -26,14 +26,17 @@ A run and ``pairbench outputs`` read the outputs from text: ``launch_outputs``
 takes the part of a launch's standard output the check reads, and
 ``check_texts`` reads two such texts as the rule's values and checks them,
 failing with the reason ``outputs_unreadable`` when a text does not read as
-the rule's numbers.
+the rule's numbers. Both check through ``check_kept``, which adds what the
+bytes say: outputs whose bytes differ never agree under ``exact``, the same
+bytes always agree, and two outputs that hold nothing to compare are not
+compared.
 """
 
 from __future__ import annotations
 
 import math
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Final, Literal
 
 OutputRule = Literal["exact", "numeric", "tokens"]
@@ -335,6 +338,61 @@ def check_texts(
             )
         return token_outputs(x, y, positions=places, min_share=min_share)
     raise ValueError(f"rule is 'exact', 'numeric' or 'tokens': {rule!r}")
+
+
+def holds_nothing(rule: OutputRule, text: str) -> bool:
+    """Whether an output holds nothing the rule compares: no character under ``exact``, and no
+    word under ``numeric`` and ``tokens``."""
+    return text == "" if rule == "exact" else not text.split()
+
+
+def check_kept(
+    baseline: tuple[str | None, str],
+    subject: tuple[str | None, str],
+    *,
+    rule: OutputRule,
+    rel_tol: float = 1e-9,
+    abs_tol: float = 0.0,
+    positions: int | None = None,
+    min_share: float = 1.0,
+) -> OutputCheck | None:
+    """Check two outputs as a run keeps them, each its text and the SHA-256 of its bytes.
+
+    A text of ``None`` is an output kept by its hash alone, which only
+    ``exact`` compares (``check_hashes``). Otherwise the texts are checked by
+    ``check_texts`` and the bytes decide two cases the texts cannot: under
+    ``exact``, outputs whose bytes differ do not agree, also where they read
+    as one text because they are not UTF-8; under every rule, the same bytes
+    agree, also where they do not read as the rule's numbers. Return ``None``
+    when the rule cannot compare the two: by hash under ``numeric`` or
+    ``tokens``, or when both outputs hold nothing to compare
+    (``holds_nothing``), such as a workload that printed no marked line.
+    """
+    (baseline_text, baseline_sha256), (subject_text, subject_sha256) = baseline, subject
+    if baseline_text is None or subject_text is None:
+        return check_hashes(rule, baseline_sha256, subject_sha256)
+    if holds_nothing(rule, baseline_text) and holds_nothing(rule, subject_text):
+        return None
+    check = check_texts(
+        baseline_text,
+        subject_text,
+        rule=rule,
+        rel_tol=rel_tol,
+        abs_tol=abs_tol,
+        positions=positions,
+        min_share=min_share,
+    )
+    same = baseline_sha256 == subject_sha256
+    if rule == "exact" and check.passed and not same:
+        # Two outputs whose bytes differ only where they are not UTF-8 read as one text.
+        return replace(check, passed=False, reason="outputs_differ")
+    if not check.passed and same:
+        # The same bytes are the same outputs, also where they do not read as the rule's
+        # numbers or hold a NaN, which agrees with no number.
+        return replace(
+            check, passed=True, agreed=check.compared, first_difference=None, reason=None
+        )
+    return check
 
 
 def check_hashes(rule: OutputRule, baseline_sha256: str, subject_sha256: str) -> OutputCheck | None:

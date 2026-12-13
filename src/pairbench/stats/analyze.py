@@ -123,7 +123,7 @@ from pairbench.model import (
     workload_difference,
 )
 from pairbench.stats.floor import FloorStat, median, pair_rounds, usable_ratio
-from pairbench.stats.outputs import OutputCheck, check_hashes, check_texts
+from pairbench.stats.outputs import OutputCheck, check_kept
 from pairbench.stats.rules import Graded, Grading, Grid, grade, is_significant
 from pairbench.stats.signtest import sign_test
 
@@ -402,6 +402,28 @@ def _working_folder_refusal(first: Capture, other: Capture) -> Refusal | None:
     return None
 
 
+def _output_check_of(capture: Capture) -> OutputSettings | None:
+    """The output check a capture recorded, or ``None`` when it was off, whatever its other
+    settings."""
+    settings = capture.output_settings()
+    return settings if settings.on else None
+
+
+def _output_check_words(capture: Capture) -> str:
+    """The recorded output check of a capture, in words."""
+    settings = _output_check_of(capture)
+    if settings is None:
+        return "off"
+    if settings.rule == "numeric":
+        how = f"rel_tol {settings.rel_tol:g}, abs_tol {settings.abs_tol:g}"
+    elif settings.rule == "tokens":
+        places = "every place" if settings.positions is None else f"{settings.positions} places"
+        how = f"{places}, min_share {settings.min_share:g}"
+    else:
+        how = ""
+    return f"{settings.rule} ({', '.join(p for p in (how, f'source {settings.source}') if p)})"
+
+
 def _pool_refusals(
     captures: Sequence[Capture], allow_mixed_machines: bool, notes: list[Note]
 ) -> Iterator[Refusal]:
@@ -478,6 +500,16 @@ def _pool_refusals(
                 f"the cases {', '.join(differ)} differ between the captures "
                 f"{first.capture_id} and {other.capture_id}",
                 cases=differ,
+            )
+    checks = _output_check_of(first)
+    for other in captures[1:]:
+        if _output_check_of(other) != checks:
+            yield _refuse(
+                "E_POOL_OUTPUTS",
+                f"the output check differs between the captures {first.capture_id} and "
+                f"{other.capture_id}: {_output_check_words(first)} against "
+                f"{_output_check_words(other)}",
+                captures=[first.capture_id, other.capture_id],
             )
     machines = {_machine_key(c) for c in captures}
     if len(machines) > 1:
@@ -1038,18 +1070,26 @@ def _check_grid(capture: Capture, notes: list[Note]) -> int:
 def _pool_baseline_notes(captures: Sequence[Capture], baseline: str | None) -> list[Note]:
     """One note when pooled captures name different baselines and none was named.
 
-    The baseline of the first capture is then the baseline of every capture.
+    The baselines of the first capture are then the baselines of every capture.
+    A capture that records several baselines differs from another when any of
+    them does.
     """
-    named = [(c.capture_id, c.baseline) for c in captures]
-    if baseline is not None or len({b for _, b in named}) < 2 or named[0][1] is None:
+    named = [(c.capture_id, c.baselines) for c in captures]
+    if baseline is not None or len({b for _, b in named}) < 2 or not named[0][1]:
         return []
-    shown = ", ".join(f"{b} in {ident}" for ident, b in named if b is not None)
+    shown = ", ".join(f"{' and '.join(b)} in {ident}" for ident, b in named if b)
+    first = named[0][1]
+    which = (
+        f"{first[0]}, the baseline of the first capture, is the baseline of the pool; name the "
+        "baseline to choose another"
+        if len(first) == 1
+        else f"{' and '.join(first)}, the baselines of the first capture, are the baselines of "
+        "the pool; name the baselines to choose others"
+    )
     return [
         Note(
             code=NOTE_POOL_BASELINE,
-            message=f"the pooled captures do not name one baseline ({shown}); {named[0][1]}, "
-            "the baseline of the first capture, is the baseline of the pool; name the "
-            "baseline to choose another",
+            message=f"the pooled captures do not name one baseline ({shown}); {which}",
         )
     ]
 
@@ -1818,27 +1858,15 @@ def _check_one(
     """Check one round's outputs, or ``None`` when the rule cannot compare them."""
     rule = settings.rule
     assert rule != "off"
-    if baseline.text is None or subject.text is None:
-        return check_hashes(rule, baseline.sha256, subject.sha256)
-    check = check_texts(
-        baseline.text,
-        subject.text,
+    return check_kept(
+        (baseline.text, baseline.sha256),
+        (subject.text, subject.sha256),
         rule=rule,
         rel_tol=settings.rel_tol,
         abs_tol=settings.abs_tol,
         positions=settings.positions,
         min_share=settings.min_share,
     )
-    if rule == "exact" and check.passed and baseline.sha256 != subject.sha256:
-        # Two outputs whose bytes differ only where they are not UTF-8 read as one text.
-        return replace(check, passed=False, reason="outputs_differ")
-    if not check.passed and baseline.sha256 == subject.sha256:
-        # The same bytes are the same outputs, also where they do not read as the rule's
-        # numbers or hold a NaN, which agrees with no number.
-        return replace(
-            check, passed=True, agreed=check.compared, first_difference=None, reason=None
-        )
-    return check
 
 
 def _round_checks(
@@ -1896,8 +1924,9 @@ def _agreement(
             message=f"no round holds outputs of both {subject} and {baseline} that the rule "
             f"{rule} can compare, so a FASTER or BETTER case of {subject} against {baseline} "
             "is UNRESOLVED: outputs are kept from the standard output of command, Python "
-            "environment and image sides, and only the rule exact compares outputs larger "
-            "than the capture keeps",
+            "environment and image sides, a round where both outputs are empty, or under "
+            "numeric or tokens hold no word, compares nothing, and only the rule exact "
+            "compares outputs larger than the capture keeps",
         )
         return record, [note]
     agreed = sum(1 for _, c in checks if c.passed)
@@ -1965,6 +1994,11 @@ def _with_outputs(
     out: list[Comparison] = []
     for c in comparisons:
         record = found[(c.subject, c.baseline)]
+        sensitivity = c.sensitivity
+        if record.status != "agree" and sensitivity.outcome == "better":
+            # The comparison without the disturbed rounds is of the same outputs, so a better
+            # outcome there is downgraded as well; whether it agrees is kept.
+            sensitivity = replace(sensitivity, outcome="unresolved")
         if c.outcome == "better" and record.status != "agree":
             reason: Reason = (
                 "outputs_disagree" if record.status == "disagree" else "outputs_not_checked"
@@ -1978,10 +2012,11 @@ def _with_outputs(
                     reason=reason,
                     reasons=(reason,),
                     outputs=record,
+                    sensitivity=sensitivity,
                 )
             )
         else:
-            out.append(replace(c, outputs=record))
+            out.append(replace(c, outputs=record, sensitivity=sensitivity))
     return tuple(out), notes
 
 

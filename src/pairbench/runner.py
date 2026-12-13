@@ -27,6 +27,7 @@ import os
 import secrets
 import shutil
 import signal
+import stat
 import subprocess
 import sys
 import time
@@ -193,23 +194,39 @@ def _fresh_env(artifacts: Path, names: Sequence[str], run: int) -> dict[str, str
 
 
 def _remove_fresh(artifacts: Path) -> None:
-    """Remove the fresh folders of a launch, giving its owner write permission where the
-    launch took it away; a link is removed, never followed."""
+    """Remove the fresh folders of a launch, giving its owner the permissions the launch took
+    away, also on a folder the owner may not read; a link is removed, never followed. Nothing
+    is raised: a part that cannot be removed stays."""
     root = artifacts / FRESH_FOLDER
     if root.is_symlink() or not root.exists():
         with contextlib.suppress(OSError):
             root.unlink()
         return
+    tried: set[str] = set()
 
-    def retry(function: Callable[..., Any], path: str, _error: Any) -> None:
-        with contextlib.suppress(OSError):
-            os.chmod(os.path.dirname(path), 0o700)
-            function(path)
+    def remove(top: str) -> None:
+        if sys.version_info >= (3, 12):
+            shutil.rmtree(top, onexc=retry)
+        else:
+            shutil.rmtree(top, onerror=retry)
 
-    if sys.version_info >= (3, 12):
-        shutil.rmtree(root, onexc=retry)
-    else:
-        shutil.rmtree(root, onerror=retry)
+    def retry(_function: Callable[..., Any], path: str, _error: Any) -> None:
+        # The step that failed may be one that takes more than a path, such as opening a
+        # folder, so the path is removed again here rather than by the step itself.
+        try:
+            with contextlib.suppress(OSError):
+                os.chmod(os.path.dirname(path), stat.S_IRWXU)
+            info = os.lstat(path)
+            if not stat.S_ISDIR(info.st_mode):
+                os.unlink(path)
+            elif path not in tried:
+                tried.add(path)
+                os.chmod(path, stat.S_IRWXU)
+                remove(path)
+        except Exception:  # a part that cannot be removed stays; the launch goes on
+            return
+
+    remove(os.fspath(root))
 
 
 def _outputs_of(artifacts: Path, source: Literal["stdout", "marked"]) -> tuple[str | None, str]:
@@ -909,57 +926,66 @@ class _Run:
         extra = {**pad, **(work_factor_env() if control and not repeat else {})}
         fresh = settings.fresh_dirs if entry.kind in FRESH_DIR_KINDS else ()
         extra_second = dict(extra)
-        if fresh:
-            extra = {**extra, **_fresh_env(artifacts, fresh, 1)}
+        try:
+            if fresh:
+                extra = {**extra, **_fresh_env(artifacts, fresh, 1)}
+                if repeat:
+                    extra_second = {**extra_second, **_fresh_env(artifacts, fresh, 2)}
+            command = list(resolved.command or ())
+            driver = self.driver_for(entry)
+            client = driver.where == "client"
+            file_side = entry.kind == KIND_FILE
+
+            runs: list[DriverContext] = [ctx]
             if repeat:
-                extra_second = {**extra_second, **_fresh_env(artifacts, fresh, 2)}
-        command = list(resolved.command or ())
-        driver = self.driver_for(entry)
-        client = driver.where == "client"
-        file_side = entry.kind == KIND_FILE
+                first, second = run_folders(artifacts, ctx.artifacts_in_side)
+                runs = []
+                for host, inside in (first, second):
+                    host.mkdir(parents=True, exist_ok=True)
+                    runs.append(dataclasses.replace(ctx, artifacts=host, artifacts_in_side=inside))
 
-        runs: list[DriverContext] = [ctx]
-        if repeat:
-            first, second = run_folders(artifacts, ctx.artifacts_in_side)
-            runs = []
-            for host, inside in (first, second):
-                host.mkdir(parents=True, exist_ok=True)
-                runs.append(dataclasses.replace(ctx, artifacts=host, artifacts_in_side=inside))
+            load: _Load | None = None
+            argv: tuple[str, ...] | None = None
+            env: dict[str, str] = dict(extra)
+            second_run: PreparedRun | None = None
+            if file_side:
+                env = {}
+            elif client:
+                load = _Load(driver, runs, list(experiment.workload or ()))
+            else:
+                prepared = [driver.prepare(run, list(command)) for run in runs]
+                argv = prepared[0].argv or None
+                env = {**prepared[0].env, **extra}
+                if repeat:
+                    second_run = PreparedRun(
+                        argv=prepared[1].argv or None, env={**prepared[1].env, **extra_second}
+                    )
+            request = LaunchRequest(
+                run_id=self.run_id,
+                seq=seq,
+                phase=phase,
+                round=round_,
+                pos=pos,
+                name=entry.name,
+                artifacts=artifacts,
+                argv=argv,
+                env=env,
+                load=load,
+                second=second_run,
+            )
 
-        load: _Load | None = None
-        argv: tuple[str, ...] | None = None
-        env: dict[str, str] = dict(extra)
-        second_run: PreparedRun | None = None
-        if file_side:
-            env = {}
-        elif client:
-            load = _Load(driver, runs, list(experiment.workload or ()))
-        else:
-            prepared = [driver.prepare(run, list(command)) for run in runs]
-            argv = prepared[0].argv or None
-            env = {**prepared[0].env, **extra}
-            if repeat:
-                second_run = PreparedRun(
-                    argv=prepared[1].argv or None, env={**prepared[1].env, **extra_second}
-                )
-        request = LaunchRequest(
-            run_id=self.run_id,
-            seq=seq,
-            phase=phase,
-            round=round_,
-            pos=pos,
-            name=entry.name,
-            artifacts=artifacts,
-            argv=argv,
-            env=env,
-            load=load,
-            second=second_run,
-        )
-
-        sampler = (
-            None if file_side else self.services.checks.start_witness(settings.cpus, settings.gpus)
-        )
-        power = None if file_side else self.start_power(settings.gpus)
+            sampler = (
+                None
+                if file_side
+                else self.services.checks.start_witness(settings.cpus, settings.gpus)
+            )
+            power = None if file_side else self.start_power(settings.gpus)
+        except BaseException:
+            # A step before the launch failed: its fresh folders go as they do after it.
+            if fresh:
+                with contextlib.suppress(Exception):
+                    _remove_fresh(artifacts)
+            raise
         start = time.monotonic()
         try:
             with self.notes.hold():
@@ -973,13 +999,10 @@ class _Run:
             with contextlib.suppress(Exception):
                 self.stop_power(power, start, end, load, settings.gpus)
             if fresh:
-                with contextlib.suppress(OSError):
+                with contextlib.suppress(Exception):
                     _remove_fresh(artifacts)
             make_owner_only(artifacts, within=self.held)
             raise
-        if fresh:
-            # After the clock stopped and before anything reads the folder.
-            _remove_fresh(artifacts)
         own_cpu = outcome.cpu_s
         if load is not None and own_cpu is not None:
             own_cpu += load.cpu_s
@@ -991,6 +1014,10 @@ class _Run:
             )
             reading = self.stop_power(power, start, end, load, settings.gpus)
         finally:
+            # The fresh folders go after the witness and the energy reading stop, so
+            # neither counts their removal, and before anything reads the folder.
+            if fresh:
+                _remove_fresh(artifacts)
             # After the witness and the energy reading stop, so neither counts
             # it, and also when one of them fails to stop.
             make_owner_only(artifacts, within=self.held)

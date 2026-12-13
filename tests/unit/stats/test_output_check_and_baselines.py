@@ -25,8 +25,9 @@ from pairbench.model import (
     Comparison,
     Results,
 )
+from pairbench.report import sensitivity_facts
 from pairbench.results import load_schema
-from pairbench.stats.analyze import analyze_captures
+from pairbench.stats.analyze import NOTE_POOL_BASELINE, analyze_captures, pool_refusals
 from pairbench.stats.holm import holm
 from pairbench.stats.selftest import synthetic_capture
 
@@ -352,3 +353,162 @@ def test_the_same_bytes_agree_also_where_they_do_not_read_as_numbers() -> None:
     check = only(results).outputs
     assert check is not None and check.check is not None
     assert (check.status, check.check.passed, check.check.agreed) == ("agree", True, 2)
+
+
+# ---------------------------------------------------------------------------
+# Pools, empty outputs and the comparison without disturbed rounds
+# ---------------------------------------------------------------------------
+
+
+def noisy(entry: str, case: str, round_: int, u: float) -> float:
+    """``halved`` with a little of the capture's own noise, so two captures hold different rows."""
+    return halved(entry, case, round_, u) * (1 + 0.001 * u)
+
+
+def _differing(name: str, round_: int) -> str:
+    return "answer 41\n" if name.startswith("new") else ANSWER
+
+
+def _close_numbers(name: str, round_: int) -> str:
+    return "1.0\n" if name.startswith("new") else "1.0000001\n"
+
+
+@pytest.mark.parametrize(
+    ("first", "second", "words"),
+    [
+        (
+            lambda: synthetic_capture(noisy, capture_id="a", seed=1),
+            lambda: with_outputs(synthetic_capture(noisy, capture_id="b", seed=2), _differing),
+            "off against exact (source stdout)",
+        ),
+        (
+            lambda: with_outputs(synthetic_capture(noisy, capture_id="a", seed=1), _differing),
+            lambda: synthetic_capture(noisy, capture_id="b", seed=2),
+            "exact (source stdout) against off",
+        ),
+        (
+            lambda: with_outputs(
+                synthetic_capture(noisy, capture_id="a", seed=1),
+                _close_numbers,
+                rule="numeric",
+                rel_tol=1e-3,
+            ),
+            lambda: with_outputs(synthetic_capture(noisy, capture_id="b", seed=2), _close_numbers),
+            "numeric (rel_tol 0.001, abs_tol 0, source stdout) against exact (source stdout)",
+        ),
+        (
+            lambda: with_outputs(
+                synthetic_capture(noisy, capture_id="a", seed=1), same_answer, source="marked"
+            ),
+            lambda: with_outputs(synthetic_capture(noisy, capture_id="b", seed=2), same_answer),
+            "exact (source marked) against exact (source stdout)",
+        ),
+    ],
+)
+def test_captures_whose_output_checks_differ_are_not_pooled(
+    first: Callable[[], Capture], second: Callable[[], Capture], words: str
+) -> None:
+    a, b = first(), second()
+    with pytest.raises(Refusal) as caught:
+        analyze_captures((a, b), rule=STRICT)
+    assert (caught.value.code, caught.value.exit_code) == ("E_POOL_OUTPUTS", 6)
+    assert caught.value.message == (
+        f"the output check differs between the captures a and b: {words}"
+    )
+    assert [r.code for r in pool_refusals([a, b])] == ["E_POOL_OUTPUTS"]
+
+
+def test_captures_with_the_same_output_check_or_none_are_pooled() -> None:
+    off = analyze_captures(
+        (
+            synthetic_capture(noisy, capture_id="a", seed=1),
+            synthetic_capture(noisy, capture_id="b", seed=2),
+        ),
+        rule=STRICT,
+    )
+    assert only(off).outputs is None
+    on = analyze_captures(
+        (
+            with_outputs(synthetic_capture(noisy, capture_id="a", seed=1), same_answer),
+            with_outputs(synthetic_capture(noisy, capture_id="b", seed=2), same_answer),
+        ),
+        rule=STRICT,
+    )
+    c = only(on)
+    assert c.outputs is not None
+    assert (c.verdict, c.outputs.status, c.outputs.rounds_checked) == ("FASTER", "agree", 2 * R16)
+
+
+@pytest.mark.parametrize(
+    ("rule", "text"),
+    [("exact", ""), ("numeric", ""), ("tokens", ""), ("numeric", " \n"), ("tokens", "\n\n")],
+)
+def test_outputs_that_hold_nothing_on_both_sides_are_not_checked(rule: str, text: str) -> None:
+    results = analyze(with_outputs(synthetic_capture(halved), lambda name, round_: text, rule=rule))
+    c = only(results)
+    assert (c.verdict, c.outcome, c.reason) == ("UNRESOLVED", "unresolved", "outputs_not_checked")
+    assert c.outputs is not None
+    assert (c.outputs.status, c.outputs.rounds_checked, c.outputs.check) == (
+        "not_checked",
+        0,
+        None,
+    )
+    assert notes(results, NOTE_OUTPUTS_NOT_CHECKED) == [
+        f"no round holds outputs of both new and old that the rule {rule} can compare, so a "
+        "FASTER or BETTER case of new against old is UNRESOLVED: outputs are kept from the "
+        "standard output of command, Python environment and image sides, a round where both "
+        "outputs are empty, or under numeric or tokens hold no word, compares nothing, and only "
+        "the rule exact compares outputs larger than the capture keeps"
+    ]
+    valid(results)
+
+
+def test_an_empty_output_against_one_that_holds_words_disagrees() -> None:
+    def outputs(name: str, round_: int) -> str:
+        return "" if name.startswith("new") else ANSWER
+
+    c = only(analyze(with_outputs(synthetic_capture(halved), outputs)))
+    assert c.outputs is not None
+    assert (c.verdict, c.outputs.status) == ("UNRESOLVED", "disagree")
+
+
+def test_without_disturbed_rounds_a_downgraded_comparison_reads_unresolved() -> None:
+    cap = with_outputs(synthetic_capture(halved, disturbed=(3,), rounds=20), _differing)
+    results = analyze(cap)
+    c = only(results)
+    assert (c.verdict, c.reason) == ("UNRESOLVED", "outputs_disagree")
+    assert (c.sensitivity.rounds_set_aside, c.sensitivity.outcome, c.sensitivity.agrees) == (
+        (3,),
+        "unresolved",
+        True,
+    )
+    assert sensitivity_facts(results, results.comparisons) == [
+        "Without disturbed rounds 3, matmul (new against old): 0.50x UNRESOLVED, agrees."
+    ]
+
+
+def test_pooled_captures_that_differ_in_a_second_baseline_get_the_note() -> None:
+    def roles(cap: Capture, baselines: tuple[str, ...]) -> Capture:
+        sides = tuple(
+            s.with_role("baseline" if s.name in baselines else "subject")
+            if s.role in ("subject", "baseline")
+            else s
+            for s in cap.sides
+        )
+        return dataclasses.replace(cap, sides=sides)
+
+    a = roles(synthetic_capture(noisy, subjects=("new", "mid"), capture_id="a"), ("mid", "old"))
+    b = roles(synthetic_capture(noisy, subjects=("new", "mid"), capture_id="b", seed=2), ("old",))
+    results = analyze_captures((a, b), rule=STRICT)
+    assert [(c.subject, c.baseline) for c in results.comparisons] == [
+        ("new", "mid"),
+        ("new", "old"),
+    ]
+    assert [(n.code, n.message) for n in results.notes] == [
+        (
+            NOTE_POOL_BASELINE,
+            "the pooled captures do not name one baseline (mid and old in a, old in b); mid and "
+            "old, the baselines of the first capture, are the baselines of the pool; name the "
+            "baselines to choose others",
+        )
+    ]

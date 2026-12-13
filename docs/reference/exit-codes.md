@@ -70,6 +70,7 @@ pairbench: see https://eugo.io/docs/pairbench/0.6/reference/exit-codes/#e_usage
 | `E_POOL_CASES` | 6 | experiment | the case sets or units differ between captures |
 | `E_POOL_MACHINE` | 6 | experiment | the CPU or GPU identity differs between captures (allow with `--allow-mixed-machines`) |
 | `E_POOL_MIXED_PURPOSE` | 6 | experiment | a capture of one side against its own twins is pooled with a comparison of sides |
+| `E_POOL_OUTPUTS` | 6 | experiment | the output check, its rule, tolerances or source, differs between captures |
 | `E_FIGURE_MISSING` | 7 | experiment | a document names a figure that is absent; every missing key is listed |
 | `E_INTERNAL` | 8 | experiment | internal error |
 | `E_INTERRUPTED` | 130 | experiment | the run was interrupted |
@@ -405,6 +406,14 @@ Exit code 6.
 **Cause.** A capture of one side against its own twins is pooled with a comparison of sides.
 
 **Fix.** Pool captures of the same purpose only.
+
+### E_POOL_OUTPUTS
+
+Exit code 6.
+
+**Cause.** The [output check](../method/output-check.md) differs between the captures being pooled: it is on in one and off in another, or its rule, tolerances or source differ. A FASTER or BETTER case keeps its verdict only when the outputs agree, so the pool would grade its rounds under one capture's rule, and the verdict would depend on the order of the captures. Captures whose check is off in both pool, whatever their other settings.
+
+**Fix.** Pool only captures run with the same `[outputs]` table, or compare the captures one at a time.
 
 ### E_FIGURE_MISSING
 

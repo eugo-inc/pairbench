@@ -271,7 +271,8 @@ def check_pool(captures: Sequence[Capture], *, allow_mixed_machines: bool = Fals
     a capture of one side against its twins pooled with a comparison
     (``E_POOL_MIXED_PURPOSE``), a side, workload,
     setup or working folder that changed (``E_POOL_SIDE_DRIFT``), other cases
-    or units (``E_POOL_CASES``), another machine (``E_POOL_MACHINE``, not
+    or units (``E_POOL_CASES``), another output check
+    (``E_POOL_OUTPUTS``), another machine (``E_POOL_MACHINE``, not
     listed with ``allow_mixed_machines``) and names a run marked that cannot
     be read alike (``E_USAGE``). Each is a ``Refusal`` with its text code,
     exit code, scope, message and detail, returned, not raised, in the order

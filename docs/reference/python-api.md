@@ -55,9 +55,10 @@ def fill(template: str | Path, results: Results | Mapping[str, Results]) -> str
 | `E_POOL_MIXED_PURPOSE` | a capture of one side against its twins pooled with a comparison |
 | `E_POOL_SIDE_DRIFT` | other sides, or a side's fingerprint, setup, working folder or workload changed |
 | `E_POOL_CASES` | the case sets or units differ |
+| `E_POOL_OUTPUTS` | the output check is on in one and off in another, or its rule, tolerances or source differ |
 | `E_POOL_MACHINE` | the CPU or GPU identity differs; not listed with `allow_mixed_machines=True` |
 
-Each pair of captures gives at most one of the first three. A capture whose sides differ from the first capture's gives one `E_POOL_SIDE_DRIFT` for its sides and none for their fingerprints, setups, working folders or workload, which cannot be matched; its cases and its machine are checked as those of every capture are, so it can also give `E_POOL_CASES` and `E_POOL_MACHINE`. Most checks compare each capture with the first one given, so the entries after the first, and the captures they name, can change with the order of the captures. One capture, or none, gives an empty list. `check_pool` does not check that each capture is complete or that its grid of rounds matches its lineup: `analyze` does that for every capture, pooled or not. The notes a pool adds to the results, such as `allow_mixed_machines` or `pool_folders_merged`, are added by `analyze`.
+Each pair of captures gives at most one of the first three. A capture whose sides differ from the first capture's gives one `E_POOL_SIDE_DRIFT` for its sides and none for their fingerprints, setups, working folders or workload, which cannot be matched; its cases and its machine are checked as those of every capture are, so it can also give `E_POOL_CASES`, `E_POOL_OUTPUTS` and `E_POOL_MACHINE`. Most checks compare each capture with the first one given, so the entries after the first, and the captures they name, can change with the order of the captures. One capture, or none, gives an empty list. `check_pool` does not check that each capture is complete or that its grid of rounds matches its lineup: `analyze` does that for every capture, pooled or not. The notes a pool adds to the results, such as `allow_mixed_machines` or `pool_folders_merged`, are added by `analyze`.
 
 <!-- example -->
 ```python

@@ -59,6 +59,7 @@ backslashes show doubled there. Read the message from `refusals[]` of the result
 | `E_POOL_CASES` | 6 | the case sets or units differ between captures |
 | `E_POOL_MACHINE` | 6 | the CPU or GPU identity differs between captures |
 | `E_POOL_MIXED_PURPOSE` | 6 | a capture of one side against its own twins is pooled with a comparison of sides |
+| `E_POOL_OUTPUTS` | 6 | the output check, its rule, tolerances or source, differs between captures |
 | `E_FIGURE_MISSING` | 7 | a document names a figure that is absent |
 | `E_INTERNAL` | 8 | internal error |
 | `E_INTERRUPTED` | 130 | the run was interrupted |
