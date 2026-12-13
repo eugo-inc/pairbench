@@ -2402,7 +2402,7 @@ class AnalyzeCaptures(Protocol):
         captures: Sequence[Capture],
         *,
         rule: Rule,
-        baseline: str | None = None,
+        baseline: str | Sequence[str] | None = None,
         floors: Floors | None = None,
         allow_incomplete: bool = False,
         allow_mixed_machines: bool = False,

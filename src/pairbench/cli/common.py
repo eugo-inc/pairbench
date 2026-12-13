@@ -89,6 +89,13 @@ def one_baseline(options: argparse.Namespace) -> str | None:
     return names[0] if names else None
 
 
+def named_baselines(options: argparse.Namespace) -> tuple[str, ...]:
+    """The names after every ``--baseline``, each split at commas, in order and each once."""
+    from pairbench.config import baseline_names
+
+    return baseline_names(options.baseline or [])
+
+
 def experiment_from(options: argparse.Namespace) -> Experiment:
     """Build the experiment of a ``run`` or ``plan`` command from every source."""
     from pairbench import config, registry
@@ -97,7 +104,7 @@ def experiment_from(options: argparse.Namespace) -> Experiment:
     flags = config.flag_config(
         {flag: value for flag, value in given.items() if value is not None},
         sides=options.side,
-        baseline=one_baseline(options),
+        baseline=named_baselines(options),
         workload=options.after or None,
     )
     path = Path(options.config) if options.config else None
@@ -195,6 +202,7 @@ __all__ = [
     "emit",
     "experiment_from",
     "fail_on_code",
+    "named_baselines",
     "one_baseline",
     "print_command_note",
     "print_note",

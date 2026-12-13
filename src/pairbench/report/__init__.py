@@ -70,6 +70,8 @@ REASON_WORDS: Mapping[str, str] = {
     "not_significant": "the difference lies outside the noise but is not significant",
     "order_unbalanced": "one side ran first more than three times as often as the other",
     "sensitive_to_disturbed_rounds": "the outcome changes when disturbed rounds are set aside",
+    "outputs_disagree": "faster or better, but the outputs differ from the baseline's",
+    "outputs_not_checked": "faster or better, but the outputs could not be checked",
     "positive_control_failed": "the positive control failed, so no verdict of this run holds",
     "nonpositive_value": "a value of zero or less was recorded",
     "too_far_apart": (
@@ -140,7 +142,11 @@ def case_label(case: str) -> str:
 
 @dataclass(frozen=True)
 class Row:
-    """One row of a verdict table, every cell as text."""
+    """One row of a verdict table, every cell as text.
+
+    ``outputs`` is the output check of the row's pair, or ``None`` when the
+    check is off.
+    """
 
     case: str
     subject: str
@@ -149,6 +155,14 @@ class Row:
     noise: str
     p: str
     verdict: str
+    outputs: str | None = None
+
+    def cells(self) -> tuple[str, ...]:
+        """The cells of the row in the order of ``Table.header``."""
+        cells = (self.case, self.subject, self.baseline, self.change, self.noise, self.p)
+        return (
+            (*cells, self.verdict) if self.outputs is None else (*cells, self.outputs, self.verdict)
+        )
 
 
 @dataclass(frozen=True)
@@ -158,6 +172,14 @@ class Table:
     subject: str
     baseline: str
     rows: tuple[Row, ...]
+
+    @property
+    def header(self) -> tuple[str, ...]:
+        """The header of the table: an ``outputs`` column beside the verdict when a row has one."""
+        head = ("case", self.subject, self.baseline, "change", "noise", "p")
+        if any(row.outputs is not None for row in self.rows):
+            return (*head, "outputs", "verdict")
+        return (*head, "verdict")
 
 
 def cases_of(results: Results) -> dict[str, Case]:
@@ -252,6 +274,48 @@ def comparison_reason_words(comparison: Comparison) -> str:
     return reason_words(reason)
 
 
+def outputs_cell(comparison: Comparison) -> str | None:
+    """Return the output check of a comparison's pair, ``agree 12/12``, or ``None`` when off."""
+    o = comparison.outputs
+    if o is None:
+        return None
+    if o.status == "not_checked":
+        return "not checked"
+    if o.status == "not_repeatable":
+        return f"not repeatable ({', '.join(o.not_repeatable)})"
+    word = "agree" if o.status == "agree" else "DISAGREE"
+    return f"{word} {o.rounds_agreed}/{o.rounds_checked}"
+
+
+def outputs_facts(comparisons: Sequence[Comparison]) -> list[str]:
+    """Return one sentence per pair whose outputs were checked: the rule and what it found."""
+    facts: list[str] = []
+    seen: set[tuple[str, str]] = set()
+    for c in comparisons:
+        o = c.outputs
+        if o is None or (c.subject, c.baseline) in seen:
+            continue
+        seen.add((c.subject, c.baseline))
+        where = f"Outputs of {c.subject} against {c.baseline} (rule {o.rule})"
+        if o.status == "not_checked":
+            facts.append(f"{where}: not checked, no round held outputs of both to compare.")
+        elif o.status == "not_repeatable":
+            facts.append(
+                f"{where}: not judged, the outputs of {', '.join(o.not_repeatable)} differ from "
+                "its own twin's."
+            )
+        elif o.status == "disagree":
+            facts.append(
+                f"{where}: differ in {o.rounds_checked - o.rounds_agreed} of {o.rounds_checked} "
+                f"rounds checked, first in round {o.first_round_differs}."
+            )
+        else:
+            facts.append(
+                f"{where}: agree in {o.rounds_agreed} of {o.rounds_checked} rounds checked."
+            )
+    return facts
+
+
 def verdict_cell(comparison: Comparison) -> str:
     """Return the verdict of a comparison, with its reason in plain words when it has one."""
     if comparison.reason is None:
@@ -271,6 +335,7 @@ def row_of(
         noise=noise_cell(comparison, verbose=verbose),
         p=p_cell(comparison, raw=raw),
         verdict=verdict_cell(comparison),
+        outputs=outputs_cell(comparison),
     )
 
 
@@ -289,6 +354,15 @@ def tables(
         Table(subject=subject, baseline=baseline, rows=tuple(rows))
         for (subject, baseline), rows in grouped.items()
     )
+
+
+def baseline_names(results: Results) -> tuple[str, ...]:
+    """Return the names of the baselines in the order they were compared with, else the sides
+    whose role says so."""
+    compared = tuple(dict.fromkeys(c.baseline for c in results.comparisons))
+    if compared:
+        return compared
+    return tuple(side.name for side in results.sides if side.role == "baseline")
 
 
 def baseline_name(results: Results) -> str | None:
@@ -489,11 +563,16 @@ def footer(results: Results, comparisons: Sequence[Comparison]) -> list[str]:
             facts.append(SECONDARY_P_FACT)
     facts.append(f"Rule: {results.rule.name}.")
     facts.append(f"Machine state: {results.machine_state.status}.")
-    facts.append(f"Baseline: {baseline_name(results) or 'none'}.")
+    baselines = baseline_names(results)
+    if len(baselines) > 1:
+        facts.append(f"Baselines: {', '.join(baselines)}.")
+    else:
+        facts.append(f"Baseline: {baseline_name(results) or 'none'}.")
     facts.append(control_fact(results))
     for check in degraded_checks(results):
         facts.append(f"Check {check.name}: {check.status} ({check.message}).")
     facts.extend(floor_facts(comparisons))
+    facts.extend(outputs_facts(comparisons))
     facts.extend(sensitivity_facts(results, comparisons))
     for note in results.notes:
         if note.code == NOTE_LAUNCH_COST_SHARE:
@@ -535,6 +614,7 @@ __all__ = [
     "Row",
     "Table",
     "baseline_name",
+    "baseline_names",
     "case_label",
     "cases_of",
     "change_cell",
@@ -548,6 +628,8 @@ __all__ = [
     "footer",
     "graded_on_raw_p",
     "noise_cell",
+    "outputs_cell",
+    "outputs_facts",
     "p_cell",
     "raw_p_fact",
     "reason_words",

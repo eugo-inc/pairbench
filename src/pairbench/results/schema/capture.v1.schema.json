@@ -690,6 +690,21 @@
         },
         "timed_out": {
           "type": "boolean"
+        },
+        "outputs": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The launch's outputs as UTF-8 text, kept only when the output check is on; null when they are larger than 1 MiB."
+        },
+        "outputs_sha256": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "The SHA-256 of the launch's outputs, kept only when the output check is on."
         }
       },
       "required": [

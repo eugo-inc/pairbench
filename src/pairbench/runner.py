@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import contextlib
 import dataclasses
+import hashlib
 import os
 import secrets
 import shutil
@@ -34,10 +35,11 @@ from collections import Counter
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
-from typing import Any
+from typing import Any, Literal
 
 from pairbench import registry
 from pairbench.api import (
+    ARTIFACT_STDOUT,
     DEFAULT_SEED,
     GROUP_DRIVERS,
     GROUP_GATES,
@@ -105,9 +107,12 @@ from pairbench.model import (
     FILE_CAPTURE,
     FILE_PLAN,
     KIND_CMD,
+    KIND_CONDA,
     KIND_FILE,
     KIND_IMAGE,
+    KIND_PYTHON,
     KIND_SERVE,
+    KIND_VENV,
     NOTE_CONTROL_CANNOT_REPEAT,
     NOTE_CONTROL_CASE_MISSING,
     NOTE_DECLARED_IDENTICAL,
@@ -121,6 +126,7 @@ from pairbench.model import (
     NOTE_UNDERPOWERED,
     NOTE_UNPINNED_MIXED_CORES,
     NOTE_WITNESS_UNDECIDED,
+    OUTPUTS_MAX_BYTES,
     READINESS_GATES,
     REDACTED,
     SEED_DRIVER,
@@ -167,6 +173,56 @@ from pairbench.model import (
 )
 from pairbench.plan import build_plan
 from pairbench.sides.base import OpenFolder, make_owner_only, open_private, working_folder_sha256
+from pairbench.stats.outputs import launch_outputs
+
+# The kinds of side whose launches share the machine's folders, so ``launch.fresh_dirs``
+# gives them new empty ones; an image or serving side starts a new container each launch.
+FRESH_DIR_KINDS: frozenset[str] = frozenset({KIND_CMD, KIND_PYTHON, KIND_VENV, KIND_CONDA})
+# The folder of a launch's artifacts that holds its fresh folders while it runs.
+FRESH_FOLDER = "fresh"
+
+
+def _fresh_env(artifacts: Path, names: Sequence[str], run: int) -> dict[str, str]:
+    """Make one new empty folder per name for one run of a launch; return the variables."""
+    env: dict[str, str] = {}
+    for name in names:
+        folder = artifacts / FRESH_FOLDER / str(run) / name
+        folder.mkdir(parents=True, exist_ok=False)
+        env[name] = os.path.abspath(folder)
+    return env
+
+
+def _remove_fresh(artifacts: Path) -> None:
+    """Remove the fresh folders of a launch, giving its owner write permission where the
+    launch took it away; a link is removed, never followed."""
+    root = artifacts / FRESH_FOLDER
+    if root.is_symlink() or not root.exists():
+        with contextlib.suppress(OSError):
+            root.unlink()
+        return
+
+    def retry(function: Callable[..., Any], path: str, _error: Any) -> None:
+        with contextlib.suppress(OSError):
+            os.chmod(os.path.dirname(path), 0o700)
+            function(path)
+
+    if sys.version_info >= (3, 12):
+        shutil.rmtree(root, onexc=retry)
+    else:
+        shutil.rmtree(root, onerror=retry)
+
+
+def _outputs_of(artifacts: Path, source: Literal["stdout", "marked"]) -> tuple[str | None, str]:
+    """The outputs of a launch as its record keeps them: the text, or ``None`` when larger than
+    ``OUTPUTS_MAX_BYTES``, and the SHA-256 of their bytes. No standard output reads as empty."""
+    try:
+        stdout = (artifacts / ARTIFACT_STDOUT).read_bytes()
+    except FileNotFoundError:
+        stdout = b""
+    data = launch_outputs(stdout, source)
+    text = data.decode("utf-8", errors="replace") if len(data) <= OUTPUTS_MAX_BYTES else None
+    return text, hashlib.sha256(data).hexdigest()
+
 
 LAUNCH_COST_FOLDER = "cost"
 """The folder under the artifacts of a run that holds the empty launches."""
@@ -851,6 +907,12 @@ class _Run:
         ctx = self.context(entry, seq, phase, round_, artifacts)
         pad, pad_length = self.pad(phase, round_)
         extra = {**pad, **(work_factor_env() if control and not repeat else {})}
+        fresh = settings.fresh_dirs if entry.kind in FRESH_DIR_KINDS else ()
+        extra_second = dict(extra)
+        if fresh:
+            extra = {**extra, **_fresh_env(artifacts, fresh, 1)}
+            if repeat:
+                extra_second = {**extra_second, **_fresh_env(artifacts, fresh, 2)}
         command = list(resolved.command or ())
         driver = self.driver_for(entry)
         client = driver.where == "client"
@@ -878,7 +940,7 @@ class _Run:
             env = {**prepared[0].env, **extra}
             if repeat:
                 second_run = PreparedRun(
-                    argv=prepared[1].argv or None, env={**prepared[1].env, **extra}
+                    argv=prepared[1].argv or None, env={**prepared[1].env, **extra_second}
                 )
         request = LaunchRequest(
             run_id=self.run_id,
@@ -910,8 +972,14 @@ class _Run:
                     sampler.stop(None)
             with contextlib.suppress(Exception):
                 self.stop_power(power, start, end, load, settings.gpus)
+            if fresh:
+                with contextlib.suppress(OSError):
+                    _remove_fresh(artifacts)
             make_owner_only(artifacts, within=self.held)
             raise
+        if fresh:
+            # After the clock stopped and before anything reads the folder.
+            _remove_fresh(artifacts)
         own_cpu = outcome.cpu_s
         if load is not None and own_cpu is not None:
             own_cpu += load.cpu_s
@@ -997,6 +1065,10 @@ class _Run:
             raise
         if version is not None:
             record = dataclasses.replace(record, tool_version=version)
+        keeps_outputs = not control and not file_side and entry.kind != KIND_SERVE
+        if experiment.outputs.on and phase == "round" and keeps_outputs:
+            text, sha256 = _outputs_of(artifacts, experiment.outputs.source)
+            record = dataclasses.replace(record, outputs=text, outputs_sha256=sha256)
         if repeat:
             for case in uncombined_cases(read[0], read[1]):
                 self.notes.once(

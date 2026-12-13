@@ -57,8 +57,11 @@ from pairbench.charts import (
 from pairbench.model import Comparison, Diagnostics, Results
 from pairbench.report import (
     SECONDARY_P_FACT,
+    baseline_names,
     comparison_reason_words,
     degraded_checks,
+    outputs_cell,
+    outputs_facts,
     serving_odds_fact,
 )
 from pairbench.results.figures import floor_or, writable_percent
@@ -345,8 +348,11 @@ def _verdict_rows(page: _Page, mine: Sequence[Comparison]) -> list[list[str]]:
             ),
             _cell(noise, number=True),
             _cell(p_value, number=True),
-            _cell(_verdict_words(page, c)),
         ]
+        outputs = outputs_cell(c)
+        if outputs is not None:
+            row.append(_cell(outputs))
+        row.append(_cell(_verdict_words(page, c)))
         if page.options.verbose:
             for floor in (c.floor.subject, c.floor.baseline):
                 value = None if floor is None else writable_percent(floor.value, c.floor.unit)
@@ -374,9 +380,12 @@ def _footer(page: _Page, shown: Sequence[Comparison]) -> str:
             facts.append(SECONDARY_P_FACT)
     facts.append(f"Rule: {results.rule.name}.")
     facts.append(f"Machine state: {results.machine_state.status}.")
-    baseline = page.baseline()
-    if baseline is not None:
+    baselines = baseline_names(results)
+    if len(baselines) > 1:
+        facts.append(f"Baselines: {', '.join(baselines)}.")
+    elif (baseline := page.baseline()) is not None:
         facts.append(f"Baseline: {baseline}.")
+    facts.extend(outputs_facts(shown))
     control = results.controls.positive
     facts.append(f"Positive control: {control.status.replace('_', ' ')}.")
     for degraded in degraded_checks(results):
@@ -470,10 +479,9 @@ def _verdict_section(page: _Page) -> str:
     parts = ["<h2>Verdict</h2>"]
     if not shown:
         parts.append(_paragraph("No comparison is shown.", "missing"))
-    subjects = list(dict.fromkeys(c.subject for c in shown))
-    for subject in subjects:
-        mine = [c for c in shown if c.subject == subject]
-        baseline = mine[0].baseline
+    pairs = list(dict.fromkeys((c.subject, c.baseline) for c in shown))
+    for subject, baseline in pairs:
+        mine = [c for c in shown if (c.subject, c.baseline) == (subject, baseline)]
         head = [
             "case",
             f"{subject} median",
@@ -481,6 +489,7 @@ def _verdict_section(page: _Page) -> str:
             "change",
             "noise",
             "p",
+            *(["outputs"] if any(c.outputs is not None for c in mine) else []),
             "verdict",
         ]
         if page.options.verbose:

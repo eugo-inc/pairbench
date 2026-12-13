@@ -516,6 +516,8 @@
             "not_significant",
             "order_unbalanced",
             "sensitive_to_disturbed_rounds",
+            "outputs_disagree",
+            "outputs_not_checked",
             "positive_control_failed",
             "nonpositive_value",
             "too_far_apart",
@@ -538,6 +540,8 @@
               "not_significant",
               "order_unbalanced",
               "sensitive_to_disturbed_rounds",
+              "outputs_disagree",
+              "outputs_not_checked",
               "positive_control_failed",
               "nonpositive_value",
               "too_far_apart",
@@ -568,6 +572,16 @@
         },
         "sensitivity": {
           "$ref": "#/$defs/Sensitivity"
+        },
+        "outputs": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/OutputsAgreement"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -1196,6 +1210,135 @@
       "required": [
         "code",
         "message"
+      ],
+      "additionalProperties": false
+    },
+    "OutputsAgreement": {
+      "type": "object",
+      "description": "The output check of a subject against a baseline over the rounds that hold outputs of both: agree, disagree, not_repeatable (a side's outputs differ from its own twin's) or not_checked (no round held outputs both sides that the rule could compare).",
+      "properties": {
+        "rule": {
+          "enum": [
+            "exact",
+            "numeric",
+            "tokens"
+          ]
+        },
+        "status": {
+          "enum": [
+            "agree",
+            "disagree",
+            "not_repeatable",
+            "not_checked"
+          ]
+        },
+        "rounds_checked": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "rounds_agreed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "first_round_differs": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "check": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/OutputsCheck"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "not_repeatable": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "rule",
+        "status",
+        "rounds_checked",
+        "rounds_agreed",
+        "first_round_differs",
+        "check"
+      ],
+      "additionalProperties": false
+    },
+    "OutputsCheck": {
+      "type": "object",
+      "description": "One output check: a subject's outputs against a baseline's, or a side's against its twin's. compared counts characters (exact), numbers (numeric) or places (tokens), and is 0 when only the hashes of two outputs too large to keep were compared.",
+      "properties": {
+        "rule": {
+          "enum": [
+            "exact",
+            "numeric",
+            "tokens"
+          ]
+        },
+        "passed": {
+          "type": "boolean"
+        },
+        "compared": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "agreed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "share": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "first_difference": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "reason": {
+          "enum": [
+            "outputs_differ",
+            "lengths_differ",
+            "outside_tolerance",
+            "too_few_tokens_agree",
+            "outputs_unreadable",
+            null
+          ]
+        },
+        "max_abs_error": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "max_rel_error": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "rule",
+        "passed",
+        "compared",
+        "agreed",
+        "share",
+        "first_difference",
+        "reason"
       ],
       "additionalProperties": false
     },

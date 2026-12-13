@@ -122,11 +122,7 @@ def _verdict_section(results: Results, options: ReportOptions) -> list[str]:
     lines: list[str] = []
     for each in tables(results, comparisons, verbose=options.verbose):
         lines.extend(["", f"## {md(each.subject)} against {md(each.baseline)} (baseline)", ""])
-        header = ("case", each.subject, each.baseline, "change", "noise", "p", "verdict")
-        rows = [
-            (r.case, r.subject, r.baseline, r.change, r.noise, r.p, r.verdict) for r in each.rows
-        ]
-        lines.extend(table(header, rows))
+        lines.extend(table(each.header, [r.cells() for r in each.rows]))
     if not comparisons:
         lines.extend(["", "No comparison to show."])
     lines.append("")

@@ -414,6 +414,8 @@ Reason = Literal[
     "not_significant",
     "order_unbalanced",
     "sensitive_to_disturbed_rounds",
+    "outputs_disagree",
+    "outputs_not_checked",
     "positive_control_failed",
     "nonpositive_value",
     "too_far_apart",
@@ -501,6 +503,19 @@ ShownDriver = Literal[
 ]
 RefusalScope = Literal["experiment", "case"]
 NotComputed = Literal["too_few_rounds", "too_many_disturbed"]
+# The output check: the rule two sides' outputs are compared by, where a launch's
+# outputs are read from, and what the check of a subject against a baseline found.
+OutputsRule = Literal["off", "exact", "numeric", "tokens"]
+OutputsCheckedRule = Literal["exact", "numeric", "tokens"]
+OutputsSource = Literal["stdout", "marked"]
+OutputsStatus = Literal["agree", "disagree", "not_repeatable", "not_checked"]
+OutputsReason = Literal[
+    "outputs_differ",
+    "lengths_differ",
+    "outside_tolerance",
+    "too_few_tokens_agree",
+    "outputs_unreadable",
+]
 
 ROLES: Final[tuple[str, ...]] = get_args(Role)
 BETTER: Final[tuple[str, ...]] = get_args(Better)
@@ -530,6 +545,10 @@ DIAGNOSTICS_STATUSES: Final[tuple[str, ...]] = get_args(DiagnosticsStatus)
 DIAGNOSTICS_REASONS: Final[tuple[str, ...]] = get_args(DiagnosticsReason)
 PLOTS_STATUSES: Final[tuple[str, ...]] = get_args(PlotsStatus)
 PLOTS_REASONS: Final[tuple[str, ...]] = get_args(PlotsReason)
+OUTPUTS_RULES: Final[tuple[str, ...]] = get_args(OutputsRule)
+OUTPUTS_REASONS: Final[tuple[str, ...]] = get_args(OutputsReason)
+OUTPUTS_SOURCES: Final[tuple[str, ...]] = get_args(OutputsSource)
+OUTPUTS_STATUSES: Final[tuple[str, ...]] = get_args(OutputsStatus)
 
 # The outcomes of a case that judges, and of a case whose ``better`` is
 # ``none``: it describes, so its outcomes name a direction and no judgment.
@@ -663,6 +682,8 @@ REASONS_UNRESOLVED: Final[tuple[str, ...]] = (
     "not_significant",
     "order_unbalanced",
     "sensitive_to_disturbed_rounds",
+    "outputs_disagree",
+    "outputs_not_checked",
 )
 # In the order that picks the single main reason when several apply.
 REASONS_NO_VERDICT: Final[tuple[str, ...]] = (
@@ -808,6 +829,9 @@ CONTROL_EXPECTED: Final[Mapping[str, float]] = {"lower": 2.0, "higher": 0.5}
 CONTROL_TOLERANCE_BELOW: Final = 0.5
 # The length of the environment pad of a round, in bytes: from zero to this.
 ENV_PAD_MAX: Final = 4096
+# The most bytes of a launch's outputs a capture keeps as text; larger outputs keep their
+# hash only, which the rule ``exact`` compares and the other rules cannot.
+OUTPUTS_MAX_BYTES: Final = 1 << 20
 # Keys of the ``seeds`` table of a capture header.
 SEED_DRIVER: Final = "driver"
 SEED_ENV_PAD: Final = "env_pad"
@@ -852,6 +876,11 @@ NOTE_FLOOR_SUPPLIED: Final = "floor_supplied"
 NOTE_FLOOR_PROVISIONAL: Final = "floor_provisional"
 NOTE_FLOOR_ONE_SIDED: Final = "floor_one_sided"
 NOTE_TWIN_DIFFERS: Final = "twin_differs"
+# The output check: a subject's outputs differ from a baseline's, a side's from its own
+# twin's, or no round held outputs of both sides to check.
+NOTE_OUTPUTS_DISAGREE: Final = "outputs_disagree"
+NOTE_OUTPUTS_NOT_REPEATABLE: Final = "outputs_not_repeatable"
+NOTE_OUTPUTS_NOT_CHECKED: Final = "outputs_not_checked"
 # Two sides with one fingerprint whose specs differ in more than a credential's value.
 NOTE_HIDDEN_DIFFERENCE: Final = "sides_differ_in_hidden_value"
 # Two sides that are one side, compared because identical sides were allowed.
@@ -1957,8 +1986,12 @@ def _encode(value: Any, *, top: bool = False) -> Any:
         record = type(value).RECORD
         if top and record is not None:
             out["t"] = record
+        left_out = type(value).LEFT_OUT_WHEN_NONE
         for f in dataclasses.fields(value):  # type: ignore[arg-type]
-            out[f.name] = _encode(getattr(value, f.name))
+            field_value = getattr(value, f.name)
+            if field_value is None and f.name in left_out:
+                continue
+            out[f.name] = _encode(field_value)
         return out
     if isinstance(value, Mapping):
         return {str(k): _encode(v) for k, v in value.items()}
@@ -2095,11 +2128,16 @@ class _Coerced:
     for a number, ``minLength`` and ``pattern`` for a text. A value of
     ``None`` keeps every limit. The JSON Schemas state the same limits with
     the same words.
+
+    ``LEFT_OUT_WHEN_NONE`` names optional fields whose key the JSON form
+    leaves out while their value is ``None``, so a document that does not use
+    them is written as before they were added.
     """
 
     RECORD: ClassVar[str | None] = None
     OPTIONAL: ClassVar[frozenset[str] | None] = None
     LIMITS: ClassVar[Mapping[str, Mapping[str, Any]]] = {}
+    LEFT_OUT_WHEN_NONE: ClassVar[frozenset[str]] = frozenset()
 
     def __post_init__(self) -> None:
         cls = type(self)
@@ -2661,7 +2699,11 @@ class LaunchSettings(_Model):
     run once inside each side; an empty list means none. ``perf_counters``
     gives a container the capability to use performance counters and no
     other capability; on a command side and on a Python environment side it
-    changes nothing.
+    changes nothing. ``fresh_dirs`` names environment variables that each
+    launch of a command or Python environment side gets set to a new empty
+    folder inside the run folder, removed after the launch, so caches kept in
+    those folders start cold in every launch; on an image side and on a
+    serving side, whose launches start a new container, it changes nothing.
     """
 
     LIMITS: ClassVar[Mapping[str, Mapping[str, Any]]] = {"timeout_s": {"minimum": 0}}
@@ -2679,6 +2721,7 @@ class LaunchSettings(_Model):
     pull: PullPolicy = "missing"
     identify: tuple[str, ...] = ()
     perf_counters: bool = field(default=False, kw_only=True)
+    fresh_dirs: tuple[str, ...] = field(default=(), kw_only=True)
     allow_identical: bool = False
     overrides: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)
 
@@ -2696,6 +2739,7 @@ class LaunchSettings(_Model):
         "pull",
         "identify",
         "perf_counters",
+        "fresh_dirs",
     )
     # The overridable fields that are tables: an override merges into them per key.
     MERGED_PER_KEY: ClassVar[tuple[str, ...]] = ("env",)
@@ -2709,6 +2753,7 @@ class LaunchSettings(_Model):
             )
         if self.gpus is not None and not _GPUS.fullmatch(self.gpus):
             raise ValueError(f"gpus is 'all' or a comma list of indices: {self.gpus!r}")
+        check_fresh_dirs(self.fresh_dirs)
         for side, table in self.overrides.items():
             unknown = sorted(set(table) - set(self.OVERRIDABLE))
             if unknown:
@@ -2762,7 +2807,7 @@ class LaunchSettings(_Model):
         without.
         """
         merged = {**self.env, **(env or {})}
-        return {
+        out: dict[str, Any] = {
             "args": list(args),
             "entrypoint": entrypoint,
             "env": {k: merged[k] for k in sorted(merged)},
@@ -2771,6 +2816,34 @@ class LaunchSettings(_Model):
             "limits": {"cpus": self.cpus, "gpus": self.gpus, "memory": self.memory},
             "perf_counters": self.perf_counters,
         }
+        # The names only, and only when set: the folders change in every launch and are
+        # no part of the side, and a side without them keeps the fingerprint it had.
+        if self.fresh_dirs:
+            out["fresh_dirs"] = sorted(self.fresh_dirs)
+        return out
+
+
+# A name ``launch.fresh_dirs`` may give: a portable environment variable name.
+FRESH_DIR_NAME: Final = re.compile(r"[A-Za-z_][A-Za-z0-9_]*", re.ASCII)
+# The prefix of pairbench's own variables, which no fresh folder may take.
+OWN_VARIABLE_PREFIX: Final = "PAIRBENCH_"
+
+
+def check_fresh_dirs(names: Sequence[str]) -> None:
+    """Refuse a ``launch.fresh_dirs`` list that names a variable twice, a name that is no
+    portable variable name, or one of pairbench's own variables."""
+    seen: set[str] = set()
+    for name in names:
+        if not FRESH_DIR_NAME.fullmatch(name):
+            raise ValueError(
+                f"fresh_dirs names an environment variable: letters, digits and '_', "
+                f"not starting with a digit: {name[:80]!r}"
+            )
+        if name.upper().startswith(OWN_VARIABLE_PREFIX):
+            raise ValueError(f"fresh_dirs cannot name pairbench's own variable {name!r}")
+        if name in seen:
+            raise ValueError(f"fresh_dirs names {name!r} twice")
+        seen.add(name)
 
 
 @dataclass(frozen=True)
@@ -3211,6 +3284,49 @@ class PlotSettings(_Model):
 
 
 @dataclass(frozen=True)
+class OutputSettings(_Model):
+    """The output check: whether each subject gave the same outputs as each baseline.
+
+    ``rule`` is ``off`` (the default: no outputs are kept and nothing is
+    checked), ``exact`` (the outputs are equal byte for byte), ``numeric``
+    (the outputs read as numbers separated by white space, the same count of
+    them, each pair within the tolerance ``rel_tol`` and ``abs_tol`` as
+    ``math.isclose`` reads them) or ``tokens`` (the outputs read as whole
+    numbers separated by white space, token ids, and at least ``min_share``
+    of the first ``positions`` places agree; ``None`` compares every place
+    of the longer one). ``source`` is where a launch's outputs are read
+    from: ``stdout``, its standard output without the lines that start with
+    ``::pairbench::``, or ``marked``, the rest of each line of its standard
+    output that starts with ``::pairbench-output::``.
+    """
+
+    LIMITS: ClassVar[Mapping[str, Mapping[str, Any]]] = {
+        "rel_tol": {"minimum": 0},
+        "abs_tol": {"minimum": 0},
+        "positions": {"minimum": 1},
+        "min_share": {"minimum": 0, "maximum": 1},
+    }
+
+    rule: OutputsRule = "off"
+    source: OutputsSource = "stdout"
+    rel_tol: float = 1e-9
+    abs_tol: float = 0.0
+    positions: int | None = None
+    min_share: float = 1.0
+
+    def __post_init__(self) -> None:
+        super().__post_init__()
+        for name in ("rel_tol", "abs_tol", "min_share"):
+            if not math.isfinite(getattr(self, name)):
+                raise ValueError(f"outputs.{name} is a finite number")
+
+    @property
+    def on(self) -> bool:
+        """Whether the outputs are kept and checked."""
+        return self.rule != "off"
+
+
+@dataclass(frozen=True)
 class LoadSettings(_Model):
     """The serving load: the levels, what a level counts, and the length of each.
 
@@ -3250,8 +3366,10 @@ class Experiment(_Coerced):
     """One workload compared across sides.
 
     ``sides`` are the user's sides, never twins. When no side has the role
-    ``baseline`` the last one becomes the baseline. ``workload`` is the shared
-    argument list, or ``None``.
+    ``baseline`` the last one becomes the baseline. Several sides may have
+    it: each subject is then compared with each baseline, and the first
+    baseline, in the order of the sides, is the one the positive control
+    doubles. ``workload`` is the shared argument list, or ``None``.
     """
 
     LIMITS: ClassVar[Mapping[str, Mapping[str, Any]]] = {"driver": {"minLength": 1}}
@@ -3271,6 +3389,7 @@ class Experiment(_Coerced):
     launch_cost: LaunchCostSettings = field(default_factory=LaunchCostSettings)
     explain: ExplainSettings = field(default_factory=ExplainSettings)
     plots: PlotSettings = field(default_factory=PlotSettings)
+    outputs: OutputSettings = field(default_factory=OutputSettings)
 
     def __post_init__(self) -> None:
         super().__post_init__()
@@ -3288,8 +3407,12 @@ class Experiment(_Coerced):
                 "E_USAGE", "the positive control is never declared as a side; use controls.positive"
             )
         baselines = [s.name for s in sides if s.role == "baseline"]
-        if len(baselines) > 1:
-            raise Refusal("E_USAGE", f"more than one baseline: {', '.join(baselines)}")
+        if baselines and len(baselines) == len(sides) and len(sides) > 1:
+            raise Refusal(
+                "E_USAGE",
+                f"every side is a baseline ({', '.join(baselines)}): a subject is a side that "
+                "is not one",
+            )
         if not baselines:
             sides = (*sides[:-1], sides[-1].with_role("baseline"))
             object.__setattr__(self, "sides", sides)
@@ -3307,8 +3430,13 @@ class Experiment(_Coerced):
 
     @property
     def baseline(self) -> str:
-        """The name of the baseline side."""
+        """The name of the baseline side: the first, in the order of the sides, when several are."""
         return next(s.name for s in self.sides if s.role == "baseline")
+
+    @property
+    def baselines(self) -> tuple[str, ...]:
+        """The names of every baseline side, in the order of the sides."""
+        return tuple(s.name for s in self.sides if s.role == "baseline")
 
     @property
     def subjects(self) -> tuple[str, ...]:
@@ -3677,6 +3805,7 @@ _LAUNCH_KEYS: Final[tuple[tuple[str, str, Callable[[Any, str], Any]], ...]] = (
     ("pull", "pull", _c_enum(*get_args(PullPolicy))),
     ("identify", "identify", _c_strs),
     ("perf_counters", "perf_counters", _c_bool),
+    ("fresh_dirs", "fresh_dirs", _c_strs),
 )
 
 _SIDE_KIND_KEYS: Final[tuple[str, ...]] = (
@@ -3952,6 +4081,22 @@ def _read_config(data: Mapping[str, Any]) -> Experiment:
         ),
     )
     plots_t.done()
+
+    outputs_t = top.table("outputs")
+    outputs = _settings(
+        OutputSettings,
+        rule=outputs_t.take("rule", _c_enum(*OUTPUTS_RULES), "off"),
+        source=outputs_t.take("source", _c_enum(*OUTPUTS_SOURCES), "stdout"),
+        rel_tol=outputs_t.take("rel_tol", _c_limited(_c_number, OutputSettings, "rel_tol"), 1e-9),
+        abs_tol=outputs_t.take("abs_tol", _c_limited(_c_number, OutputSettings, "abs_tol"), 0.0),
+        positions=outputs_t.take(
+            "positions", _c_limited(_c_int, OutputSettings, "positions"), None
+        ),
+        min_share=outputs_t.take(
+            "min_share", _c_limited(_c_number, OutputSettings, "min_share"), 1.0
+        ),
+    )
+    outputs_t.done()
     top.done()
 
     return Experiment(
@@ -3970,6 +4115,7 @@ def _read_config(data: Mapping[str, Any]) -> Experiment:
         launch_cost=launch_cost,
         explain=explain,
         plots=plots,
+        outputs=outputs,
     )
 
 
@@ -3992,6 +4138,9 @@ def _launch_to_config(values: Mapping[str, Any], redact: bool) -> dict[str, Any]
     out: dict[str, Any] = {}
     for key, name, _kind in _LAUNCH_KEYS:
         if name not in values or values[name] is None:
+            continue
+        # Recorded only when set, so a run without fresh folders keeps its config hash.
+        if name == "fresh_dirs" and not values[name]:
             continue
         value = values[name]
         out[key] = _env_out(value, redact) if name == "env" else _encode(value)
@@ -4153,6 +4302,23 @@ def _experiment_to_config(exp: Experiment, *, redact: bool) -> dict[str, Any]:
             ),
         },
         "plots": {"mode": exp.plots.mode, "max_round_charts": exp.plots.max_round_charts},
+        # Recorded only when the check is on, so a run without it keeps its config hash.
+        **(
+            {
+                "outputs": _drop_unset(
+                    {
+                        "rule": exp.outputs.rule,
+                        "source": exp.outputs.source,
+                        "rel_tol": exp.outputs.rel_tol,
+                        "abs_tol": exp.outputs.abs_tol,
+                        "positions": exp.outputs.positions,
+                        "min_share": exp.outputs.min_share,
+                    }
+                )
+            }
+            if exp.outputs.on
+            else {}
+        ),
     }
 
 
@@ -4241,6 +4407,12 @@ CONFIG_KEYS: Final[tuple[str, ...]] = (
     "explain.stack_instrument",
     "plots.mode",
     "plots.max_round_charts",
+    "outputs.rule",
+    "outputs.source",
+    "outputs.rel_tol",
+    "outputs.abs_tol",
+    "outputs.positions",
+    "outputs.min_share",
 )
 
 # The config keys whose value is a table of keys the user chooses. A dotted
@@ -13826,14 +13998,14 @@ def plan_rows(
 
 
 def compared_pairs(sides: Sequence[Side]) -> tuple[tuple[str, str], ...]:
-    """Return the compared pairs: each subject with the baseline, each side with its twin.
+    """Return the compared pairs: each subject with each baseline, each side with its twin.
 
     The positive control is not one of a compared pair: it always runs last,
     so the refusal of an order that never changes does not apply to it.
     """
     names = {s.name for s in sides}
-    baseline = next((s.name for s in sides if s.role == "baseline"), None)
-    pairs = [(s.name, baseline) for s in sides if s.role == "subject" and baseline is not None]
+    baselines = [s.name for s in sides if s.role == "baseline"]
+    pairs = [(s.name, b) for b in baselines for s in sides if s.role == "subject"]
     pairs += [(s.twin_of, s.name) for s in sides if s.twin_of is not None and s.twin_of in names]
     return tuple(pairs)
 
@@ -14193,17 +14365,27 @@ class Launch(_Model):
     into its time limit, ``launch.timeout``, for every kind of side, the load
     of a serving side included; ``rc`` is then what the side reported for the
     stopped launch.
+
+    ``outputs_sha256`` is the SHA-256 of the launch's outputs, as the output
+    check reads them (``outputs.source``), and ``outputs`` the same outputs as
+    UTF-8 text, a byte that is not UTF-8 read as U+FFFD; ``outputs`` is
+    ``None`` when they are larger than ``OUTPUTS_MAX_BYTES``. Both are kept
+    only by a run whose output check is on, for the round launches of the
+    subjects, the baselines and their twins; the JSON form leaves out a key
+    whose value is ``None``.
     """
 
     RECORD: ClassVar[str | None] = "launch"
     OPTIONAL: ClassVar[frozenset[str] | None] = frozenset(
-        {"tool_version", "runs", "env_pad", "timed_out"}
+        {"tool_version", "runs", "env_pad", "timed_out", "outputs", "outputs_sha256"}
     )
+    LEFT_OUT_WHEN_NONE: ClassVar[frozenset[str]] = frozenset({"outputs", "outputs_sha256"})
     LIMITS: ClassVar[Mapping[str, Mapping[str, Any]]] = {
         "round": {"minimum": 0},
         "pos": {"minimum": 1},
         "runs": {"minimum": 1, "maximum": 2},
         "env_pad": {"minimum": 0, "maximum": ENV_PAD_MAX},
+        "outputs_sha256": {"pattern": "^[0-9a-f]{64}$"},
     }
 
     seq: int
@@ -14219,6 +14401,8 @@ class Launch(_Model):
     runs: int = 1
     env_pad: int | None = None
     timed_out: bool = False
+    outputs: str | None = None
+    outputs_sha256: str | None = None
 
 
 @dataclass(frozen=True)
@@ -14549,8 +14733,16 @@ class Capture(_Coerced):
 
     @property
     def baseline(self) -> str | None:
-        """The name of the baseline side, or ``None`` when no side has that role."""
+        """The name of the baseline side, or ``None`` when no side has that role.
+
+        When several sides are baselines it is the first of them.
+        """
         return next((s.name for s in self.sides if s.role == "baseline"), None)
+
+    @property
+    def baselines(self) -> tuple[str, ...]:
+        """The names of every side whose role is ``baseline``, in the order of the sides."""
+        return tuple(s.name for s in self.sides if s.role == "baseline")
 
     @property
     def order_recorded(self) -> bool:
@@ -14588,6 +14780,21 @@ class Capture(_Coerced):
                     continue
                 chosen[name] = recorded[name]
         return ControlSettings(**chosen)
+
+    def output_settings(self) -> OutputSettings:
+        """Return the settings of the output check the recorded config holds.
+
+        A capture whose config has no ``outputs`` table, or one that is not
+        valid as a whole, has the check off.
+        """
+        recorded = self._recorded("outputs")
+        if not recorded:
+            return OutputSettings()
+        names = {f.name for f in dataclasses.fields(OutputSettings)}
+        try:
+            return OutputSettings(**{k: v for k, v in recorded.items() if k in names})
+        except (ValueError, TypeError):
+            return OutputSettings()
 
     def launch_cost_share(self) -> float:
         """Return the recorded ``launch_cost.note_share``, or its default."""
@@ -15558,6 +15765,72 @@ class Sensitivity(_Model):
 
 
 @dataclass(frozen=True)
+class OutputsCheck(_Model):
+    """One output check: a subject's outputs against a baseline's, or a side's against its twin's.
+
+    ``compared`` counts the units compared: characters for ``exact``, numbers
+    for ``numeric``, places for ``tokens``; 0 when only the hashes of two
+    outputs too large to keep were compared. ``agreed`` counts those that
+    agree and ``share`` is ``agreed`` over ``compared``, 1.0 when nothing was
+    compared. ``first_difference`` is the index of the first unit that
+    differs. ``reason`` says why the check failed: ``outputs_differ``,
+    ``lengths_differ``, ``outside_tolerance``, ``too_few_tokens_agree`` or
+    ``outputs_unreadable``, the outputs not reading as the rule's numbers.
+    ``max_abs_error`` and ``max_rel_error`` are set by ``numeric`` only.
+    """
+
+    OPTIONAL: ClassVar[frozenset[str] | None] = frozenset({"max_abs_error", "max_rel_error"})
+    LIMITS: ClassVar[Mapping[str, Mapping[str, Any]]] = {
+        "compared": {"minimum": 0},
+        "agreed": {"minimum": 0},
+        "share": {"minimum": 0, "maximum": 1},
+        "first_difference": {"minimum": 0},
+    }
+
+    rule: OutputsCheckedRule
+    passed: bool
+    compared: int
+    agreed: int
+    share: float
+    first_difference: int | None
+    reason: OutputsReason | None
+    max_abs_error: float | None = None
+    max_rel_error: float | None = None
+
+
+@dataclass(frozen=True)
+class OutputsAgreement(_Model):
+    """The output check of a subject against a baseline, over the rounds that hold both.
+
+    ``status`` is ``agree`` when every round checked agreed, ``disagree``
+    when one did not, ``not_repeatable`` when the subject or the baseline
+    gave outputs that differ from its own twin's in a round, so a difference
+    cannot be put down to the subject, and ``not_checked`` when no round
+    held outputs of both sides that the rule could compare. ``rounds_checked``
+    counts the rounds compared and ``rounds_agreed`` those that agreed;
+    ``first_round_differs`` is the first round whose outputs differ.
+    ``check`` is the check of that round, or of the last round checked when
+    every round agreed. ``not_repeatable`` names the sides whose outputs
+    differ from their twin's.
+    """
+
+    OPTIONAL: ClassVar[frozenset[str] | None] = frozenset({"not_repeatable"})
+    LIMITS: ClassVar[Mapping[str, Mapping[str, Any]]] = {
+        "rounds_checked": {"minimum": 0},
+        "rounds_agreed": {"minimum": 0},
+        "first_round_differs": {"minimum": 1},
+    }
+
+    rule: OutputsCheckedRule
+    status: OutputsStatus
+    rounds_checked: int
+    rounds_agreed: int
+    first_round_differs: int | None
+    check: OutputsCheck | None
+    not_repeatable: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
 class Comparison(_Model):
     """One case compared between a subject and the baseline.
 
@@ -15571,9 +15844,14 @@ class Comparison(_Model):
     ``reason`` is the single main reason; ``reasons`` holds every reason that
     applies. ``p_raw_fraction`` is the p-value as an exact fraction.
     ``order_split`` counts how often the subject and the baseline ran first.
+    ``outputs`` is the output check of the subject against the baseline, the
+    same for every case of the pair, and ``None`` when the check is off.
     """
 
-    OPTIONAL: ClassVar[frozenset[str] | None] = frozenset({"reasons", "scale", "statistic"})
+    OPTIONAL: ClassVar[frozenset[str] | None] = frozenset(
+        {"reasons", "scale", "statistic", "outputs"}
+    )
+    LEFT_OUT_WHEN_NONE: ClassVar[frozenset[str]] = frozenset({"outputs"})
 
     case: str
     primary: bool
@@ -15601,6 +15879,7 @@ class Comparison(_Model):
     reasons: tuple[Reason, ...] = field(default=(), kw_only=True)
     order_split: tuple[int, int]
     sensitivity: Sensitivity = field(default_factory=Sensitivity)
+    outputs: OutputsAgreement | None = None
 
 
 REASON_TOO_FAR_APART: Final = "too_far_apart"
@@ -16495,6 +16774,11 @@ __all__ = [
     "OUTCOMES",
     "OUTCOMES_DESCRIBED",
     "OUTCOMES_JUDGED",
+    "OUTPUTS_MAX_BYTES",
+    "OUTPUTS_REASONS",
+    "OUTPUTS_RULES",
+    "OUTPUTS_SOURCES",
+    "OUTPUTS_STATUSES",
     "OUTSIDE_RUN_FOLDER",
     "PLOTS_REASONS",
     "PLOTS_STATUSES",
@@ -16592,6 +16876,9 @@ __all__ = [
     "Note",
     "ObjectDiff",
     "Observation",
+    "OutputSettings",
+    "OutputsAgreement",
+    "OutputsCheck",
     "PairBalance",
     "Plan",
     "PlanRow",
@@ -16642,6 +16929,7 @@ __all__ = [
     "case_text_sha256",
     "case_unsuffixed",
     "chart_file",
+    "check_fresh_dirs",
     "clock_events",
     "combine_control",
     "combine_hashes",

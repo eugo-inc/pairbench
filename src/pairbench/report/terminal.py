@@ -54,7 +54,7 @@ def grid(header: Sequence[str], rows: Sequence[Sequence[str]]) -> list[str]:
 
 
 def _cells(row: Row) -> tuple[str, ...]:
-    return (row.case, row.subject, row.baseline, row.change, row.noise, row.p, row.verdict)
+    return row.cells()
 
 
 def findings_lines(diagnostics: Diagnostics, where: str) -> list[str]:
@@ -87,8 +87,7 @@ def terminal_text(results: Results, options: ReportOptions) -> str:
     for table in tables(results, comparisons, verbose=options.verbose):
         lines.append(plain(f"{table.subject} against {table.baseline} (baseline)"))
         lines.append("")
-        header = ("case", table.subject, table.baseline, "change", "noise", "p", "verdict")
-        lines.extend(grid(header, [_cells(row) for row in table.rows]))
+        lines.extend(grid(table.header, [_cells(row) for row in table.rows]))
         lines.append("")
     if not comparisons:
         lines.extend(["No comparison to show.", ""])

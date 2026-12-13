@@ -212,7 +212,7 @@ def analyze(
     captures: Capture | Sequence[Capture],
     *,
     rule: str | Rule = "strict",
-    baseline: str | None = None,
+    baseline: str | Sequence[str] | None = None,
     floors: Floors | None = None,
     allow_incomplete: bool = False,
     allow_mixed_machines: bool = False,
@@ -221,7 +221,9 @@ def analyze(
     """Analyze one capture, or pool several captures of the same experiment.
 
     ``rule`` is the name of a rule or a ``Rule``. ``baseline`` names another
-    baseline than the recorded one. ``floors`` supplies noise floors measured
+    baseline than the recorded one, or a list of several: each subject is then
+    compared with each, and the correction covers every baseline's primary
+    comparisons together. ``floors`` supplies noise floors measured
     elsewhere. The three switches lift a refusal or a missing verdict and
     stamp the results: ``allow_incomplete`` analyzes the complete rounds of a
     capture that has no end record, ``allow_mixed_machines`` pools captures

@@ -4,7 +4,7 @@
 
 ``grade`` takes a ``Grid``: the values of every lineup entry on every case,
 round by round, the recorded positions, the twins and the cases. It returns
-every comparison of every subject with the baseline, graded under a
+every comparison of every subject with each baseline, graded under a
 ``pairbench.model.Rule``, and every side compared with its own twin. It works
 on numbers only, so the analysis of captures and the simulation of error
 rates grade by the same code.
@@ -195,7 +195,8 @@ class Grid:
     the entry's value in each round. ``positions`` maps ``(round, entry)``
     to the position the entry ran in, or ``None`` where no order was
     recorded. ``twins`` maps a side to its twin entry. ``disturbed`` names
-    the rounds set aside as disturbed.
+    the rounds set aside as disturbed. ``more_baselines`` names the
+    baselines after ``baseline``: every subject is compared with each.
     """
 
     rounds: tuple[int, ...]
@@ -206,6 +207,12 @@ class Grid:
     twins: Mapping[str, str]
     cases: tuple[Case, ...]
     disturbed: tuple[int, ...] = ()
+    more_baselines: tuple[str, ...] = ()
+
+    @property
+    def baselines(self) -> tuple[str, ...]:
+        """Every baseline the subjects are compared with: ``baseline`` first."""
+        return (self.baseline, *self.more_baselines)
 
     def of(self, entry: str, case: str) -> Mapping[int, float]:
         """Return the values of one entry on one case, by round."""
@@ -318,7 +325,8 @@ class Grading:
 
     ``family_size`` is the number of comparisons in the correction family:
     the primary comparisons that have a p-value. ``tests`` is the number of
-    subjects times the number of primary cases, the ``m`` of the fewest
+    subjects times the number of baselines times the number of primary
+    cases, the ``m`` of the fewest
     rounds that can give a verdict; ``needed`` is that fewest number.
     ``busy`` says more than half of the rounds were disturbed.
     ``twin_checks`` holds one combined check per side that has a twin, in
@@ -362,6 +370,7 @@ class Grading:
 class _Measured:
     case: Case
     subject: str
+    baseline: str
     n_rounds: int
     n_unpaired: int
     n_lower: int
@@ -453,7 +462,7 @@ class _Floors:
         if not self._experiment_done:
             self._experiment_done = True
             if self.supplied is not None:
-                names = (*self.grid.subjects, self.grid.baseline)
+                names = (*self.grid.subjects, *self.grid.baselines)
                 given = [v for v in (self.supplied.for_side(n) for n in names) if v is not None]
                 self._experiment = supplied_floor(max(given), self.rule.scale) if given else None
             elif self.grid.twins:
@@ -493,7 +502,11 @@ def _plan_rows(grid: Grid) -> dict[str, tuple[PlanRow, ...]]:
 
 
 def _order(
-    grid: Grid, rows: Mapping[str, tuple[PlanRow, ...]], subject: str, got: Sequence[int]
+    grid: Grid,
+    rows: Mapping[str, tuple[PlanRow, ...]],
+    subject: str,
+    baseline: str,
+    got: Sequence[int],
 ) -> tuple[tuple[int, int], bool]:
     """Count how often the subject and the baseline ran first over the paired rounds.
 
@@ -501,16 +514,16 @@ def _order(
     """
     paired_rounds = set(got)
     missing = any(
-        grid.positions.get((r, subject)) is None or grid.positions.get((r, grid.baseline)) is None
+        grid.positions.get((r, subject)) is None or grid.positions.get((r, baseline)) is None
         for r in got
     )
     kept = [
         row
-        for entry in (subject, grid.baseline)
+        for entry in (subject, baseline)
         for row in rows.get(entry, ())
         if row.round in paired_rounds
     ]
-    balance = count_balance(kept, [(subject, grid.baseline)])[0]
+    balance = count_balance(kept, [(subject, baseline)])[0]
     return (balance.a_first, balance.b_first), missing
 
 
@@ -518,20 +531,22 @@ def _measure(
     grid: Grid,
     rule: Rule,
     subject: str,
+    baseline: str,
     case: Case,
     nonpositive: bool,
     rows: Mapping[str, tuple[PlanRow, ...]],
 ) -> _Measured:
     s_values = grid.of(subject, case.id)
-    b_values = grid.of(grid.baseline, case.id)
+    b_values = grid.of(baseline, case.id)
     rounds = grid.rounds
     got, xs, ys = pair_rounds(s_values, b_values, rounds)
     s_all = [s_values[r] for r in rounds if r in s_values]
     b_all = [b_values[r] for r in rounds if r in b_values]
-    (first, second), missing = _order(grid, rows, subject, got)
+    (first, second), missing = _order(grid, rows, subject, baseline, got)
     measured = _Measured(
         case=case,
         subject=subject,
+        baseline=baseline,
         n_rounds=len(got),
         n_unpaired=len(rounds) - len(got),
         n_lower=0,
@@ -567,11 +582,11 @@ def _measure(
 
 
 def _nonpositive_cases(grid: Grid) -> set[str]:
-    """Return the cases on which a subject or the baseline recorded a value of zero or less."""
+    """Return the cases on which a subject or a baseline recorded a value of zero or less."""
     found: set[str] = set()
     rounds = set(grid.rounds)
     for case in grid.cases:
-        for side in (*grid.subjects, grid.baseline):
+        for side in (*grid.subjects, *grid.baselines):
             values = grid.of(side, case.id)
             if any(v <= 0 for r, v in values.items() if r in rounds):
                 found.add(case.id)
@@ -591,7 +606,7 @@ def _grade_one(
 ) -> Graded:
     case = m.case
     fs = floors.used(m.subject, case)
-    fb = floors.used(grid.baseline, case)
+    fb = floors.used(m.baseline, case)
     fe = floors.experiment() if rule.bar == "twice_experiment_max" else None
     reasons: set[str] = set()
     if control_failed:
@@ -656,7 +671,7 @@ def _grade_one(
     return Graded(
         case=case,
         subject=m.subject,
-        baseline=grid.baseline,
+        baseline=m.baseline,
         n_rounds=m.n_rounds,
         n_unpaired=m.n_unpaired,
         n_untied=m.n_lower + m.n_higher,
@@ -701,9 +716,10 @@ def grade(
     """Grade every comparison of an experiment under a rule.
 
     Every subject is compared with the baseline on every case, in the order
-    of ``grid.subjects`` and ``grid.cases``. The correction family is every
-    primary comparison that has a p-value; secondary comparisons are graded
-    with the uncorrected p-value. ``floors`` replaces the twin-derived floors
+    of ``grid.subjects`` and ``grid.cases``; with several baselines, with each
+    of ``grid.baselines`` in turn. The correction family is every primary
+    comparison that has a p-value, of every baseline together; secondary
+    comparisons are graded with the uncorrected p-value. ``floors`` replaces the twin-derived floors
     with supplied ones. ``control_failed`` gives every comparison no verdict
     (``positive_control_failed``). ``assume_interleaved`` grades pairs whose
     order was not recorded. With ``repeat``, the comparisons are graded again
@@ -711,12 +727,13 @@ def grade(
     that changes is downgraded.
     """
     primary = sum(1 for c in grid.cases if c.primary)
-    tests = len(grid.subjects) * primary
+    tests = len(grid.subjects) * len(grid.baselines) * primary
     needed = needed_rounds(rule, tests)
     nonpositive = _nonpositive_cases(grid)
     rows = _plan_rows(grid)
     measured = [
-        _measure(grid, rule, subject, case, case.id in nonpositive, rows)
+        _measure(grid, rule, subject, baseline, case, case.id in nonpositive, rows)
+        for baseline in grid.baselines
         for subject in grid.subjects
         for case in grid.cases
     ]
@@ -949,10 +966,10 @@ def _with_sensitivity(
         assume_interleaved=assume_interleaved,
         repeat=False,
     )
-    repeated = {(g.subject, g.case.id): g for g in again.comparisons}
+    repeated = {(g.subject, g.baseline, g.case.id): g for g in again.comparisons}
     out: list[Graded] = []
     for g in graded:
-        other = repeated[(g.subject, g.case.id)]
+        other = repeated[(g.subject, g.baseline, g.case.id)]
         agrees = other.outcome == g.outcome
         sensitivity = GradedSensitivity(
             rounds_set_aside=aside, ratio=other.ratio, outcome=other.outcome, agrees=agrees

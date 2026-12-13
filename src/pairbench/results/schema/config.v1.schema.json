@@ -236,6 +236,14 @@
         },
         "allow_identical": {
           "type": "boolean"
+        },
+        "fresh_dirs": {
+          "description": "Environment variables that each launch of a command or Python environment side gets set to a new empty folder inside the run folder, removed after the launch.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+          }
         }
       }
     },
@@ -488,6 +496,43 @@
           "minimum": 0
         }
       }
+    },
+    "outputs": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "rule": {
+          "enum": [
+            "off",
+            "exact",
+            "numeric",
+            "tokens"
+          ]
+        },
+        "source": {
+          "enum": [
+            "stdout",
+            "marked"
+          ]
+        },
+        "rel_tol": {
+          "type": "number",
+          "minimum": 0
+        },
+        "abs_tol": {
+          "type": "number",
+          "minimum": 0
+        },
+        "positions": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "min_share": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
     }
   },
   "$defs": {
@@ -595,6 +640,14 @@
         "perf_counters": {
           "description": "Gives a container the capability to use performance counters.",
           "type": "boolean"
+        },
+        "fresh_dirs": {
+          "description": "Environment variables that each launch of a command or Python environment side gets set to a new empty folder inside the run folder, removed after the launch.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+          }
         }
       },
       "description": "The launch settings one side overrides. env merges per variable; every other key is replaced whole."

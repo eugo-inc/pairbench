@@ -21,6 +21,12 @@ Three rules:
 
 Each returns an ``OutputCheck`` that states the rule, the result and where the
 outputs first differ, so a report can show it beside the speed.
+
+A run and ``pairbench outputs`` read the outputs from text: ``launch_outputs``
+takes the part of a launch's standard output the check reads, and
+``check_texts`` reads two such texts as the rule's values and checks them,
+failing with the reason ``outputs_unreadable`` when a text does not read as
+the rule's numbers.
 """
 
 from __future__ import annotations
@@ -28,9 +34,17 @@ from __future__ import annotations
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Any, Literal
+from typing import Any, Final, Literal
 
 OutputRule = Literal["exact", "numeric", "tokens"]
+
+VALUE_PREFIX: Final = b"::pairbench::"
+"""The start of a line of values a workload prints for the ``lines`` driver."""
+
+OUTPUT_MARK: Final = b"::pairbench-output::"
+"""The start of a line whose rest is part of the outputs under ``outputs.source = "marked"``."""
+
+BYTE_ORDER_MARK: Final = b"\xef\xbb\xbf"
 
 
 @dataclass(frozen=True)
@@ -218,4 +232,125 @@ def token_outputs(
         agreed=agreed,
         first_difference=first,
         reason=None if passed else "too_few_tokens_agree",
+    )
+
+
+def launch_outputs(stdout: bytes, source: Literal["stdout", "marked"]) -> bytes:
+    """Return the outputs of a launch from its standard output.
+
+    Under ``stdout`` they are the standard output without the lines that
+    start with ``::pairbench::``, the values a workload prints for the
+    ``lines`` driver, which change from launch to launch; an output without
+    such lines is kept as it is. Under ``marked`` they are the rest of each
+    line that starts with ``::pairbench-output::``, joined by newlines. A
+    byte order mark at the start is no part of the first line.
+    """
+    data = stdout.removeprefix(BYTE_ORDER_MARK)
+    lines = data.split(b"\n")
+    if source == "marked":
+        return b"\n".join(
+            line[len(OUTPUT_MARK) :] for line in lines if line.startswith(OUTPUT_MARK)
+        )
+    if source != "stdout":
+        raise ValueError(f"source is 'stdout' or 'marked': {source!r}")
+    return b"\n".join(line for line in lines if not line.startswith(VALUE_PREFIX))
+
+
+def read_numbers(text: str) -> list[float]:
+    """Read a text as numbers separated by white space; raise ``ValueError`` naming the first
+    word that is not a number."""
+    out: list[float] = []
+    for i, word in enumerate(text.split()):
+        try:
+            out.append(float(word))
+        except ValueError:
+            raise ValueError(f"word {i} is not a number: {word[:40]!r}") from None
+    return out
+
+
+def read_tokens(text: str) -> list[int]:
+    """Read a text as whole numbers separated by white space, such as token ids; raise
+    ``ValueError`` naming the first word that is not a whole number."""
+    out: list[int] = []
+    for i, word in enumerate(text.split()):
+        if not word.lstrip("+-").isdecimal() or not word.isascii():
+            raise ValueError(f"word {i} is not a whole number: {word[:40]!r}")
+        out.append(int(word))
+    return out
+
+
+def _unreadable(rule: OutputRule) -> OutputCheck:
+    return OutputCheck(
+        rule=rule,
+        passed=False,
+        compared=0,
+        agreed=0,
+        first_difference=None,
+        reason="outputs_unreadable",
+    )
+
+
+def check_texts(
+    baseline: str,
+    subject: str,
+    *,
+    rule: OutputRule,
+    rel_tol: float = 1e-9,
+    abs_tol: float = 0.0,
+    positions: int | None = None,
+    min_share: float = 1.0,
+) -> OutputCheck:
+    """Check two outputs given as text under ``rule``.
+
+    ``exact`` compares the texts. ``numeric`` reads each as numbers
+    separated by white space (``read_numbers``) and ``tokens`` as whole
+    numbers (``read_tokens``); a text that does not read so fails with the
+    reason ``outputs_unreadable``. ``positions`` of ``None`` compares every
+    place of the longer token list, and two empty lists agree.
+    """
+    if rule == "exact":
+        return exact_outputs(baseline, subject)
+    if rule == "numeric":
+        rel = _tolerance(rel_tol, "rel_tol")
+        absolute = _tolerance(abs_tol, "abs_tol")
+        try:
+            a, b = read_numbers(baseline), read_numbers(subject)
+        except ValueError:
+            return _unreadable(rule)
+        return numeric_outputs(a, b, rel_tol=rel, abs_tol=absolute)
+    if rule == "tokens":
+        try:
+            x, y = read_tokens(baseline), read_tokens(subject)
+        except ValueError:
+            return _unreadable(rule)
+        places = positions if positions is not None else max(len(x), len(y))
+        if places == 0:
+            return OutputCheck(
+                rule="tokens",
+                passed=True,
+                compared=0,
+                agreed=0,
+                first_difference=None,
+                reason=None,
+            )
+        return token_outputs(x, y, positions=places, min_share=min_share)
+    raise ValueError(f"rule is 'exact', 'numeric' or 'tokens': {rule!r}")
+
+
+def check_hashes(rule: OutputRule, baseline_sha256: str, subject_sha256: str) -> OutputCheck | None:
+    """Check two outputs that are known only by their SHA-256, or ``None`` when the rule cannot.
+
+    Only ``exact`` can: equal hashes are equal outputs. Nothing is counted,
+    and a difference has no first place.
+    """
+    if rule != "exact":
+        return None
+    same = baseline_sha256 == subject_sha256
+    return OutputCheck(
+        rule="exact",
+        passed=same,
+        compared=0,
+        agreed=0,
+        first_difference=None,
+        reason=None if same else "outputs_differ",
     )

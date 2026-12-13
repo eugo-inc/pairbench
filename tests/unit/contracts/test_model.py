@@ -340,6 +340,7 @@ def test_the_fields_of_an_experiment_come_in_the_order_of_the_data_model() -> No
         "launch_cost",
         "explain",
         "plots",
+        "outputs",
     ]
     new, old = _two()
     experiment = Experiment(
@@ -456,7 +457,7 @@ def test_twins_can_be_turned_off_or_kept_for_named_sides() -> None:
         (lambda: Experiment(sides=(_two()[0], _two()[0].twin())), "a twin is never declared"),
         (
             lambda: Experiment(sides=tuple(s.with_role("baseline") for s in _two())),
-            "more than one baseline: new, old",
+            "every side is a baseline \\(new, old\\)",
         ),
         (
             lambda: Experiment(sides=(_two()[0], Side.parse("b=serve:myorg/server:1.0"))),

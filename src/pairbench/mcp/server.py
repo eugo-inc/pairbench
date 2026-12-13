@@ -155,6 +155,14 @@ REASON_TEXT: Final[Mapping[str, str]] = {
     "sensitive_to_disturbed_rounds": (
         "the outcome changes when the rounds a witness marked as disturbed are set aside"
     ),
+    "outputs_disagree": (
+        "the subject is better, but its outputs differ from the baseline's under the output "
+        "check's rule, so it did not do the same work"
+    ),
+    "outputs_not_checked": (
+        "the subject is better, but the output check could not judge the pair: a side's "
+        "outputs differ from its own twin's, or no round held outputs of both sides to check"
+    ),
     "positive_control_failed": (
         "the positive control of the run failed: twice the work did not read as twice the "
         "value, so no difference the run reports can be trusted"
@@ -553,6 +561,12 @@ def explain_comparison(results: Results, comparison: Comparison) -> str:
         words.append(
             "The case is secondary: it is graded with its uncorrected p-value and never "
             "changes the exit code."
+        )
+    if c.outputs is not None:
+        o = c.outputs
+        words.append(
+            f"Output check (rule {o.rule}): {o.status}, {o.rounds_agreed} of {o.rounds_checked} "
+            "rounds checked agreed."
         )
     s = c.sensitivity
     disturbed = len(s.rounds_set_aside)
@@ -970,7 +984,7 @@ class ToolServer:
         if levels and not sides:
             raise Refusal("E_USAGE", "levels names the load level of result files given as sides")
         folder: Path | None
-        chosen_baseline = baseline
+        chosen_baseline = configs.baseline_names(baseline) or None
         if sides:
             if not driver:
                 raise Refusal("E_USAGE", "result files given as sides need a driver")

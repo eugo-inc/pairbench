@@ -20,10 +20,10 @@ from __future__ import annotations
 import re
 import shlex
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from fractions import Fraction
 from functools import partial
-from typing import Any, TypeVar, cast
+from typing import Any, Final, TypeVar, cast
 
 from pairbench.errors import EXIT_ANALYSIS, Refusal
 from pairbench.model import (
@@ -39,6 +39,9 @@ from pairbench.model import (
     NOTE_FLOOR_PROVISIONAL,
     NOTE_FLOOR_SUPPLIED,
     NOTE_LAUNCH_COST_SHARE,
+    NOTE_OUTPUTS_DISAGREE,
+    NOTE_OUTPUTS_NOT_CHECKED,
+    NOTE_OUTPUTS_NOT_REPEATABLE,
     NOTE_POOL_FOLDERS_MERGED,
     NOTE_POOL_SECRETS_MERGED,
     NOTE_TORN_ROUND,
@@ -65,10 +68,17 @@ from pairbench.model import (
     MachineStatus,
     MachineSummary,
     Note,
+    OutputsAgreement,
+    OutputsCheck,
+    OutputsCheckedRule,
+    OutputSettings,
+    OutputsReason,
+    OutputsStatus,
     PlanRow,
     PlanSummary,
     PositiveControl,
     Provenance,
+    Reason,
     RefusalEntry,
     Results,
     ResultsSide,
@@ -113,6 +123,7 @@ from pairbench.model import (
     workload_difference,
 )
 from pairbench.stats.floor import FloorStat, median, pair_rounds, usable_ratio
+from pairbench.stats.outputs import OutputCheck, check_hashes, check_texts
 from pairbench.stats.rules import Graded, Grading, Grid, grade, is_significant
 from pairbench.stats.signtest import sign_test
 
@@ -1043,23 +1054,53 @@ def _pool_baseline_notes(captures: Sequence[Capture], baseline: str | None) -> l
     ]
 
 
-def _roles(capture: Capture, baseline: str | None) -> dict[str, Role]:
-    """Return the role of every side in the analysis, with another baseline when one is named.
+def _named_baselines(baseline: str | Sequence[str] | None) -> tuple[str, ...] | None:
+    """The baselines a caller named, in order and each once, or ``None`` for the recorded ones."""
+    if baseline is None:
+        return None
+    names = (baseline,) if isinstance(baseline, str) else tuple(baseline)
+    if not names or any(not isinstance(n, str) or not n for n in names):
+        raise Refusal("E_USAGE", "a baseline is named by a side name that is not empty")
+    return tuple(dict.fromkeys(names))
+
+
+def _roles(capture: Capture, baselines: Sequence[str] | None) -> dict[str, Role]:
+    """Return the role of every side in the analysis, with other baselines when some are named.
 
     For pooled captures this is the first capture: its roles hold for the pool.
+    Every named side becomes a baseline and every recorded baseline not named
+    a subject; naming every subject and baseline leaves no subject, which is
+    ``E_USAGE``.
     """
     roles: dict[str, Role] = {s.name: s.role for s in capture.sides}
-    recorded = capture.baseline
-    if baseline is None:
-        if recorded is None:
+    recorded = capture.baselines
+    if baselines is None:
+        if not recorded:
             raise Refusal("E_USAGE", f"the capture {capture.capture_id} names no baseline")
         return roles
-    if roles.get(baseline) not in ("subject", "baseline"):
-        raise Refusal("E_USAGE", f"{baseline!r} is no subject or baseline of the capture")
-    if recorded is not None:
-        roles[recorded] = "subject"
-    roles[baseline] = "baseline"
+    for name in baselines:
+        if roles.get(name) not in ("subject", "baseline"):
+            raise Refusal("E_USAGE", f"{name!r} is no subject or baseline of the capture")
+    for name in recorded:
+        roles[name] = "subject"
+    for name in baselines:
+        roles[name] = "baseline"
+    if len(baselines) > 1 and not any(r == "subject" for r in roles.values()):
+        raise Refusal(
+            "E_USAGE",
+            f"every side is named a baseline ({', '.join(baselines)}): a subject is a side "
+            "that is not one",
+        )
     return roles
+
+
+def _baseline_order(
+    capture: Capture, roles: Mapping[str, Role], named: Sequence[str] | None
+) -> tuple[str, ...]:
+    """The baselines in the order they are compared: as named, or in the order of the sides."""
+    if named is not None:
+        return tuple(named)
+    return tuple(s.name for s in capture.sides if roles.get(s.name) == "baseline")
 
 
 @dataclass(frozen=True)
@@ -1070,16 +1111,28 @@ class _Prepared:
 
 
 @dataclass(frozen=True)
+class _Outputs:
+    """The outputs of one launch as its record keeps them."""
+
+    text: str | None
+    sha256: str
+
+
+@dataclass(frozen=True)
 class _Pool:
     grid: Grid
     control: Mapping[tuple[str, str], Mapping[int, float]]
     plan_rows: tuple[PlanRow, ...]
     unordered: bool
     total: int
+    outputs: Mapping[tuple[str, int], _Outputs] = field(default_factory=dict)
 
 
 def _pool(
-    prepared: Sequence[_Prepared], roles: Mapping[str, Role], disturbed: Sequence[int]
+    prepared: Sequence[_Prepared],
+    roles: Mapping[str, Role],
+    disturbed: Sequence[int],
+    baselines: Sequence[str],
 ) -> _Pool:
     first = prepared[0].capture
     assert first.lineup is not None
@@ -1089,6 +1142,7 @@ def _pool(
     values: dict[tuple[str, str], dict[int, float]] = {}
     control: dict[tuple[str, str], dict[int, float]] = {}
     positions: dict[tuple[int, str], int | None] = {}
+    outputs: dict[tuple[str, int], _Outputs] = {}
     rows: list[PlanRow] = []
     unordered = False
     for part in prepared:
@@ -1104,6 +1158,8 @@ def _pool(
                 continue
             g = part.offset + launch.round
             positions[(g, launch.name)] = launch.pos
+            if launch.outputs_sha256 is not None:
+                outputs[(launch.name, g)] = _Outputs(launch.outputs, launch.outputs_sha256)
             if launch.pos is None:
                 unordered = True
                 continue
@@ -1123,19 +1179,24 @@ def _pool(
         side = sides[name]
         if side.role == "twin" and side.twin_of is not None:
             twins.setdefault(side.twin_of, name)
-    baseline = next(n for n, r in roles.items() if r == "baseline")
     grid = Grid(
         rounds=tuple(range(1, total + 1)),
         values=values,
         positions=positions,
         subjects=tuple(n for n in names if roles.get(n) == "subject"),
-        baseline=baseline,
+        baseline=baselines[0],
         twins=twins,
         cases=first.cases,
         disturbed=tuple(disturbed),
+        more_baselines=tuple(baselines[1:]),
     )
     return _Pool(
-        grid=grid, control=control, plan_rows=tuple(rows), unordered=unordered, total=total
+        grid=grid,
+        control=control,
+        plan_rows=tuple(rows),
+        unordered=unordered,
+        total=total,
+        outputs=outputs,
     )
 
 
@@ -1737,6 +1798,193 @@ def _grading_notes(grading: Grading, floors: Floors | None) -> list[Note]:
     return out
 
 
+# ---------------------------------------------------------------------------
+# The output check
+# ---------------------------------------------------------------------------
+
+# Why a round's check failed, in the words of a note.
+_OUTPUT_REASON_WORDS: Final[Mapping[str, str]] = {
+    "outputs_differ": "the outputs differ",
+    "lengths_differ": "they hold different counts of numbers",
+    "outside_tolerance": "a number lies outside the tolerance",
+    "too_few_tokens_agree": "too few tokens agree",
+    "outputs_unreadable": "the outputs do not read as the rule's numbers",
+}
+
+
+def _check_one(
+    settings: OutputSettings, baseline: _Outputs, subject: _Outputs
+) -> OutputCheck | None:
+    """Check one round's outputs, or ``None`` when the rule cannot compare them."""
+    rule = settings.rule
+    assert rule != "off"
+    if baseline.text is None or subject.text is None:
+        return check_hashes(rule, baseline.sha256, subject.sha256)
+    check = check_texts(
+        baseline.text,
+        subject.text,
+        rule=rule,
+        rel_tol=settings.rel_tol,
+        abs_tol=settings.abs_tol,
+        positions=settings.positions,
+        min_share=settings.min_share,
+    )
+    if rule == "exact" and check.passed and baseline.sha256 != subject.sha256:
+        # Two outputs whose bytes differ only where they are not UTF-8 read as one text.
+        return replace(check, passed=False, reason="outputs_differ")
+    if not check.passed and baseline.sha256 == subject.sha256:
+        # The same bytes are the same outputs, also where they do not read as the rule's
+        # numbers or hold a NaN, which agrees with no number.
+        return replace(
+            check, passed=True, agreed=check.compared, first_difference=None, reason=None
+        )
+    return check
+
+
+def _round_checks(
+    settings: OutputSettings,
+    outputs: Mapping[tuple[str, int], _Outputs],
+    rounds: Sequence[int],
+    first: str,
+    second: str,
+) -> list[tuple[int, OutputCheck]]:
+    """The checks of every round that holds outputs of both entries, where the rule can compare."""
+    out: list[tuple[int, OutputCheck]] = []
+    for r in rounds:
+        a, b = outputs.get((first, r)), outputs.get((second, r))
+        if a is None or b is None:
+            continue
+        check = _check_one(settings, a, b)
+        if check is not None:
+            out.append((r, check))
+    return out
+
+
+def _check_record(check: OutputCheck) -> OutputsCheck:
+    return OutputsCheck(
+        rule=check.rule,
+        passed=check.passed,
+        compared=check.compared,
+        agreed=check.agreed,
+        share=check.share,
+        first_difference=check.first_difference,
+        reason=cast("OutputsReason | None", check.reason),
+        max_abs_error=check.max_abs_error,
+        max_rel_error=check.max_rel_error,
+    )
+
+
+def _agreement(
+    settings: OutputSettings, pool: _Pool, subject: str, baseline: str
+) -> tuple[OutputsAgreement, list[Note]]:
+    """The output check of a subject against a baseline over the pool's rounds, and its notes."""
+    assert settings.rule != "off"
+    rule: OutputsCheckedRule = settings.rule
+    rounds = pool.grid.rounds
+    checks = _round_checks(settings, pool.outputs, rounds, baseline, subject)
+    if not checks:
+        record = OutputsAgreement(
+            rule=rule,
+            status="not_checked",
+            rounds_checked=0,
+            rounds_agreed=0,
+            first_round_differs=None,
+            check=None,
+        )
+        note = Note(
+            code=NOTE_OUTPUTS_NOT_CHECKED,
+            message=f"no round holds outputs of both {subject} and {baseline} that the rule "
+            f"{rule} can compare, so a FASTER or BETTER case of {subject} against {baseline} "
+            "is UNRESOLVED: outputs are kept from the standard output of command, Python "
+            "environment and image sides, and only the rule exact compares outputs larger "
+            "than the capture keeps",
+        )
+        return record, [note]
+    agreed = sum(1 for _, c in checks if c.passed)
+    failed = [(r, c) for r, c in checks if not c.passed]
+    shown_round, shown = failed[0] if failed else checks[-1]
+    unrepeatable: list[tuple[str, int]] = []
+    for side in (subject, baseline):
+        twin = pool.grid.twins.get(side)
+        if twin is None:
+            continue
+        own = [
+            r for r, c in _round_checks(settings, pool.outputs, rounds, side, twin) if not c.passed
+        ]
+        if own:
+            unrepeatable.append((side, own[0]))
+    status: OutputsStatus = "not_repeatable" if unrepeatable else "disagree" if failed else "agree"
+    record = OutputsAgreement(
+        rule=rule,
+        status=status,
+        rounds_checked=len(checks),
+        rounds_agreed=agreed,
+        first_round_differs=failed[0][0] if failed else None,
+        check=_check_record(shown),
+        not_repeatable=tuple(side for side, _ in unrepeatable),
+    )
+    notes: list[Note] = []
+    for side, r in unrepeatable:
+        notes.append(
+            Note(
+                code=NOTE_OUTPUTS_NOT_REPEATABLE,
+                message=f"the outputs of {side} differ from those of its own twin in round {r} "
+                f"under the rule {rule}: the side does not give the same outputs twice, so the "
+                f"check of {subject} against {baseline} cannot judge the pair, and a FASTER or "
+                f"BETTER case of {subject} against {baseline} is UNRESOLVED",
+            )
+        )
+    if status == "disagree":
+        why = _OUTPUT_REASON_WORDS.get(shown.reason or "", "the outputs differ")
+        notes.append(
+            Note(
+                code=NOTE_OUTPUTS_DISAGREE,
+                message=f"the outputs of {subject} differ from those of {baseline} under the "
+                f"rule {rule} in {len(failed)} of {len(checks)} rounds checked, first in "
+                f"round {shown_round} ({why}): a FASTER or BETTER case of {subject} against "
+                f"{baseline} is UNRESOLVED",
+            )
+        )
+    return record, notes
+
+
+def _with_outputs(
+    comparisons: Sequence[Comparison], settings: OutputSettings, pool: _Pool
+) -> tuple[tuple[Comparison, ...], list[Note]]:
+    """Put the output check of each pair beside its comparisons, and downgrade a better outcome
+    whose pair did not agree to UNRESOLVED."""
+    if not settings.on:
+        return tuple(comparisons), []
+    found: dict[tuple[str, str], OutputsAgreement] = {}
+    notes: list[Note] = []
+    for c in comparisons:
+        if (c.subject, c.baseline) not in found:
+            record, more = _agreement(settings, pool, c.subject, c.baseline)
+            found[(c.subject, c.baseline)] = record
+            notes += more
+    out: list[Comparison] = []
+    for c in comparisons:
+        record = found[(c.subject, c.baseline)]
+        if c.outcome == "better" and record.status != "agree":
+            reason: Reason = (
+                "outputs_disagree" if record.status == "disagree" else "outputs_not_checked"
+            )
+            kind = next((case.kind for case in pool.grid.cases if case.id == c.case), "other")
+            out.append(
+                replace(
+                    c,
+                    outcome="unresolved",
+                    verdict=cast("Verdict", verdict_word("unresolved", kind)),
+                    reason=reason,
+                    reasons=(reason,),
+                    outputs=record,
+                )
+            )
+        else:
+            out.append(replace(c, outputs=record))
+    return tuple(out), notes
+
+
 def _twin_plain(family_size: int) -> str:
     """Say how many sides the p-value of the twin note is corrected for."""
     if family_size == 1:
@@ -1766,7 +2014,7 @@ def analyze_captures(
     captures: Sequence[Capture],
     *,
     rule: Rule,
-    baseline: str | None = None,
+    baseline: str | Sequence[str] | None = None,
     floors: Floors | None = None,
     allow_incomplete: bool = False,
     allow_mixed_machines: bool = False,
@@ -1774,9 +2022,16 @@ def analyze_captures(
 ) -> Results:
     """Analyze one capture, or pool several, into the results document.
 
+    ``baseline`` names one baseline, or several: each subject is then
+    compared with each, and the correction covers the primary comparisons of
+    every baseline together. With the output check on in the recorded
+    config, each comparison carries the check of its pair, and a better
+    outcome of a pair whose outputs did not agree is UNRESOLVED.
+
     Raises ``Refusal`` for every refusal of a whole analysis, with exit code 6
     for a capture that cannot be analyzed and 2 for a call that is invalid.
     """
+    named = _named_baselines(baseline)
     given = _given(captures, rule, floors)
     notes: list[Note] = []
     _raise_first(_identity_refusals(given))
@@ -1796,10 +2051,10 @@ def analyze_captures(
         prepared.append(_Prepared(capture=capture, rounds=rounds, offset=offset))
         offset += rounds
     first = given[0]
-    roles = _roles(first, baseline)
-    notes += _pool_baseline_notes(given, baseline)
+    roles = _roles(first, named)
+    notes += _pool_baseline_notes(given, named[0] if named else None)
     disturbed, discard_sha256 = _disturbed(prepared)
-    pool = _pool(prepared, roles, disturbed)
+    pool = _pool(prepared, roles, disturbed, _baseline_order(first, roles, named))
     sides = _analysis_sides(first, roles)
     assert first.lineup is not None
     names = first.lineup.names
@@ -1820,8 +2075,12 @@ def analyze_captures(
         control_failed=control.status == "failed",
         assume_interleaved=assume_interleaved,
     )
+    comparisons, output_notes = _with_outputs(
+        [_comparison(g, rule) for g in grading.comparisons], first.output_settings(), pool
+    )
     notes += control_notes
     notes += _grading_notes(grading, floors)
+    notes += output_notes
     notes += _launch_cost_notes(first, pool, first.launch_cost)
     kept = [p.rounds for p in prepared]
     notes += _undecided_notes(given, kept)
@@ -1836,7 +2095,7 @@ def analyze_captures(
         plan=_plan(given, kept),
         machine_state=_machine_state(given, grading.busy, discard_sha256, kept),
         cases=first.cases,
-        comparisons=tuple(_comparison(g, rule) for g in grading.comparisons),
+        comparisons=comparisons,
         same_vs_same=tuple(
             SameVsSame(
                 side=row.side,

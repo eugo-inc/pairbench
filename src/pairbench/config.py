@@ -331,18 +331,40 @@ def _flag_value(flag: str, value: Any) -> Any:
     return value
 
 
+def baseline_names(given: str | Sequence[str] | None) -> tuple[str, ...]:
+    """Return the side names ``--baseline`` gives, in order and each once.
+
+    Each text is a name, or several separated by commas, as ``a,b``; the
+    spaces around a name are cut. An empty name is ``E_USAGE``. ``None``
+    gives no name.
+    """
+    if given is None:
+        return ()
+    texts = (given,) if isinstance(given, str) else tuple(given)
+    names: list[str] = []
+    for text in texts:
+        for part in str(text).split(","):
+            name = part.strip()
+            if not name:
+                raise Refusal("E_USAGE", f"--baseline names an empty side: {text!r}")
+            if name not in names:
+                names.append(name)
+    return tuple(names)
+
+
 def flag_config(
     given: Mapping[str, Any],
     *,
     sides: Sequence[str] = (),
-    baseline: str | None = None,
+    baseline: str | Sequence[str] | None = None,
     workload: Sequence[str] | None = None,
 ) -> dict[str, Any]:
     """Build the config-shaped dict of the flags given on the command line.
 
     ``given`` maps a flag of ``model.FLAG_KEYS`` to its value: ``True`` for a
     switch, a list for a repeated flag, a text otherwise. ``sides`` are the
-    texts of ``--side``, ``baseline`` the name after ``--baseline``, and
+    texts of ``--side``, ``baseline`` the names after ``--baseline``
+    (``baseline_names``), each of which becomes a baseline, and
     ``workload`` the arguments after ``--``. A side named twice is
     ``E_USAGE``.
     """
@@ -360,8 +382,8 @@ def flag_config(
             raise Refusal("E_USAGE", f"--side names {name!r} twice")
         named.append(name)
         config.setdefault("sides", {})[name] = table
-    if baseline is not None:
-        config.setdefault("sides", {}).setdefault(baseline, {})["baseline"] = True
+    for name in baseline_names(baseline):
+        config.setdefault("sides", {}).setdefault(name, {})["baseline"] = True
     if workload:
         _put(config, ("workload", "argv"), list(workload))
     return config
@@ -501,24 +523,25 @@ def _is_baseline(parts: Sequence[str]) -> bool:
 
 
 def _apply_baseline(config: dict[str, Any], flags: Sequence[Leaf], sets: Sequence[Leaf]) -> None:
-    """Make the side the command line names the baseline and every other side not one."""
+    """Make the sides the command line names the baselines and every other side not one."""
     chosen = [parts[1] for parts, value in flags if _is_baseline(parts) and value is True]
     if not chosen:
         return
-    name = chosen[0]
     sides = config.get("sides")
     table_of_sides: dict[str, Any] = sides if isinstance(sides, dict) else {}
-    table = table_of_sides.get(name)
-    if not isinstance(table, dict) or not any(k in table for k in SIDE_KIND_KEYS):
-        raise Refusal("E_USAGE", f"--baseline names no side: {name!r}")
+    for name in chosen:
+        table = table_of_sides.get(name)
+        if not isinstance(table, dict) or not any(k in table for k in SIDE_KIND_KEYS):
+            raise Refusal("E_USAGE", f"--baseline names no side: {name!r}")
+    shown = ", ".join(repr(name) for name in chosen)
     for parts, value in sets:
-        if _is_baseline(parts) and parts[1] != name and value is True:
+        if _is_baseline(parts) and parts[1] not in chosen and value is True:
             raise Refusal(
                 "E_USAGE",
-                f"--baseline names {name!r} and --set makes {parts[1]!r} the baseline",
+                f"--baseline names {shown} and --set makes {parts[1]!r} the baseline",
             )
     for other, side in table_of_sides.items():
-        if other != name and isinstance(side, dict):
+        if other not in chosen and isinstance(side, dict):
             side["baseline"] = False
 
 
@@ -626,6 +649,7 @@ __all__ = [
     "SERVING_LEVELS",
     "SERVING_LEVEL_DURATION_S",
     "SIDE_KIND_KEYS",
+    "baseline_names",
     "config_file",
     "dict_leaves",
     "environment_leaves",

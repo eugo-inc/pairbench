@@ -37,7 +37,7 @@ EXIT_CODES: Final[Mapping[int, str]] = {
     EXIT_OK: "completed and results written, whatever the verdicts",
     EXIT_CHECK_FAILED: (
         "a requested check failed: a fail-on outcome matched, a self-test control failed, "
-        "or a filled document is stale"
+        "a filled document is stale, or two outputs disagree"
     ),
     EXIT_USAGE: "usage or config error",
     EXIT_SIDE: "a side was refused in preflight",

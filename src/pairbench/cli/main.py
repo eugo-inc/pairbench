@@ -47,6 +47,7 @@ COMMANDS: Final[dict[str, tuple[str, str]]] = {
     ),
     "report": ("pairbench.cli.report", "render a results file"),
     "fill": ("pairbench.cli.fill", "fill a document's figure tokens from results files"),
+    "outputs": ("pairbench.cli.outputs", "check that two saved outputs agree under a rule"),
     "selftest": ("pairbench.cli.selftest", "run the known answers and the controls"),
     "doctor": (
         "pairbench.cli.doctor",

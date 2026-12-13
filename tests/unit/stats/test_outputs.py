@@ -10,8 +10,13 @@ import pytest
 
 from pairbench.stats.outputs import (
     OutputCheck,
+    check_hashes,
+    check_texts,
     exact_outputs,
+    launch_outputs,
     numeric_outputs,
+    read_numbers,
+    read_tokens,
     token_outputs,
 )
 
@@ -191,3 +196,82 @@ def test_the_json_form_holds_every_field_and_the_share() -> None:
         "max_abs_error": None,
         "max_rel_error": None,
     }
+
+
+# --- reading the outputs of a launch -----------------------------------------
+
+
+def test_the_standard_output_without_the_value_lines_is_the_outputs() -> None:
+    stdout = b'\xef\xbb\xbfanswer 42\n::pairbench:: {"case": "a", "value": 1}\nmore\n'
+    assert launch_outputs(stdout, "stdout") == b"answer 42\nmore\n"
+
+
+def test_a_standard_output_without_value_lines_is_kept_as_it_is() -> None:
+    assert launch_outputs(b"a\r\nb", "stdout") == b"a\r\nb"
+
+
+def test_marked_outputs_are_the_rest_of_each_marked_line() -> None:
+    stdout = b"noise\n::pairbench-output::1 2\n::pairbench:: {}\n::pairbench-output:: 3\n"
+    assert launch_outputs(stdout, "marked") == b"1 2\n 3"
+    assert launch_outputs(b"no marked line\n", "marked") == b""
+
+
+def test_an_unknown_source_is_refused() -> None:
+    with pytest.raises(ValueError, match="source is 'stdout' or 'marked'"):
+        launch_outputs(b"", "file")  # type: ignore[arg-type]
+
+
+def test_numbers_and_tokens_are_read_from_white_space() -> None:
+    read = read_numbers(" 1 2.5\n-3e2\tnan ")
+    assert read[:3] == [1.0, 2.5, -300.0]
+    assert len(read) == 4 and math.isnan(read[3])
+    assert read_tokens("101 -2 +3\n") == [101, -2, 3]
+    with pytest.raises(ValueError, match="word 1 is not a number: 'x'"):
+        read_numbers("1 x")
+    with pytest.raises(ValueError, match=r"word 0 is not a whole number: '1\.5'"):
+        read_tokens("1.5")
+    with pytest.raises(ValueError, match="word 0 is not a whole number"):
+        read_tokens(chr(0x661))
+
+
+def test_texts_are_checked_under_each_rule() -> None:
+    assert check_texts("a b", "a b", rule="exact").passed is True
+    assert check_texts("1 2", "1 2.0000000001", rule="numeric").passed is True
+    assert check_texts("1 2", "1 2.1", rule="numeric", abs_tol=0.2).passed is True
+    assert check_texts("1 2 3", "1 2 4", rule="tokens", positions=2).passed is True
+    assert check_texts("1 2 3", "1 2 4", rule="tokens").reason == "too_few_tokens_agree"
+
+
+def test_texts_that_do_not_read_as_the_rule_s_numbers_fail() -> None:
+    for rule in ("numeric", "tokens"):
+        check = check_texts("1 2", "1 two", rule=rule)  # type: ignore[arg-type]
+        assert check == OutputCheck(
+            rule=rule,  # type: ignore[arg-type]
+            passed=False,
+            compared=0,
+            agreed=0,
+            first_difference=None,
+            reason="outputs_unreadable",
+        )
+
+
+def test_two_empty_token_lists_agree() -> None:
+    assert check_texts("", "\n", rule="tokens") == OutputCheck(
+        rule="tokens", passed=True, compared=0, agreed=0, first_difference=None, reason=None
+    )
+
+
+def test_hashes_decide_the_exact_rule_only() -> None:
+    a, b = "0" * 64, "1" * 64
+    assert check_hashes("exact", a, a) == OutputCheck(
+        rule="exact", passed=True, compared=0, agreed=0, first_difference=None, reason=None
+    )
+    same = check_hashes("exact", a, b)
+    assert same is not None and (same.passed, same.reason) == (False, "outputs_differ")
+    assert check_hashes("numeric", a, a) is None
+    assert check_hashes("tokens", a, a) is None
+
+
+def test_an_unknown_rule_is_refused() -> None:
+    with pytest.raises(ValueError, match="rule is 'exact', 'numeric' or 'tokens'"):
+        check_texts("a", "a", rule="made-up")  # type: ignore[arg-type]

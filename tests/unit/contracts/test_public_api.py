@@ -56,7 +56,7 @@ SIGNATURES: dict[str, str] = {
     "run": "(experiment: Experiment, *, out: Path | None = None) -> Capture",
     "analyze": (
         "(captures: Capture | Sequence[Capture], *, rule: str | Rule = strict, "
-        "baseline: str | None = None, floors: Floors | None = None, "
+        "baseline: str | Sequence[str] | None = None, floors: Floors | None = None, "
         "allow_incomplete: bool = False, allow_mixed_machines: bool = False, "
         "assume_interleaved: bool = False) -> Results"
     ),

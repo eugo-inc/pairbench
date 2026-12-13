@@ -144,9 +144,15 @@ class _Balance:
 # ---------------------------------------------------------------------------
 
 
+def _compared(experiment: Experiment) -> int:
+    """The number of compared pairs: subjects times baselines, at least one."""
+    return max(1, len(experiment.subjects) * len(experiment.baselines))
+
+
 def _tests(experiment: Experiment, primary_cases: int | None) -> int:
-    """The number of tests the verdict corrects for: subjects times primary cases."""
-    return max(1, len(experiment.subjects)) * max(1, primary_cases or 1)
+    """The number of tests the verdict corrects for: subjects times baselines times primary
+    cases."""
+    return _compared(experiment) * max(1, primary_cases or 1)
 
 
 def _least_rounds(rule: Rule, tests: int) -> int:
@@ -267,7 +273,7 @@ def auto_holds_for(experiment: Experiment, rule: Rule, rounds: int) -> int | Non
     """
     if rule.min_rounds is not None:
         return None
-    per_case = max(1, len(experiment.subjects))
+    per_case = _compared(experiment)
     balance = _Balance(experiment)
     if _auto_rounds(balance, rule, per_case) != rounds:
         return 0
@@ -540,18 +546,18 @@ def _floors_block_every_verdict(experiment: Experiment, rule: Rule) -> str | Non
     """Say why no comparison can get a verdict for want of twins, or ``None``.
 
     Under a rule that needs both noise floors, a comparison needs a twin of its
-    subject and of the baseline.
+    subject and of its baseline.
     """
     if not rule.require_both_floors:
         return None
     twinned = set(experiment.twinned())
-    baseline = experiment.baseline
-    if any(s in twinned and baseline in twinned for s in experiment.subjects):
+    pairs = [(s, b) for b in experiment.baselines for s in experiment.subjects]
+    if any(s in twinned and b in twinned for s, b in pairs):
         return None
     reasons = sorted(
         {
-            "no_floor" if s not in twinned and baseline not in twinned else "one_sided_floor"
-            for s in experiment.subjects
+            "no_floor" if s not in twinned and b not in twinned else "one_sided_floor"
+            for s, b in pairs
         }
     )
     if not twinned:
@@ -579,7 +585,7 @@ def _verdict_lines(experiment: Experiment, rule: Rule, rounds: int) -> list[str]
             "compared with it" + floor,
             "primary cases: none can get a verdict, as no subject is compared",
         ]
-    tests = len(experiment.subjects)
+    tests = _compared(experiment)
     agree = rounds_to_agree(rounds, tests, rule)
     least = _least_rounds(rule, tests)
     blocked = _floors_block_every_verdict(experiment, rule)
@@ -783,7 +789,7 @@ def serving_odds_line(
     return odds_line(
         [plan.rounds_planned],
         known_primary_cases(experiment, primary_cases),
-        subjects=len(experiment.subjects),
+        subjects=_compared(experiment),
         rule=rule.name,
         more_rounds=_Balance(experiment).at_least(SERVING_MORE_ROUNDS),
     )

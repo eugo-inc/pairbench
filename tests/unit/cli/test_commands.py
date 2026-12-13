@@ -219,11 +219,32 @@ def test_a_side_flag_makes_a_result_file_side_of_the_config_a_command(
     assert "# lineup: first, first~same, second, second~same\n" in result.out
 
 
-def test_two_different_baselines_are_refused(cli: Cli) -> None:
+def test_every_side_named_a_baseline_is_refused(cli: Cli) -> None:
     result = cli("plan", *PLAN_ARGS, "--baseline", "new")
 
     assert result.code == EXIT_USAGE
-    assert result.err == refusal_text("E_USAGE: --baseline names more than one side: old, new")
+    assert result.err == refusal_text(
+        "E_USAGE: every side is a baseline (new, old): a subject is a side that is not one"
+    )
+
+
+def test_a_list_of_baselines_compares_each_subject_with_each(cli: Cli) -> None:
+    result = cli(
+        "plan",
+        "--side",
+        "new=cmd:true",
+        "--side",
+        "old=cmd:true x",
+        "--side",
+        "older=cmd:true y",
+        "--baseline",
+        "old,older",
+        "--rounds",
+        "4",
+    )
+
+    assert (result.code, result.err) == (EXIT_OK, "")
+    assert "# lineup: new, new~same, old, old~same, older, older~same\n" in result.out
 
 
 def test_an_unknown_set_key_is_a_config_error(cli: Cli) -> None:

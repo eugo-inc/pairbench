@@ -26,11 +26,20 @@ import sys
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal, TextIO
 
-from pairbench.cli.common import CHOICES, emit, fail_on_code, one_baseline, print_command_note
+from pairbench.cli.common import (
+    CHOICES,
+    emit,
+    fail_on_code,
+    named_baselines,
+    one_baseline,
+    print_command_note,
+)
 from pairbench.errors import Refusal
 from pairbench.model import KIND_FILE
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     from pairbench import MatchingView
     from pairbench.model import Capture, MatchingInfo, Results, Rule
 
@@ -112,7 +121,7 @@ def _file_sides(options: argparse.Namespace) -> list[Capture]:
             "--plots": "off",
         },
         sides=options.side,
-        baseline=one_baseline(options),
+        baseline=named_baselines(options),
     )
     experiment = config.load_experiment(None, environ={}, flags=flags)
     others = [side.name for side in experiment.sides if side.kind != KIND_FILE]
@@ -444,7 +453,7 @@ def command(options: argparse.Namespace) -> int:
         raise Refusal("E_USAGE", "--levels names the load level of result files given with --side")
 
     folder: Path | None
-    baseline: str | None
+    baseline: tuple[str, ...] | None
     if options.side:
         captures = _file_sides(options)
         folder = _folder(captures[0])
@@ -458,7 +467,7 @@ def command(options: argparse.Namespace) -> int:
             )
         ]
         folder = Path(options.out) if options.out else None
-        baseline = one_baseline(options)
+        baseline = named_baselines(options) or None
     return _analyzed(options, captures, folder, baseline)
 
 
@@ -507,7 +516,7 @@ def _analyzed(
     options: argparse.Namespace,
     captures: list[Capture],
     folder: Path | None,
-    baseline: str | None,
+    baseline: str | Sequence[str] | None,
     matching: MatchingInfo | None = None,
 ) -> int:
     """Analyze the captures, write and show the results, and return the exit code."""

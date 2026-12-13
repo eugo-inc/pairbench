@@ -945,3 +945,24 @@ def test_a_plan_that_is_not_serving_has_no_odds_line() -> None:
 def test_a_serving_plan_that_can_give_no_verdict_has_no_odds_line() -> None:
     experiment = _serving(same_vs_same="off")
     assert _odds(format_plan(build_plan(experiment), experiment, primary_cases=4)) == []
+
+
+def _three(baselines: tuple[str, ...]) -> Experiment:
+    sides = (*TWO_SIDES, Side(name="older", kind="cmd", spec={"argv": ["./older"]}))
+    return Experiment(
+        sides=tuple(s.with_role("baseline") if s.name in baselines else s for s in sides)
+    )
+
+
+def test_a_plan_with_two_baselines_counts_every_subject_against_each() -> None:
+    two_subjects = _three(("older",))
+    two_baselines = _three(("old", "older"))
+    assert two_baselines.baselines == ("old", "older")
+    texts = [format_plan(build_plan(e), e) for e in (two_subjects, two_baselines)]
+    verdicts = [[line for line in _header(t) if line.startswith("# verdict")] for t in texts]
+    assert verdicts[0] == verdicts[1]
+    assert build_plan(two_baselines).rounds_planned == build_plan(two_subjects).rounds_planned
+    header = _header(texts[1])
+    assert "# positive control: old~twice, last in every round at position 7" in header
+    for other in ("old", "older"):
+        assert any(line.startswith(f"# balance new / {other}: ") for line in header)
