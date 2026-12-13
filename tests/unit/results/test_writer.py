@@ -330,7 +330,7 @@ def test_a_document_that_is_no_results_document_is_a_usage_error(
 ) -> None:
     other = tmp_path / "other.json"
     other.write_text(
-        json.dumps({**example_results, "schema": "pairbench/results/v2"}), encoding="utf-8"
+        json.dumps({**example_results, "schema": "pairbench/results/v3"}), encoding="utf-8"
     )
     with pytest.raises(Refusal) as caught:
         read_results(other)
@@ -386,7 +386,7 @@ def test_the_json_report_ignores_the_display_options(results: Results) -> None:
 # The first lines of results.json: indented by two spaces, ``schema`` first.
 RESULTS_JSON_HEAD = """\
 {
-  "schema": "pairbench/results/v1",
+  "schema": "pairbench/results/v2",
   "tool": {
     "name": "pairbench",
     "version": "0.1.0"

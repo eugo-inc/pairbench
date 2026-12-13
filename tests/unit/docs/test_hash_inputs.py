@@ -1943,7 +1943,7 @@ def would_write(
         sides=tuple(sides),
     )
     results = {
-        "schema": "pairbench/results/v1",
+        "schema": "pairbench/results/v2",
         "run": {"command": model.public_command(tuple(typed), include_image_refs=include)},
         "sides": [s.for_results(include_image_ref=include).to_json() for s in sides],
         "provenance": {"config_sha256": config_sha256(config)},
@@ -2167,7 +2167,7 @@ def showcase_run(
     write(
         folder / RESULTS,
         {
-            "schema": "pairbench/results/v1",
+            "schema": "pairbench/results/v2",
             "run": {"command": command},
             "sides": [side.for_results(include_image_ref=include).to_json() for side in sides],
             "provenance": {"config_sha256": config_sha256(config)},

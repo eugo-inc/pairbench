@@ -276,7 +276,7 @@ _SHA_B = "b" * 64
 _EXAMPLE_CAPTURE_RECORDS: list[dict[str, Any]] = [
     {
         "t": "header",
-        "schema": "pairbench/capture/v1",
+        "schema": "pairbench/capture/v2",
         "capture_id": "cap-000001",
         "tool_version": "0.1.0",
         "started_at": "2001-01-01T00:00:00Z",
@@ -366,7 +366,7 @@ _EXAMPLE_CAPTURE_RECORDS: list[dict[str, Any]] = [
 ]
 
 _EXAMPLE_RESULTS: dict[str, Any] = {
-    "schema": "pairbench/results/v1",
+    "schema": "pairbench/results/v2",
     "tool": {"name": "pairbench", "version": "0.1.0"},
     "run": {
         "id": "cap-000001",

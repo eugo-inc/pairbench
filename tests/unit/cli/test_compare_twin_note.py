@@ -177,7 +177,7 @@ def test_a_document_written_without_the_twin_checks_reports_none(cli: Cli, tmp_p
     assert json.loads(got.out)["twin_checks"] == []
     root = Path(__file__).resolve().parents[3]
     schema = json.loads(
-        (root / "src/pairbench/results/schema/results.v1.schema.json").read_text(encoding="utf-8")
+        (root / "src/pairbench/results/schema/results.v2.schema.json").read_text(encoding="utf-8")
     )
     assert schema["properties"]["twin_checks"]["description"].endswith(SCHEMA_EMPTY_WORDS)
     assert "p_corrected" not in schema["$defs"]["SameVsSame"]["properties"]

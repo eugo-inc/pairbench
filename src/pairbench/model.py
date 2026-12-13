@@ -68,10 +68,19 @@ from pairbench.errors import Refusal
 TOOL_NAME: Final = "pairbench"
 TOOL_VERSION: Final = "0.6.0"
 
-SCHEMA_CAPTURE: Final = "pairbench/capture/v1"
-SCHEMA_RESULTS: Final = "pairbench/results/v1"
+SCHEMA_CAPTURE: Final = "pairbench/capture/v2"
+SCHEMA_RESULTS: Final = "pairbench/results/v2"
 SCHEMA_CONFIG: Final = "pairbench/config/v1"
 SCHEMA_DIAGNOSTICS: Final = "pairbench/diagnostics/v1"
+# The schema ids of the versions this release still reads, each with the id it
+# is read as. Version 2 of the capture and of the results only adds to version
+# 1, so a version 1 document is a version 2 document that uses none of the
+# additions: it reads as one, and is written back as one. A release that reads
+# only version 1 refuses a version 2 document rather than drop what it added.
+_SCHEMAS_READ_AS: Final[Mapping[str, str]] = {
+    "pairbench/capture/v1": SCHEMA_CAPTURE,
+    "pairbench/results/v1": SCHEMA_RESULTS,
+}
 
 # Names inside a run folder.
 FILE_CAPTURE: Final = "capture.jsonl"
@@ -2172,6 +2181,20 @@ class _Model(_Coerced):
             return _build(cls, data)
         except (ValueError, TypeError) as exc:
             raise Refusal("E_USAGE", f"not a valid {cls.__name__}: {exc}") from exc
+
+
+def _read_as_current(data: Mapping[str, Any], current: str) -> Mapping[str, Any]:
+    """Return ``data`` with the id of an earlier version it still reads replaced by ``current``.
+
+    Any other value of ``"schema"``, a later version's included, is left as it is,
+    for the model to refuse.
+    """
+    if not isinstance(data, Mapping):
+        return data
+    named = data.get("schema")
+    if isinstance(named, str) and _SCHEMAS_READ_AS.get(named) == current:
+        return {**data, "schema": current}
+    return data
 
 
 _M = TypeVar("_M", bound=_Coerced)
@@ -14118,7 +14141,8 @@ class Header(_Model):
     """The first record of a capture.
 
     ``config`` is the resolved config with credential-like values redacted.
-    ``schema`` is the schema id; a record that names another one is refused.
+    ``schema`` is the schema id. A header of version 1 reads as one of version 2;
+    a record that names another id, a later version's included, is refused.
     """
 
     RECORD: ClassVar[str | None] = "header"
@@ -14130,7 +14154,12 @@ class Header(_Model):
     argv: tuple[str, ...] = ()
     config: Mapping[str, Any] = field(default_factory=dict)
     seeds: Mapping[str, Any] = field(default_factory=dict)
-    schema: Literal["pairbench/capture/v1"] = SCHEMA_CAPTURE
+    schema: Literal["pairbench/capture/v2"] = SCHEMA_CAPTURE
+
+    @classmethod
+    def from_json(cls, data: Mapping[str, Any]) -> Self:
+        """Build from the JSON form; a header of version 1 reads as one of version 2."""
+        return super().from_json(_read_as_current(data, SCHEMA_CAPTURE))
 
 
 @dataclass(frozen=True)
@@ -16298,7 +16327,8 @@ class DiagnosticsState(_Model):
 class Results(_Model):
     """The analyzed output of one or more captures.
 
-    ``schema`` is the schema id; a document that names another one is refused.
+    ``schema`` is the schema id. A document of version 1 reads as one of version 2;
+    one that names another id, a later version's included, is refused.
 
     A results document is meant to be shared. It holds the comparisons of
     the resource cases, the state of the explain step and of the charts, and
@@ -16351,7 +16381,12 @@ class Results(_Model):
     artifacts: Artifacts = field(default_factory=Artifacts)
     energy: EnergyInfo | None = None
     matching: MatchingInfo | None = None
-    schema: Literal["pairbench/results/v1"] = SCHEMA_RESULTS
+    schema: Literal["pairbench/results/v2"] = SCHEMA_RESULTS
+
+    @classmethod
+    def from_json(cls, data: Mapping[str, Any]) -> Self:
+        """Build from the JSON form; a document of version 1 reads as one of version 2."""
+        return super().from_json(_read_as_current(data, SCHEMA_RESULTS))
 
     def to_json(self) -> dict[str, Any]:
         """Return the results document as a plain dict, ``schema`` first.

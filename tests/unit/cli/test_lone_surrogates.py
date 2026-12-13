@@ -480,7 +480,7 @@ def test_a_capture_with_a_lone_surrogate_the_results_show_reads_and_is_refused_a
     printed = cli("compare", capture, "--json")
     assert printed.code == 0
     assert read in printed.out
-    assert json.loads(printed.out)["schema"] == "pairbench/results/v1"
+    assert json.loads(printed.out)["schema"] == "pairbench/results/v2"
 
 
 @pytest.mark.parametrize("fmt", ["terminal", "markdown", "json", "html"])
@@ -868,7 +868,7 @@ def test_json_of_a_capture_is_printed_where_standard_output_writes_the_surrogate
     assert code == 0
     assert byte in written
     document = json.loads(written.decode("utf-8", "surrogateescape"))
-    assert document["schema"] == "pairbench/results/v1"
+    assert document["schema"] == "pairbench/results/v2"
 
 
 @pytest.mark.parametrize(

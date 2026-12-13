@@ -652,7 +652,7 @@ def test_results_answers_the_document_from_a_file_or_its_folder(results_folder: 
     from_file = answer(tools, "results", path=str(results_folder / "results.json"))
 
     assert from_folder == from_file
-    assert from_folder["schema"] == "pairbench/results/v1"
+    assert from_folder["schema"] == "pairbench/results/v2"
     assert from_folder["comparisons"][0]["outcome"] == "better"
 
 
@@ -942,7 +942,7 @@ def test_compare_hands_a_refused_analysis_back_with_its_results(
 
     assert got["refusal"]["code"] == "E_TOO_FEW_ROUNDS"
     assert got["refusal"]["exit_code"] == 6
-    assert got["results"]["schema"] == "pairbench/results/v1"
+    assert got["results"]["schema"] == "pairbench/results/v2"
 
 
 def test_compare_of_unreadable_result_files_writes_the_results_it_refuses(

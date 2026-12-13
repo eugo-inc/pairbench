@@ -13,6 +13,13 @@ from importlib import resources
 from typing import Any, Final
 
 SCHEMA_NAMES: Final[tuple[str, ...]] = ("capture", "results", "config", "diagnostics")
+# The version of each document's schema, as its file name under ``schema/`` gives it.
+_SCHEMA_VERSIONS: Final[dict[str, int]] = {
+    "capture": 2,
+    "results": 2,
+    "config": 1,
+    "diagnostics": 1,
+}
 
 
 def schema_text(name: str) -> str:
@@ -22,7 +29,9 @@ def schema_text(name: str) -> str:
     """
     if name not in SCHEMA_NAMES:
         raise ValueError(f"no schema named {name!r}; there are {', '.join(SCHEMA_NAMES)}")
-    file = resources.files(__name__).joinpath("schema", f"{name}.v1.schema.json")
+    file = resources.files(__name__).joinpath(
+        "schema", f"{name}.v{_SCHEMA_VERSIONS[name]}.schema.json"
+    )
     return file.read_text(encoding="utf-8")
 
 

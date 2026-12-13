@@ -181,7 +181,7 @@ def test_the_changelog_entry_of_the_matching_release_says_it(
 
 def test_the_results_schema_says_when_the_matching_refusal_is_null(repo_root: Path) -> None:
     schema = json.loads(
-        (repo_root / "src/pairbench/results/schema/results.v1.schema.json").read_text(
+        (repo_root / "src/pairbench/results/schema/results.v2.schema.json").read_text(
             encoding="utf-8"
         )
     )

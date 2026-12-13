@@ -893,7 +893,7 @@ def test_the_side_name_pattern_takes_what_the_check_takes(name: str, taken: bool
 def test_the_schemas_state_the_side_name_pattern() -> None:
     folder = Path(model.__file__).parent / "results" / "schema"
     config = json.loads((folder / "config.v1.schema.json").read_text(encoding="utf-8"))
-    capture = json.loads((folder / "capture.v1.schema.json").read_text(encoding="utf-8"))
+    capture = json.loads((folder / "capture.v2.schema.json").read_text(encoding="utf-8"))
     assert model.SIDE_NAME_PATTERN in _patterns(config)
     assert model.SIDE_NAME_PATTERN in _patterns(capture)
 

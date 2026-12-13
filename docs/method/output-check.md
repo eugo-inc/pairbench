@@ -58,7 +58,7 @@ A comparison whose outcome is `better`, read FASTER or BETTER, keeps it only whe
 
 ## In the results and the reports
 
-Each comparison of `results.json` carries `outputs`: the `rule`, the `status`, `rounds_checked`, `rounds_agreed`, `first_round_differs`, `not_repeatable` and `check`, the check of the first round that differs or, when every round agreed, of the last one. `check` holds `passed`, `compared`, `agreed`, `share`, `first_difference`, `reason`, and for `numeric` the largest absolute and relative errors. A results document of a run with the check off has no `outputs` key, as before. See [results schema](../reference/results-schema.md).
+Each comparison of `results.json` carries `outputs`: the `rule`, the `status`, `rounds_checked`, `rounds_agreed`, `first_round_differs`, `not_repeatable` and `check`, the check of the first round that differs or, when every round agreed, of the last one. `check` holds `passed`, `compared`, `agreed`, `share`, `first_difference`, `reason`, and for `numeric` the largest absolute and relative errors. A results document of a run with the check off has no `outputs` key, as before. See [results schema](../reference/results-schema.md). The check is part of version 2 of the results and of the capture, `pairbench/results/v2` and `pairbench/capture/v2`, which every run of 0.6.0 writes; 0.5.1 and earlier releases refuse such a file rather than read it without the check, as [versions of the formats](../reference/results-schema.md#versions-of-the-formats) says.
 
 Captures whose output checks differ, on in one and off in another or with another rule, tolerance or source, are not pooled: `pairbench compare` refuses them with `E_POOL_OUTPUTS`.
 

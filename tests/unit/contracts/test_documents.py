@@ -82,8 +82,8 @@ def test_four_schemas_ship_with_the_package() -> None:
 @pytest.mark.parametrize(
     ("name", "schema_id"),
     [
-        ("capture", "pairbench/capture/v1"),
-        ("results", "pairbench/results/v1"),
+        ("capture", "pairbench/capture/v2"),
+        ("results", "pairbench/results/v2"),
         ("config", "pairbench/config/v1"),
         ("diagnostics", "pairbench/diagnostics/v1"),
     ],
@@ -159,7 +159,7 @@ def test_the_example_capture_is_read_into_the_model(
 ) -> None:
     capture = Capture.from_records(example_capture_records)
     assert capture.capture_id == "cap-000001"
-    assert capture.header.schema == "pairbench/capture/v1"
+    assert capture.header.schema == "pairbench/capture/v2"
     assert capture.machine is not None
     assert capture.machine.cpu.identity[0].cpus == "4-7"
     assert [s.name for s in capture.sides] == ["new"]
@@ -270,9 +270,9 @@ def test_a_record_with_a_wrong_value_is_refused(
         (
             0,
             "schema",
-            "pairbench/capture/v2",
-            "'pairbench/capture/v1' was expected",
-            r"Header\.schema: expected one of 'pairbench/capture/v1'",
+            "pairbench/capture/v3",
+            "'pairbench/capture/v2' was expected",
+            r"Header\.schema: expected one of 'pairbench/capture/v2'",
         ),
         (5, "round", -1, "is less than the minimum of 0", "Launch.round: expected at least 0"),
         (5, "pos", 0, "is less than the minimum of 1", "Launch.pos: expected at least 1"),
@@ -818,7 +818,7 @@ def test_the_example_results_survive_a_round_trip(example_results: dict[str, Any
 
 def test_the_example_results_are_read_into_the_model(example_results: dict[str, Any]) -> None:
     results = Results.from_json(example_results)
-    assert results.schema == "pairbench/results/v1"
+    assert results.schema == "pairbench/results/v2"
     assert results.run.command is not None
     assert results.run.captures[0].rounds == 16
     assert results.rule.family_size == 2
@@ -919,7 +919,7 @@ def test_a_results_document_without_a_required_key_is_refused(
         (("comparisons", 0, "scale", "log"), "'log' is not one of ['ratio', 'percent']"),
         (("comparisons", 0, "floor", "unit", "ppm"), "'ppm' is not one of ['fraction', 'percent']"),
         (("machine_state", "status", "idle"), "'idle' is not one of ['quiet', 'busy', 'unknown']"),
-        (("schema", "pairbench/results/v2"), "'pairbench/results/v1' was expected"),
+        (("schema", "pairbench/results/v3"), "'pairbench/results/v2' was expected"),
         (("refusals", 0, "scope", "side"), "'side' is not one of ['experiment', 'case']"),
         (("refusals", 0, "code", "grid"), "'grid' does not match"),
     ],

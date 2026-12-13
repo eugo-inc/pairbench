@@ -1123,14 +1123,16 @@ def test_the_live_check_needs_the_positive_control_to_pass(
     assert (outcome.passed, outcome.detail) == (passed, detail)
 
 
-@pytest.mark.parametrize("name", ["capture", "results", "config", "diagnostics"])
-def test_schema_prints_each_schema(name: str, cli: Cli) -> None:
+@pytest.mark.parametrize(
+    ("name", "version"), [("capture", 2), ("results", 2), ("config", 1), ("diagnostics", 1)]
+)
+def test_schema_prints_each_schema(name: str, version: int, cli: Cli) -> None:
     result = cli("schema", name)
 
     assert result.code == EXIT_OK
     document = json.loads(result.out)
     assert document["$schema"].startswith("https://json-schema.org/")
-    assert document["$id"] == f"pairbench/{name}/v1"
+    assert document["$id"] == f"pairbench/{name}/v{version}"
     assert result.err == ""
 
 

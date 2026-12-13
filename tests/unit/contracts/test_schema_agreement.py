@@ -760,9 +760,9 @@ def test_every_limit_of_the_schemas_is_written_out_above() -> None:
 
 
 def test_the_schema_ids_are_fixed_values() -> None:
-    assert load_schema("results")["properties"]["schema"] == {"const": "pairbench/results/v1"}
+    assert load_schema("results")["properties"]["schema"] == {"const": "pairbench/results/v2"}
     assert load_schema("capture")["$defs"]["Header"]["properties"]["schema"] == {
-        "const": "pairbench/capture/v1"
+        "const": "pairbench/capture/v2"
     }
     assert load_schema("diagnostics")["properties"]["schema"] == {
         "const": "pairbench/diagnostics/v1"
@@ -953,7 +953,7 @@ def _change_a_limit(schema: dict[str, Any]) -> None:
 
 
 def _name_another_schema_id(schema: dict[str, Any]) -> None:
-    schema["properties"]["schema"] = {"const": "pairbench/results/v2"}
+    schema["properties"]["schema"] = {"const": "pairbench/results/v3"}
 
 
 def _let_any_schema_id_through(schema: dict[str, Any]) -> None:
@@ -1059,7 +1059,7 @@ def _let_a_position_be_zero(schema: dict[str, Any]) -> None:
 
 
 def _name_another_capture_schema_id(schema: dict[str, Any]) -> None:
-    schema["$defs"]["Header"]["properties"]["schema"] = {"const": "pairbench/capture/v2"}
+    schema["$defs"]["Header"]["properties"]["schema"] = {"const": "pairbench/capture/v3"}
 
 
 def _let_a_threshold_be_negative(schema: dict[str, Any]) -> None:

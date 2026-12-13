@@ -877,8 +877,8 @@ def test_the_built_files_are_listed_explicitly() -> None:
 def test_the_typing_marker_and_the_schemas_are_package_data() -> None:
     package = resources.files("pairbench")
     assert package.joinpath("py.typed").is_file()
-    for name in ("capture", "results", "config", "diagnostics"):
-        assert package.joinpath("results", "schema", f"{name}.v1.schema.json").is_file()
+    for name in ("capture.v2", "results.v2", "config.v1", "diagnostics.v1"):
+        assert package.joinpath("results", "schema", f"{name}.schema.json").is_file()
 
 
 def test_the_test_settings_name_every_marker() -> None:

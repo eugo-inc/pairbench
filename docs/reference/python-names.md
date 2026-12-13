@@ -1476,12 +1476,13 @@ class Results:
     artifacts: Artifacts = field(default_factory=Artifacts)
     energy: EnergyInfo | None = None
     matching: MatchingInfo | None = None
-    schema: Literal['pairbench/results/v1'] = SCHEMA_RESULTS
+    schema: Literal['pairbench/results/v2'] = SCHEMA_RESULTS
 ```
 
 The analyzed output of one or more captures.
 
-`schema` is the schema id; a document that names another one is refused.
+`schema` is the schema id. A document of version 1 reads as one of version 2;
+one that names another id, a later version's included, is refused.
 
 A results document is meant to be shared. It holds the comparisons of
 the resource cases, the state of the explain step and of the charts, and
@@ -1494,6 +1495,15 @@ document, when no cost of a launch was measured. `twin_checks` holds
 one combined check per side that has a twin; a document written without
 it reads as holding none. `matching` is `None`, and its key absent,
 unless `pairbench compare --matching` read the captures.
+
+#### <span id="pairbench.Results.from_json"></span>`Results.from_json`
+
+```python
+@classmethod
+def from_json(cls, data: Mapping[str, Any]) -> Self
+```
+
+Build from the JSON form; a document of version 1 reads as one of version 2.
 
 #### <span id="pairbench.Results.to_json"></span>`Results.to_json`
 

@@ -3,8 +3,9 @@
 """Within a schema version, a field that lists its values may gain one and never loses one.
 
 The values below are those of version 1 of the results document, written out as
-constants. A value may be added to the shipped schema; removing or renaming one
-needs a new schema version, and then this file changes with it.
+constants. Version 2 only adds to version 1, so it keeps each of them. A value
+may be added to the shipped schema; removing or renaming one needs a new schema
+version, and then this file changes with it.
 """
 
 from __future__ import annotations
@@ -16,7 +17,7 @@ import pytest
 
 from pairbench.results import load_schema
 
-RESULTS_V1 = "pairbench/results/v1"
+RESULTS_V2 = "pairbench/results/v2"
 
 OUTCOMES_V1 = ("better", "worse", "higher", "lower", "tie", "unresolved", "no_verdict")
 
@@ -58,7 +59,7 @@ def _lost(schema: dict[str, Any]) -> list[str]:
 
 def test_the_results_schema_keeps_every_version_1_outcome_and_reason() -> None:
     schema = load_schema("results")
-    assert schema["properties"]["schema"]["const"] == RESULTS_V1
+    assert schema["properties"]["schema"]["const"] == RESULTS_V2
     assert _lost(schema) == []
 
 

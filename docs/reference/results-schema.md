@@ -9,7 +9,7 @@ A run folder holds the raw capture, the analyzed `results.json`, the reports and
 | File | Holds | Share it? |
 |---|---|---|
 | `capture.jsonl` | the raw record of the run, one JSON record per line, readable by its owner only (mode `0600`) | never share it: it keeps the command line as typed, credentials included, and details of the machine and the sides |
-| `results.json` | the analyzed document, schema `pairbench/results/v1` | meant to be shared |
+| `results.json` | the analyzed document, schema `pairbench/results/v2` | meant to be shared |
 | `results.md` | the report in Markdown | meant to be shared |
 | `plan.tsv` | the planned rows: `round pos name side twin_of` | yes |
 | `report.html` | one self-contained page with the report, charts and flame graphs | holds names from your code when diagnostics ran |
@@ -23,12 +23,25 @@ The capture keeps every argument of the command line and every side as you typed
 
 `pairbench schema capture|results|config|diagnostics` prints each JSON Schema. Adding an optional field, or a value to a field whose schema lists its values (such as a new `reason`), keeps the schema version; renaming or removing a field or a value, or changing its meaning, needs a new version. Each schema refuses a field it does not list, so check a document against the schema printed by the release that wrote it or a later one.
 
+## Versions of the formats
+
+From 0.6.0 on, the capture is `pairbench/capture/v2` and the results document `pairbench/results/v2`; the config stays `pairbench/config/v1` and the diagnostics document `pairbench/diagnostics/v1`. Version 2 adds the [output check](../method/output-check.md), `comparisons[].outputs` in the results and `outputs` and `outputs_sha256` on a round launch of the capture, and [several baselines](../method/multiple-comparisons.md#several-baselines-in-one-run) in one document. A release that reads only version 1, 0.5.1 and every release before it, refuses a version 2 file with `E_USAGE` (`Results.schema: expected one of 'pairbench/results/v1'`), rather than read it without what version 2 added, such as the comparisons of a second baseline.
+
+### Migrating from version 1
+
+Nothing needs converting. Version 2 only adds to version 1, so this release reads a version 1 file as a version 2 file that uses none of the additions:
+
+- `pairbench compare`, `pairbench report`, `pairbench fill`, `pairbench.load_capture` and `pairbench.load_results` take a version 1 capture or results file as they take a version 2 one, and a version 1 capture whose end record matches its lines still reads as complete. What they write is version 2; the file they read is left as it is.
+- A program that reads `results.json` and checks its `schema` should accept `pairbench/results/v2` as well as `pairbench/results/v1`. Every field of version 1 keeps its name and its meaning in version 2.
+- `pairbench schema results` prints the version 2 schema, which refuses the id `pairbench/results/v1`. Check a version 1 document against the schema of the release that wrote it, such as `pairbench schema results` of 0.5.1.
+- Someone who runs 0.5.1 or an earlier release cannot read a file of this release: their release refuses it. They upgrade to read it.
+
 ## `results.json`
 
 Numbers in this example are made up.
 
 ```json
-{"schema": "pairbench/results/v1",
+{"schema": "pairbench/results/v2",
  "tool": {"name": "pairbench", "version": ""},
  "run": {"id": "", "started_at": "", "finished_at": "",
          "captures": [{"capture_id": "", "sha256": "", "rounds": 16}],

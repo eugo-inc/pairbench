@@ -130,7 +130,7 @@ def test_under_json_the_note_follows_the_verdicts_and_stays_off_standard_output(
     result = run(cli, "--json")
 
     assert result.code == EXIT_OK
-    assert json.loads(result.out)["schema"] == "pairbench/results/v1"
+    assert json.loads(result.out)["schema"] == "pairbench/results/v2"
     lines = result.err.splitlines()
     assert lines.count(NOTE) == 1
     assert lines[-1] == NOTE

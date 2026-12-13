@@ -1,12 +1,12 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "pairbench/results/v1",
+  "$id": "pairbench/results/v2",
   "title": "pairbench results document",
   "type": "object",
   "description": "The analyzed output of one or more captures.",
   "properties": {
     "schema": {
-      "const": "pairbench/results/v1"
+      "const": "pairbench/results/v2"
     },
     "tool": {
       "$ref": "#/$defs/Tool"

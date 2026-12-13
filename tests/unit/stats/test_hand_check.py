@@ -135,7 +135,7 @@ def test_the_twin_note_is_described_as_compared_on_the_exact_fraction(repo_root:
     schema = flat((repo_root / "docs/reference/results-schema.md").read_text(encoding="utf-8"))
     doc = flat(TwinCheck.__doc__ or "")
     stored = flat(
-        (repo_root / "src/pairbench/results/schema/results.v1.schema.json").read_text(
+        (repo_root / "src/pairbench/results/schema/results.v2.schema.json").read_text(
             encoding="utf-8"
         )
     )

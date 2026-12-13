@@ -1,0 +1,8 @@
+{
+  "generator": "tests/fixtures/_gen/schemas_0_5_1.py",
+  "seed": null,
+  "tool": "pairbench",
+  "version": "0.5.1",
+  "synthetic": true,
+  "source": "src/pairbench/results/schema/capture.v1.schema.json at the tag v0.5.1"
+}
