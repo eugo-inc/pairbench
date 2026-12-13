@@ -175,8 +175,8 @@ def test_the_names_the_package_exports() -> None:
 
 def test_the_version_is_the_static_version_of_the_package() -> None:
     project = tomllib.loads((REPO / "pyproject.toml").read_text(encoding="utf-8"))["project"]
-    assert project["version"] == "0.5.1"
-    assert pairbench.__version__ == "0.5.1"
+    assert project["version"] == "0.6.0"
+    assert pairbench.__version__ == "0.6.0"
     assert "dynamic" not in project
 
 
@@ -190,8 +190,8 @@ def test_the_registry_entry_names_this_release_and_the_package_description_names
     server = json.loads((REPO / "server.json").read_text(encoding="utf-8"))
     (package,) = server["packages"]
     assert server["name"] == REGISTRY_NAME
-    assert server["version"] == "0.5.1"
-    assert package["version"] == "0.5.1"
+    assert server["version"] == "0.6.0"
+    assert package["version"] == "0.6.0"
     assert package["registryType"] == "pypi"
     assert package["identifier"] == "pairbench"
     assert package["transport"] == {"type": "stdio"}

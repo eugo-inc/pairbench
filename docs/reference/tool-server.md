@@ -53,7 +53,7 @@ Every answer is JSON text. A refusal is an answer, not a protocol error:
 ```json
 {"refusal": {"code": "E_SIDE_UNRESOLVED", "exit_code": 3, "scope": "experiment",
              "message": "image myorg/app:2.0 was not found",
-             "docs": "https://eugo.io/docs/pairbench/0.5/reference/exit-codes/#e_side_unresolved"}}
+             "docs": "https://eugo.io/docs/pairbench/0.6/reference/exit-codes/#e_side_unresolved"}}
 ```
 
 The agent reads `code`, the same stable text code the command line prints, and decides what to do. `docs` is the address of the code's entry, with its cause and fix, in the documentation of the installed version: the address the command line prints after a refusal. An unexpected failure is reported the same way with `E_INTERNAL`.

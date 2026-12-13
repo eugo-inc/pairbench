@@ -33,7 +33,7 @@ On standard error the message is escaped, so that it stays on its line and shows
 ```console
 $ pairbench compare
 E_USAGE: compare needs capture files or --side NAME=file:GLOB
-pairbench: see https://eugo.io/docs/pairbench/0.5/reference/exit-codes/#e_usage
+pairbench: see https://eugo.io/docs/pairbench/0.6/reference/exit-codes/#e_usage
 ```
 
 | Text code | Exit | Scope | When |
@@ -148,7 +148,7 @@ The [changelog](../changelog.md) names every code a release adds. The messages a
 
 ## What each text code means
 
-Each entry's address is the one a refusal prints on its second line, for example `pairbench: see https://eugo.io/docs/pairbench/0.5/reference/exit-codes/#e_usage`.
+Each entry's address is the one a refusal prints on its second line, for example `pairbench: see https://eugo.io/docs/pairbench/0.6/reference/exit-codes/#e_usage`.
 
 ### E_USAGE
 
