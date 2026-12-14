@@ -404,6 +404,10 @@ A client that reads an MCP settings file starts the tool server with:
 {"mcpServers": {"pairbench": {"command": "pairbench", "args": ["mcp"]}}}
 ```
 
+Listed on MCPRush:
+
+[![pairbench MCP server](https://mcprush.com/badge/pairbench-mcp/card.svg)](https://mcprush.com/to/pairbench-mcp?ref=badge)
+
 <!-- mcp-name: io.github.eugo-inc/pairbench -->
 
 ## Documentation
