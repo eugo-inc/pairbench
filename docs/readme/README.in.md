@@ -1,8 +1,8 @@
-<h1 align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="https://github.com/eugo-inc/pairbench/raw/main/docs/readme/banner-dark.svg"><img alt="pairbench" src="https://github.com/eugo-inc/pairbench/raw/main/docs/readme/banner-light.svg" width="100%"></picture></h1>
-
 pairbench is a command-line tool and Python package that benchmarks two sides of a workload and says whether the difference between them is real or noise, then profiles each side untimed.
 
-[Documentation](https://eugo.io/docs/pairbench/latest/) · [Website](https://eugo.io/docs/pairbench/latest/) · [Quick start](https://eugo.io/docs/pairbench/latest/quickstart/) · [PyPI](https://pypi.org/project/pairbench/) · [Discussions](https://github.com/eugo-inc/pairbench/discussions) · [Issues](https://github.com/eugo-inc/pairbench/issues)
+<h1 align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="https://github.com/eugo-inc/pairbench/raw/main/docs/readme/banner-dark.svg"><img alt="pairbench" src="https://github.com/eugo-inc/pairbench/raw/main/docs/readme/banner-light.svg" width="100%"></picture></h1>
+
+[Documentation](https://eugo.io/docs/pairbench/latest/) · [Website](https://eugo.io/docs/pairbench/latest/) · [Quick start](https://eugo.io/docs/pairbench/latest/quickstart/) · [Demo recording](https://github.com/eugo-inc/pairbench/blob/main/docs/readme/demo.gif) · [PyPI](https://pypi.org/project/pairbench/) · [Discussions](https://github.com/eugo-inc/pairbench/discussions) · [Issues](https://github.com/eugo-inc/pairbench/issues)
 
 <div align="center">
 
@@ -412,7 +412,9 @@ Listed on MCPRush:
 
 ## Documentation
 
-The full documentation is at [https://eugo.io/docs/pairbench/latest/](https://eugo.io/docs/pairbench/latest/).
+The full documentation is at [https://eugo.io/docs/pairbench/latest/](https://eugo.io/docs/pairbench/latest/). Its pages are written in Markdown in the
+[docs folder](https://github.com/eugo-inc/pairbench/tree/main/docs) of this repository, and the site is
+built from them.
 
 | Page | What it holds |
 |---|---|
@@ -488,10 +490,10 @@ alpha of 5 percent.
   goes to [GitHub Issues](https://github.com/eugo-inc/pairbench/issues).
 ## Questions, help and links
 
-- **Ask a question or talk about pairbench:** open an issue in [GitHub Issues](https://github.com/eugo-inc/pairbench/issues). It is the place for questions, ideas and problems; the project has no forum or chat room.
+- **Ask a question or talk about pairbench:** start a discussion in [GitHub Discussions](https://github.com/eugo-inc/pairbench/discussions). A problem or a feature request goes to [GitHub Issues](https://github.com/eugo-inc/pairbench/issues).
 - **Help:** the [documentation](https://eugo.io/docs/pairbench/latest/) and its [FAQ](https://eugo.io/docs/pairbench/latest/faq/) answer the common questions, and `pairbench doctor` says what your machine supports.
 - **Security:** report a vulnerability privately, as [SECURITY.md](https://github.com/eugo-inc/pairbench/blob/main/SECURITY.md) says.
-- **Website:** the documentation site, [https://eugo.io/docs/pairbench/latest/](https://eugo.io/docs/pairbench/latest/), with a [quick start](https://eugo.io/docs/pairbench/latest/quickstart/) and the [showcases](https://eugo.io/docs/pairbench/latest/showcases/), comparisons you can run with one command each. There is no hosted playground or live demo: pairbench measures your own machine, and the recording at the top shows a session.
+- **Website:** the documentation site, [https://eugo.io/docs/pairbench/latest/](https://eugo.io/docs/pairbench/latest/), with a [quick start](https://eugo.io/docs/pairbench/latest/quickstart/) and the [showcases](https://eugo.io/docs/pairbench/latest/showcases/), comparisons you can run with one command each. There is no hosted playground or live demo: pairbench measures your own machine, and the [demo recording](https://github.com/eugo-inc/pairbench/blob/main/docs/readme/demo.gif) shows a session.
 - **Package:** [pairbench on PyPI](https://pypi.org/project/pairbench/).
 
 <br>

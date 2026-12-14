@@ -67,10 +67,17 @@ WAITING = "waiting for a run"
 DOCS_SITE = "https://eugo.io/docs/pairbench/"
 DOCS_HOME = f"{DOCS_SITE}latest/"
 TOP_LINES = 10
-# The README opens with its title: a heading of the first level that holds the banner, a
-# picture whose image is named for the tool, since the banner carries the name.
+# The README opens with one line that says what pairbench is, so a reader meets it before
+# the banner's markup, within the first 200 characters of the file. The title follows: a
+# heading of the first level that holds the banner, a picture whose image is named for the
+# tool, since the banner carries the name.
+OPENING_AT_MOST = 200
+OPENING = "pairbench is a tool.\n\n"
 TITLE = re.compile(
-    r'\A<h1 align="center"><picture>.*<img alt="pairbench[:" ][^>]*></picture></h1>\n'
+    r"\Apairbench is [^\n<]{1,"
+    + str(OPENING_AT_MOST - len("pairbench is ."))
+    + r"}\.\n\n"
+    + r'<h1 align="center"><picture>.*<img alt="pairbench[:" ][^>]*></picture></h1>\n'
 )
 LINKS_AT_LEAST = 40
 FIGURE_TOKEN = re.compile(r"\{\{\s*fig:")
@@ -161,7 +168,24 @@ def test_the_readme_follows_the_outline(repo_root: Path) -> None:
     ],
 )
 def test_another_opening_is_not_the_title(start: str) -> None:
-    assert not TITLE.match(start + "\n## The headline command\n")
+    assert not TITLE.match(OPENING + start + "\n## The headline command\n")
+
+
+TITLE_LINE = '<h1 align="center"><picture><img alt="pairbench" src="x"></picture></h1>\n'
+
+
+@pytest.mark.parametrize(
+    "opening",
+    [
+        "",
+        "pairbench is a tool.\n",
+        "A tool.\n\n",
+        "pairbench is " + "a" * 200 + ".\n\n",
+    ],
+)
+def test_the_title_needs_the_opening_line_before_it(opening: str) -> None:
+    assert TITLE.match(OPENING + TITLE_LINE)
+    assert not TITLE.match(opening + TITLE_LINE)
 
 
 def test_the_section_on_native_code_makes_six_points_in_order(repo_root: Path) -> None:
