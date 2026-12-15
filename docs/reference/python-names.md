@@ -926,6 +926,7 @@ class Experiment:
     explain: ExplainSettings = field(default_factory=ExplainSettings)
     plots: PlotSettings = field(default_factory=PlotSettings)
     outputs: OutputSettings = field(default_factory=OutputSettings)
+    beside: BesideSettings = field(default_factory=BesideSettings)
 ```
 
 One workload compared across sides.
@@ -1443,9 +1444,15 @@ The readiness check of a serving side: an HTTP path polled until it answers.
 class ReportSettings:
     include_image_refs: bool = False
     html: bool = True
+    include_thread_env: bool = False
 ```
 
 What a results document may show, and whether a run writes the report page.
+
+`include_thread_env` shows the values of the thread-shaping variables of each
+side's team, each one only when it is made of numbers, CPU lists and the words of
+`THREAD_VALUE_WORDS`; off, the results name the variables that were set and show
+none of their values.
 
 ### <span id="pairbench.Results"></span>`pairbench.Results`
 
@@ -1476,6 +1483,8 @@ class Results:
     artifacts: Artifacts = field(default_factory=Artifacts)
     energy: EnergyInfo | None = None
     matching: MatchingInfo | None = None
+    teams: tuple[TeamSummary, ...] | None = None
+    beside: BesideSummary | None = None
     schema: Literal['pairbench/results/v2'] = SCHEMA_RESULTS
 ```
 
@@ -1494,7 +1503,10 @@ document, the files under `profiles/` and the report page alone.
 document, when no cost of a launch was measured. `twin_checks` holds
 one combined check per side that has a twin; a document written without
 it reads as holding none. `matching` is `None`, and its key absent,
-unless `pairbench compare --matching` read the captures.
+unless `pairbench compare --matching` read the captures. `teams` holds the
+thread team of each side whose launches were watched, and is `None`, its key
+absent, when no launch recorded one. `beside` holds the comparisons at every
+level of a run with generated load, and is `None`, its key absent, otherwise.
 
 #### <span id="pairbench.Results.from_json"></span>`Results.from_json`
 

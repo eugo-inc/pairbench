@@ -56,6 +56,7 @@ pairbench: see https://eugo.io/docs/pairbench/0.6/reference/exit-codes/#e_usage
 | `E_LAUNCH_FAILED` | 5 | experiment | a launch exited non-zero, timed out, or gave output the driver cannot read |
 | `E_SIDE_CHANGED` | 5 | experiment | a side's identity changed during the run; the capture is marked failed |
 | `E_GPU_NOT_RELEASED` | 5 | experiment | GPU memory did not return to its level in time after a server stopped |
+| `E_BESIDE_FAILED` | 5 | experiment | the generated load of a level of `beside.levels` could not start; the capture is marked failed |
 | `E_TOO_FEW_ROUNDS` | 6 | experiment | fewer rounds are planned than can give a verdict (allow with `--allow-underpowered`) |
 | `E_CASES_DIFFER` | 6 | experiment | the sides produce different sets of primary cases |
 | `E_BUDGET` | 6 | experiment | no balanced round count fits the time budget |
@@ -71,6 +72,7 @@ pairbench: see https://eugo.io/docs/pairbench/0.6/reference/exit-codes/#e_usage
 | `E_POOL_MACHINE` | 6 | experiment | the CPU or GPU identity differs between captures (allow with `--allow-mixed-machines`) |
 | `E_POOL_MIXED_PURPOSE` | 6 | experiment | a capture of one side against its own twins is pooled with a comparison of sides |
 | `E_POOL_OUTPUTS` | 6 | experiment | the output check, its rule, tolerances or source, differs between captures |
+| `E_POOL_BESIDE` | 6 | experiment | the captures ran beside different levels of generated load |
 | `E_FIGURE_MISSING` | 7 | experiment | a document names a figure that is absent; every missing key is listed |
 | `E_INTERNAL` | 8 | experiment | internal error |
 | `E_INTERRUPTED` | 130 | experiment | the run was interrupted |
@@ -295,6 +297,14 @@ Exit code 5.
 
 **Fix.** Check for another process on the GPU, and that the server's container stops when it is told to.
 
+### E_BESIDE_FAILED
+
+Exit code 5.
+
+**Cause.** A process of the [generated load](../method/shared-machines.md#generated-load-beside-the-sides) of a level of `beside.levels` could not start, or stopped before it said it was ready, or was not ready within a minute; or the buffers of a `cache` level, `beside.buffer_mib` for each of its processes, would take more than half of the memory the machine has available, which is refused before any starts. A `cache` process stops when it cannot get the memory of its buffer. The processes already started are stopped, and the capture is marked failed.
+
+**Fix.** Give a `cache` level a smaller `beside.buffer_mib`, ask for a smaller share of the CPUs, or free memory on the machine.
+
 ### E_TOO_FEW_ROUNDS
 
 Exit code 6.
@@ -414,6 +424,14 @@ Exit code 6.
 **Cause.** The [output check](../method/output-check.md) differs between the captures being pooled: it is on in one and off in another, or its rule, tolerances or source differ. A FASTER or BETTER case keeps its verdict only when the outputs agree, so the pool would grade its rounds under one capture's rule, and the verdict would depend on the order of the captures. Captures whose check is off in both pool, whatever their other settings.
 
 **Fix.** Pool only captures run with the same `[outputs]` table, or compare the captures one at a time.
+
+### E_POOL_BESIDE
+
+Exit code 6.
+
+**Cause.** The captures being pooled ran beside different levels of [generated load](../method/shared-machines.md#generated-load-beside-the-sides), as the captures of one run with `beside.levels` do: the run's own capture without load, and one under `beside/LEVEL/` for each level. A pool would mix rounds with and without load into one verdict. A capture of a run without generated load pools with the captures of runs without it, and with those of the level without load, `idle`.
+
+**Fix.** Pool only captures of the same level, or compare each level's capture on its own; the results of the run lay the levels side by side.
 
 ### E_FIGURE_MISSING
 

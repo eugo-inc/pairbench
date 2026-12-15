@@ -382,6 +382,7 @@ The three [readiness checks](../method/shared-machines.md#readiness-checks) are 
 | Key | Default | Meaning |
 |---|---|---|
 | `report.include_image_refs` | `false` | show the image references of image and serving sides in the results |
+| `report.include_thread_env` | `false` | show the values of the thread-shaping variables of each side's team, such as `OMP_NUM_THREADS`, each only when it is made of numbers, CPU lists and the words such settings use; off, the results name the variables and show `<hidden>` ([thread teams](../method/shared-machines.md#thread-teams)) |
 | `report.html` | `true` | write `report.html` |
 
 With `report.include_image_refs` on, the results show image references as typed, local archive paths included. `sides[].image_ref` and the recorded command in `results.json`, `results.md` and `report.html` keep a reference such as `registry.example/team/app:2.0` with its registry and `oci-archive:/made/up/new.tar` with its folders.
@@ -420,3 +421,12 @@ The output check: whether each subject gave the same outputs as each baseline, s
 | `outputs.abs_tol` | `0.0` | `"numeric"`: the absolute tolerance |
 | `outputs.positions` | none | `"tokens"`: how many of the first places are compared; none compares every place of the longer output |
 | `outputs.min_share` | `1.0` | `"tokens"`: the share of the places compared that must agree, from 0 to 1 |
+
+### `[beside]`
+
+Generated load beside the sides: every round runs the lineup once without it and once at each level, and each level is analyzed on its own. Off by default. See [generated load](../method/shared-machines.md#generated-load-beside-the-sides).
+
+| Key | Default | Meaning |
+|---|---|---|
+| `beside.levels` | `[]` | the levels, each `KIND:PERCENT`: `"cpu:25"` runs a quarter of the machine's CPUs as processes that always run, `"cache:50"` half of them as processes that each sweep a buffer of their own; PERCENT is a whole number from 1 to 400. A text such as `"cpu:25,cache:50"` gives several, as `--beside` does |
+| `beside.buffer_mib` | 64 | `cache` levels: the buffer of each process, in MiB, from 1 to 4096 |

@@ -49,7 +49,9 @@ Noise is not a property of a workload alone. It depends on the machine, its temp
 - A floor from a quieter time is too narrow. Today's noise passes the bar and reads as a difference.
 - A floor from a busier time is too wide. A real difference hides inside it and reads as a tie.
 
-Twins share every round with the sides they measure, so they see the same drift, the same neighbors and the same positions. When the machine is busier, the twins drift apart more and the floor widens. That is why pairbench can keep running on a busy machine under the default `warn` mode: the bar widens with the noise instead of the run being void.
+Twins share every round with the sides they measure, so they see the same drift, the same neighbors and the same positions. When the machine is busier, random noise from that load drives the twins apart more and the floor widens. That is why pairbench can keep running on a busy machine under the default `warn` mode: the bar widens with the noise instead of the run being void.
+
+The twins cannot see load that slows one side more than the other. A side whose thread team is as wide as the machine slows down far more beside a busy neighbor than a side with one thread does, and each side's twin slows down with it, so the floors stay narrow: the verdict is confident and holds only at the load it was measured at. Every report prints that load beside the verdicts, and [generated load](shared-machines.md#generated-load-beside-the-sides) runs the same comparison beside load of known size, to show whether a verdict changes size or turns the other way under it.
 
 ## Floor on one side only
 

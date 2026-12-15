@@ -30,7 +30,7 @@ Showcases 5, 6 and 7 need an NVIDIA GPU. Showcase 7 ships its recipe only: the c
 ## What each one shows
 
 1. **Packaging.** The same NumPy release on the same Python minor version, built and packaged two ways. Each operation gets its own verdict, corrected together.
-2. **A shared machine.** Two identical sides should never get `FASTER` or `SLOWER`. Beside a busy neighbor the noise floor widens and the verdict stays `TIE` or `UNRESOLVED`. See [shared machines](method/shared-machines.md).
+2. **A shared machine.** Two identical sides should never get `FASTER` or `SLOWER`. Beside a busy neighbor the random noise widens the noise floor and the verdict stays `TIE` or `UNRESOLVED`; the report prints how busy the neighbor kept the machine. See [shared machines](method/shared-machines.md).
 3. **A pipeline gate.** The exit code is 1 when the new revision is `SLOWER`; noise reads as `UNRESOLVED` and passes. See [exit codes](reference/exit-codes.md).
 4. **Interpreters.** One standard-library workload on two Python versions.
 5. **Serving.** Time to first token, token rate and tokens per joule at three load levels, with the server's start-up phases. See [first-token definitions](method/first-token-definitions.md) and [energy per token](method/energy-per-token.md).

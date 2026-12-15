@@ -1,16 +1,16 @@
 ---
-description: "How pairbench works on a machine others use: the quiet and readiness checks, pinning, locks, witnesses in every launch, rounds set aside when disturbed."
+description: "How pairbench works on a machine others use: checks, pinning, locks, witnesses, the load beside the verdicts, thread teams, runs beside generated load."
 ---
 
 # Can I benchmark on a shared or busy machine?
 
-Yes, with care: pairbench checks the machine before the run, records witnesses during every launch, widens the noise floor with the load the twins see, and says loudly whatever it could not check. It does not pretend the machine is empty.
+Yes, with care: pairbench checks the machine before the run, records witnesses during every launch, prints the load of other work beside the verdicts, records each side's thread team, widens the noise floor with the random noise the twins see, and says loudly whatever it could not check. It does not pretend the machine is empty, and it can run the same comparison beside load it generates itself, to show whether a verdict holds under load.
 
 ## Modes
 
 `gates.mode`, or `--gates`, is `off`, `warn` (the default) or `enforce`.
 
-- **`warn`**: checks run and findings are printed. When one fails, the results are stamped `machine_state.status = "busy"` and the run goes on. The twins run under the same load, so the noise floor widens instead of the run being void.
+- **`warn`**: checks run and findings are printed. When one fails, the results are stamped `machine_state.status = "busy"` and the run goes on. The twins run under the same load, so random noise from it widens the noise floor instead of voiding the run. Load that slows one side more than the other is not noise and does not widen it: see [what the twins cannot see](#what-the-twins-cannot-see).
 - **`enforce`**: a failed check refuses with exit 4.
 - **`off`**: the checks before the run are skipped. Witnesses are still recorded and disturbed rounds are still reported.
 
@@ -101,13 +101,76 @@ For image and serving sides, `--cpus` gives the full witness: pin the launches a
 
 A witness that could not be read counts as exceeding its threshold; that is kept apart from an undecided launch. The GPU witnesses are counted the same way in every case.
 
+## The load beside the verdicts
+
+Every report prints, under the title of each verdict table, how busy other work kept the machine during the rounds analyzed, and the noise floor the twins measured. A made-up example:
+
+```text
+new against old (baseline)
+Load: quiet, other work kept a median of 0.1 and at most 0.4 of 16 CPUs busy over 12 rounds; no round above 2.0.
+Noise floor from the twins: new 1.2% (spread 3.1%), old 0.8% (spread 2.4%), the largest over the primary cases; a gap counts as a difference only when it is wider than the bar, the floors of both sides added together.
+```
+
+The figures come from the busy-core witness of every launch: a round's figure is the most busy cores of other work any of its launches saw, and the line gives their median and their largest value over the rounds, out of the CPUs of the machine. The label is `quiet` when the median is at or under `gates.quiet.max_busy_cores`, the threshold of the quiet check, `LOADED` when it is above it, and `not known` when it is above it but some figure counts a side's own load in (an unpinned image or serving side, as [the busy-core witness](#the-busy-core-witness) says), so the load of others could be lower. For an unpinned image side whose container's processes pairbench can read, it estimates that own load from the processor time of the container's control group, read every tenth of a second, and leaves it out; the line then says so. The estimate is a little high, as the last read comes before the container ends, and it is for the line only: it marks no round as disturbed. The rounds above `gates.discard.max_busy_cores` are the disturbed rounds below.
+
+The noise floor of each side is its largest over the pair's primary cases, with the spread of its ratios to its twin, their interquartile range over their median: the floor says how far a side sits from its twin in the middle round, and the spread how much that moves from round to round. Twins run beside every side by default; a run without them prints no such line, and its table gives the reason it has no verdict.
+
+The results hold the same figures under `machine_state.load`, and the figures `load.label`, `load.cpus`, `load.median` and `load.max` let a document quote the load beside a ratio with `pairbench fill`. A verdict holds for the machine and the load it was measured at: quote the load with it. A capture of a release before 0.6.0 does not record the CPU count, and its results have no `load`.
+
+## Thread teams
+
+During every launch of the rounds, pairbench reads, about once a second after a quicker start, the threads of the side's processes, or of its container: how many there are, how many ran or waited to run at once, the CPUs each may run on, and how long each waited for a CPU while it was ready to run. It also reads the variables that shape a thread team, such as `OMP_NUM_THREADS`, `OMP_PROC_BIND`, `OMP_PLACES`, `OMP_WAIT_POLICY`, `KMP_AFFINITY`, `GOMP_CPU_AFFINITY`, `OPENBLAS_NUM_THREADS` and `MKL_NUM_THREADS`, from the side's first process when it can be read; for an image side whose container's processes cannot be read, from the image's own variables and the launch settings; and from the launch settings otherwise. It reads files of the kernel only and starts no program. The footer of every report gives one line per side; a made-up example:
+
+```text
+Team of new: 17 threads, 16 busy at once, allowed on 16 CPUs; not pinned; at least 0.31 s waiting for a CPU per launch; OMP_NUM_THREADS=<hidden>; 24 launches seen.
+```
+
+The results hold each side's team under `teams`. They name the thread-shaping variables that were set and show none of their values, as they show no value of the environment, unless `report.include_thread_env` is on: then a value is shown when it is made of numbers, CPU lists and the words such settings use, such as `close`, `spread`, `cores` or `granularity=fine`, and any other value shows as `<hidden>`, so no path or name reaches the shared files. A side's processes are watched on Linux only, and an image side's only when its container engine runs on this machine; a thread that lives between two samples is not seen, and the wait is a lower bound.
+
+Two notes warn about teams that load makes fragile. Neither changes a verdict.
+
+- `team_full_width`: a side ran as many threads at once as the CPUs it may use, or more. Any other work on those CPUs then slows the whole team, so its figures depend on the load beside it. Give the team fewer threads than CPUs, or report the load with the result.
+- `team_pinned_under_load`: such a team was pinned one thread to each CPU while other work kept the machine above the quiet threshold. A pinned thread cannot move off a busy CPU, and the team waits for it. This note is louder: the side's figures hold only at this load.
+
+## What the twins cannot see
+
+The twins measure noise that hits a side and its twin alike. Load that slows one side more than the other is not noise: a side whose thread team is as wide as the machine can slow down many times beside one busy neighbor, while a side with one thread barely moves. Both copies of each side slow the same way, so the floors stay narrow, and the verdict is confident and holds only at that load. A verdict measured on a quiet machine can change size, or turn the other way, on a busy one. To see whether it does, run the comparison beside generated load.
+
+## Generated load beside the sides
+
+`beside.levels`, or `--beside LIST`, runs every round of the comparison once without generated load and once at each level, in an order that turns by one place from round to round and runs the other way round in every second cycle of rounds, so that each level runs in each place, and before and after each other level, equally often:
+
+```console
+$ pairbench run --side new=cmd:./new --side old=cmd:./old --beside cpu:25,cache:50 -- bench
+```
+
+| Level | What runs beside the sides |
+|---|---|
+| `cpu:P` | P percent of the machine's CPUs as processes that always run: `cpu:25` on 16 CPUs is 4 processes, `cpu:100` is 16, at least 1 |
+| `cache:P` | as many processes, each sweeping a buffer of its own of `beside.buffer_mib` MiB (64 by default), one read and one write per cache line, so they load the caches and the memory as well as the CPUs |
+
+The processes are the Python interpreter that runs pairbench, each running a short program of the standard library; nothing is installed. They start before a level's launches, run in a process group of their own, and stop when the level's launches end. They never outlive the run: they are stopped however the run ends, and each exits by itself when pairbench exits, also when pairbench is killed. Each caps its own memory at its buffer and a margin, and a `cache` level whose buffers would take more than half of the memory the machine has available is refused before it starts. A level whose processes cannot start fails the run with `E_BESIDE_FAILED`. The processes are not pinned, as other users' work is not. The cores they use are left out of the load of other work that the witnesses record, and the results give them apart. In a pinned run the witness counts the CPUs outside the pinned set only, so the share of those cores left out is the share of the machine's CPUs that lie outside the set, as an even spread of the processes over the machine gives it.
+
+Each level has a capture and results of its own, under `beside/LEVEL/` in the run folder, such as `beside/cpu-25/results.json`. Each level is analyzed on its own, as a run of its own is: its own twins, floors and correction over its primary cases; the correction does not span the levels. The run's own `capture.jsonl` and `results.json` hold the rounds without generated load: only they set the verdicts of `comparisons` and the exit code. The results hold under `beside` every primary case of every pair at every level, and the reports show them side by side; a made-up example:
+
+```text
+Beside generated load
+
+case    pair        idle                cpu:25                         cache:50
+matmul  new vs old  1.30x faster FASTER  1.10x slower SLOWER (FLIPPED)  1.02x slower TIE (direction lost)
+```
+
+A level is `FLIPPED` when the verdict without load and the verdict at the level both have a direction and the two are opposite; the note `beside_sign_flipped` names each such case and level. `direction lost` and `direction appeared` say when only one of the two has a direction. A ratio that crosses 1 with no verdict on either side is not a flip.
+
+A run with two levels takes about three times as long as the same run without them, and one with N levels about N + 1 times; `pairbench plan` says how many more launches it makes. `pairbench compare` refuses to pool captures of different levels (`E_POOL_BESIDE`), since a pool would mix rounds with and without load into one verdict.
+
 ## Disturbed rounds
 
 A launch is **disturbed** when a witness exceeds its threshold: more than `gates.discard.max_busy_cores` busy cores (2.0 by default), any other GPU compute process, or any throttle event. A disturbed launch marks its whole round, for every lineup entry.
 
 The thresholds are written into the capture before round 1, and the function that decides takes a type that has no measurement fields: the decision cannot depend on the values being compared. A hash of the decision is recorded in the capture and in the results.
 
-The verdict is computed from all rounds. The analysis is then repeated without the disturbed rounds and printed beside it. If the outcome differs, the verdict is downgraded to `UNRESOLVED (sensitive_to_disturbed_rounds)`. Setting rounds aside never produces or upgrades a verdict. The repeat is not computed, and the report says why, when fewer than the fewest rounds that can give a verdict would remain, or when more than half of the rounds are disturbed; in the second case the machine state is `busy`.
+The verdict is computed from all rounds. The analysis is then repeated without the disturbed rounds and printed beside it. If the outcome differs, the verdict is downgraded to `UNRESOLVED (sensitive_to_disturbed_rounds)`. Setting rounds aside never produces or upgrades a verdict. The repeat is not computed, and the report says why, when fewer than the fewest rounds that can give a verdict would remain, or when more than half of the rounds are disturbed; in the second case the machine state is `busy`, and when a primary case still has a direction the results carry the note `most_rounds_disturbed`, which every report repeats: the verdict stands as measured beside that load, and holds at that load only.
 
 ## By platform
 
@@ -121,5 +184,8 @@ The verdict is computed from all rounds. The analysis is then repeated without t
 | Free GPU memory | full | the GPUs the container sees | `unavailable` | full |
 | Check-only locks | full | full | full | full |
 | Disturbed rounds | full | full | off: no independent witness | full |
+| Load beside the verdicts | full | machine-wide view, labeled | `not known`: no independent witness | full |
+| Thread teams | full | the container's own processes | not recorded | full |
+| Generated load | full | full | full, its cores not left out | full |
 
 "Full" means the check works there; it does not mean the run waits. An automated pipeline is detected by the `CI` environment variable holding a true value.

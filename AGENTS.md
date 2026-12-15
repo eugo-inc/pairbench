@@ -34,10 +34,10 @@ an external program, a container engine or a GPU skip visibly and say what they 
 |---|---|
 | `src/pairbench/model.py`, `api.py`, `errors.py`, `registry.py` | the data model, the plug-in contract, the text codes, plug-in loading |
 | `src/pairbench/stats/` | the sign test, the correction, the noise floor, the rule, the analysis |
-| `src/pairbench/capture/`, `plan.py`, `runner.py` | the capture, the schedule, the run |
+| `src/pairbench/capture/`, `plan.py`, `runner.py`, `beside.py` | the capture, the schedule, the run, the generated load beside it |
 | `src/pairbench/sides/` | the kinds of side |
 | `src/pairbench/drivers/` | readers of benchmark tools |
-| `src/pairbench/gates/` | machine checks: quiet wait, pinning, locks, witnesses |
+| `src/pairbench/gates/` | machine checks: quiet wait, pinning, locks, witnesses, thread teams |
 | `src/pairbench/energy/`, `provenance.py`, `profile/` | GPU energy, machine facts, profilers |
 | `src/pairbench/diagnose/` | the explain step, findings, flame graphs |
 | `src/pairbench/report/`, `results/`, `charts/`, `page/` | reports, the results writer, charts, the report page |

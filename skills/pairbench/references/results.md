@@ -18,6 +18,9 @@ so report a reason you do not know as it is written.
 | `comparisons[].p_corrected` | the p-value after the correction for testing several cases |
 | `controls.positive.status` | `ok`, `failed` or `not_run` |
 | `machine_state.status` | `quiet`, `busy` or `unknown` |
+| `machine_state.load` | how busy other work kept the machine: `median` and `max` busy cores of other work over the rounds, out of `cpus`, and `label`, `quiet`, `loaded` or `unknown`; quote it with the verdict |
+| `teams[]` | each side's thread team: threads, threads running at once, the CPUs they may use, threads pinned to one CPU, seconds waiting for a CPU, and the thread-shaping variables |
+| `beside` | present with `beside.levels`: every primary case at every level of generated load beside the level without it, with `change` against it; `flipped` counts verdicts that turn the other way |
 | `refusals[]` | text code, scope and message of anything refused |
 | `same_vs_same[].p_raw` | the uncorrected p-value of a side against its own twin on one case |
 | `twin_checks[]` | one combined check per side against its twin across its primary cases, each round scored by the median of their turned logs, side over twin: rounds scored, rounds better and worse, `p_raw`, and `p_corrected` after the correction for testing every side that has a twin; at 8 rounds, the serving default, the note needs every untied round of the side to lean the same way, and its absence says nothing more |

@@ -62,7 +62,7 @@ Every refusal also has a stable text code, such as `E_TOO_FEW_ROUNDS`, on standa
 - Never type a number by hand. Take it from `figures`, or fill the document with `pairbench fill`.
 - Never change the rule, the cases or the baseline after seeing the results.
 - To share a run, share `results.json`, `results.md` or `report.html`. Never share `capture.jsonl`: it keeps the command line as typed, credentials included.
-- A verdict holds for the machine and the load it was measured on. Say which.
+- A verdict holds for the machine and the load it was measured on. Say which: quote the load line the reports print under each verdict table, or the figures `load.label`, `load.median`, `load.max` and `load.cpus`. Under the notes `team_full_width`, `team_pinned_under_load` or `most_rounds_disturbed`, say that the result holds at that load only; under `beside_sign_flipped`, say that the verdict turns the other way beside generated load, and at which level.
 - Do not put a secret on a side's command line. The results hide the secret forms that [what the shared files hide](reference/config.md#what-the-shared-files-hide) lists, hide the spec of each `--side` (an image reference shows when `report.include_image_refs` is on) and the value of each `--set`, and cut each absolute path to its last part, as they cut each relative path that climbs out of its folder with `..`. They show a short plain value that nothing on that list names, such as one given after an option of one letter, as a plain argument or in the path of an address, and the forms that [the known limits of the shown command](../SECURITY.md#known-limits-of-the-shown-command) list; the capture keeps the command as typed. Hand a secret to a side by name with `env_pass`.
 
 ## Diagnostics

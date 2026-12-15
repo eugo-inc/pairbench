@@ -45,6 +45,7 @@ backslashes show doubled there. Read the message from `refusals[]` of the result
 | `E_LAUNCH_FAILED` | 5 | a launch exited non-zero, timed out, or gave output the driver cannot read |
 | `E_SIDE_CHANGED` | 5 | a side's identity changed during the run |
 | `E_GPU_NOT_RELEASED` | 5 | GPU memory did not return to its level in time |
+| `E_BESIDE_FAILED` | 5 | the generated load of a level of beside.levels could not start |
 | `E_TOO_FEW_ROUNDS` | 6 | fewer rounds are planned than can give a verdict |
 | `E_CASES_DIFFER` | 6 | the sides produce different sets of primary cases |
 | `E_BUDGET` | 6 | no balanced round count fits the time budget |
@@ -60,6 +61,7 @@ backslashes show doubled there. Read the message from `refusals[]` of the result
 | `E_POOL_MACHINE` | 6 | the CPU or GPU identity differs between captures |
 | `E_POOL_MIXED_PURPOSE` | 6 | a capture of one side against its own twins is pooled with a comparison of sides |
 | `E_POOL_OUTPUTS` | 6 | the output check, its rule, tolerances or source, differs between captures |
+| `E_POOL_BESIDE` | 6 | the captures ran beside different levels of generated load |
 | `E_FIGURE_MISSING` | 7 | a document names a figure that is absent |
 | `E_INTERNAL` | 8 | internal error |
 | `E_INTERRUPTED` | 130 | the run was interrupted |

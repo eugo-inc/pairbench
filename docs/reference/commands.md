@@ -82,6 +82,7 @@ Plans the run, checks the sides and the machine, runs warm-up and the measured r
 | `--lock PATH` | `gates.locks` | take an advisory file lock (`flock`) for the run, repeated for more |
 | `--lock-timeout DURATION` | `gates.lock_timeout` | the longest wait for the locks; default 30 minutes |
 | `--allow-mixed-core-types` | `gates.allow_mixed_core_types` | allow a CPU set that mixes core types |
+| `--beside LIST` | `beside.levels` | run every round once without generated load and once beside each level of the list, such as `cpu:25,cache:50`; each level is analyzed on its own, and only the rounds without load set the verdicts and the exit code ([generated load](../method/shared-machines.md#generated-load-beside-the-sides)) |
 
 ### Analysis
 

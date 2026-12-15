@@ -278,7 +278,7 @@ The comparison could not be graded, and `reason` says why: too few rounds, no tw
 
 ### Can I run on a shared or busy machine?
 
-Yes. Under the default `warn` mode a busy machine widens the noise floor instead of voiding the run, and the results say the machine was busy. Pin with `--cpus`, take a lock with `--lock` if others agree to use it, or wait with `--wait-quiet`. See [shared machines](https://eugo.io/docs/pairbench/latest/method/shared-machines/).
+Yes. Under the default `warn` mode the random noise of a busy machine widens the noise floor instead of voiding the run, the results say the machine was busy, and every report prints how busy other work kept it beside the verdicts. Load that slows one side more than the other, such as a wide thread team beside a busy neighbor, does not widen the floor: `--beside cpu:25,cache:50` runs the same comparison beside generated load to show whether a verdict holds under it. Pin with `--cpus`, take a lock with `--lock` if others agree to use it, or wait with `--wait-quiet`. See [shared machines](https://eugo.io/docs/pairbench/latest/method/shared-machines/).
 
 ### Is there a config file that is read by default?
 

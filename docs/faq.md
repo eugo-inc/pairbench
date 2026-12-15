@@ -24,7 +24,7 @@ Yes: `pairbench compare runA/capture.jsonl runB/capture.jsonl`. The runs must be
 
 ## Can I run on a shared or busy machine?
 
-Yes. Under the default `warn` mode a busy machine widens the noise floor instead of voiding the run, and the results say the machine was busy. Pin with `--cpus` for the most complete witnesses, take a lock with `--lock` if others agree to use it, or wait with `--wait-quiet`. See [shared machines](method/shared-machines.md).
+Yes. Under the default `warn` mode the random noise of a busy machine widens the noise floor instead of voiding the run, the results say the machine was busy, and every report prints how busy other work kept it beside the verdicts. Load that slows one side more than the other, such as a wide thread team beside a busy neighbor, does not widen the floor: a verdict holds at the load it was measured at, and `--beside cpu:25,cache:50` runs the same comparison beside generated load to show whether it changes. Pin with `--cpus` for the most complete witnesses, take a lock with `--lock` if others agree to use it, or wait with `--wait-quiet`. See [shared machines](method/shared-machines.md).
 
 ## Does pairbench slow down what it measures?
 

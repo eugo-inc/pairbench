@@ -78,6 +78,26 @@ Defined by Kubernetes. A value that is not empty says that pairbench runs inside
 
 Defined by conda. The `conda` program that looks up a conda side given by name. Without it, `conda` is looked for on `PATH`.
 
+### `OMP_*`
+
+Defined by OpenMP. The variables that size an OpenMP team, bind it and place it, and set how its threads wait, such as `OMP_NUM_THREADS`, `OMP_PROC_BIND`, `OMP_PLACES` and `OMP_WAIT_POLICY`. pairbench reads them from the first process of each launch of a side; where it cannot read that process, from the image's own variables and the launch settings for an image side, and from the launch settings for any other; and records them with the side's [thread team](../method/shared-machines.md#thread-teams); it never sets them. The results name the ones that were set and show their values only under `report.include_thread_env`.
+
+### `KMP_*`
+
+Defined by the LLVM OpenMP runtime (libomp). The variables of that runtime that bind a team and set how long its threads wait, such as `KMP_AFFINITY` and `KMP_BLOCKTIME`. Read and recorded as [`OMP_*`](#omp_) are.
+
+### `GOMP_*`
+
+Defined by the GNU OpenMP runtime (libgomp). The variables of that runtime, such as `GOMP_CPU_AFFINITY` and `GOMP_SPINCOUNT`. Read and recorded as [`OMP_*`](#omp_) are.
+
+### `OPENBLAS_NUM_THREADS`
+
+Defined by OpenBLAS. The size of OpenBLAS's own team. Read and recorded as [`OMP_*`](#omp_) are.
+
+### `MKL_NUM_THREADS`
+
+Defined by oneMKL. The size of oneMKL's own team. Read and recorded as [`OMP_*`](#omp_) are.
+
 ## Variables the container engine's command reads
 
 Docker's and Podman's own commands read the variables below. On an image or serving side, pairbench keeps the caller's value of each for the engine's command: a side's `env` entry of one of these names is passed to the container on the engine's command line (`--env NAME=VALUE`) instead of through the command's environment, and `env_pass` refuses such a name with `E_ENGINE_UNSUPPORTED` (exit 3), since its value would then show on a command line. A name matches in any case: `http_proxy` counts as `HTTP_PROXY`.
@@ -263,4 +283,9 @@ Each "Defined by" above names the software whose own documentation or source def
 - `VIRTUAL_ENV`: Python, [`venv`](https://docs.python.org/3.13/library/venv.html), 3.13.
 - `PYTHONHOME`, `PYTHONPATH`, `PYTHONPERFSUPPORT`: Python, [command line and environment](https://docs.python.org/3.13/using/cmdline.html#environment-variables), 3.13 (`PYTHONPERFSUPPORT` from 3.12 on).
 - `CONDA_PREFIX`, `CONDA_DEFAULT_ENV`, `CONDA_EXE`: conda 25.9.1, [`conda/activate.py`](https://github.com/conda/conda/blob/25.9.1/conda/activate.py) and [`conda/base/context.py`](https://github.com/conda/conda/blob/25.9.1/conda/base/context.py).
+- `OMP_*`: the [OpenMP API specifications](https://www.openmp.org/specifications/), read for version 6.1, chapter Environment Variables.
+- `KMP_*`: [LLVM/OpenMP Runtimes](https://openmp.llvm.org/design/Runtimes.html), the section on the host runtime `libomp`.
+- `GOMP_*`: [Environment Variables](https://gcc.gnu.org/onlinedocs/libgomp/Environment-Variables.html) of the GNU libgomp manual.
+- `OPENBLAS_NUM_THREADS`: the OpenBLAS [README](https://github.com/OpenMathLib/OpenBLAS/blob/develop/README.md), "Setting the number of threads using environment variables".
+- `MKL_NUM_THREADS`: [Techniques to Set the Number of Threads](https://www.intel.com/content/www/us/en/docs/onemkl/developer-guide-linux/2025-2/techniques-to-set-the-number-of-threads.html) of the oneMKL Developer Guide for Linux, 2025.2.
 - `CUDA_VISIBLE_DEVICES`, `CUDA_DEVICE_ORDER`: the [CUDA Programming Guide](https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/environment-variables.html), v13.5.
