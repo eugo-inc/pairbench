@@ -20,25 +20,34 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from typing import Final
 
 from pairbench.model import (
+    BESIDE_IDLE,
     FILE_DIAGNOSTICS,
     KIND_SERVE,
     METRIC_ENERGY_J,
     METRIC_MEAN_POWER_W,
     METRIC_TOKENS_PER_JOULE,
+    NOTE_BESIDE_SIGN_FLIPPED,
     NOTE_LAUNCH_COST_SHARE,
+    NOTE_MOST_ROUNDS_DISTURBED,
+    NOTE_TEAM_FULL_WIDTH,
+    NOTE_TEAM_PINNED_UNDER_LOAD,
     REASON_TOO_FAR_APART,
     RES_PREFIX,
     STARTUP_PREFIX,
     STRICT,
+    BesideCell,
     Case,
     Comparison,
     Degraded,
     Diagnostics,
     Finding,
+    MachineLoad,
     Results,
     RuleInfo,
+    TeamSummary,
     case_matches,
     driver_text,
     grades_raw_p,
@@ -50,6 +59,7 @@ from pairbench.report.odds import odds_line, sentence
 from pairbench.results.figures import (
     bar_text,
     change_text,
+    floor_or,
     floor_text,
     median_text,
     p_text,
@@ -580,7 +590,246 @@ def footer(results: Results, comparisons: Sequence[Comparison]) -> list[str]:
     for fact in (driver_fact(results), energy_fact(results)):
         if fact is not None:
             facts.append(fact)
+    facts.extend(team_facts(results))
+    facts.extend(warning_facts(results))
     return facts
+
+
+# The notes on the load beside a run that every report repeats in its footer.
+WARNING_NOTES: Final[tuple[str, ...]] = (
+    NOTE_MOST_ROUNDS_DISTURBED,
+    NOTE_TEAM_PINNED_UNDER_LOAD,
+    NOTE_TEAM_FULL_WIDTH,
+    NOTE_BESIDE_SIGN_FLIPPED,
+)
+# The words of each label of the load beside a run.
+LOAD_WORDS: Final[Mapping[str, str]] = {
+    "quiet": "quiet",
+    "loaded": "LOADED",
+    "unknown": "not known",
+}
+# The words of each change of direction under generated load.
+CHANGE_WORDS: Final[Mapping[str, str]] = {
+    "flipped": "FLIPPED",
+    "lost": "direction lost",
+    "appeared": "direction appeared",
+}
+
+
+def cores_text(value: float) -> str:
+    """Write a count of busy cores with one decimal: ``0.1``, ``2.0``, ``15.8``."""
+    return f"{value:.1f}"
+
+
+def load_fact(load: MachineLoad | None) -> str | None:
+    """Return the load beside a run in one sentence, or ``None`` when it was not recorded.
+
+    ``Load: quiet, other work kept a median of 0.1 and at most 0.4 of 16 CPUs busy over 12
+    rounds; no round above 2.0.``
+    """
+    if load is None:
+        return None
+    label = LOAD_WORDS[load.label]
+    if load.median is None or load.max is None:
+        return f"Load: {label}, no round gave a count of busy CPUs ({load.cpus} CPUs)."
+    text = (
+        f"Load: {label}, other work kept a median of {cores_text(load.median)} and at most "
+        f"{cores_text(load.max)} of {load.cpus} CPUs busy over {load.rounds} "
+        f"{'round' if load.rounds == 1 else 'rounds'}"
+    )
+    if load.upper_bound:
+        text += (
+            ", counting a side's own load in where it reports no CPU time of its own, so at "
+            "most that (pin a CPU set with --cpus to leave it out)"
+        )
+    elif load.estimated:
+        text += ", an image side's own load left out as its container's processor time estimates it"
+    if load.generated is not None:
+        text += f", beside the generated load's median of {cores_text(load.generated)} more"
+    flag = cores_text(load.flag_cores)
+    if load.rounds_over:
+        text += f"; {load.rounds_over} of {load.rounds} rounds above {flag} (disturbed)"
+    elif load.rounds_unjudged < load.rounds:
+        text += f"; no round above {flag}"
+    if load.rounds_unjudged:
+        text += (
+            f"; {load.rounds_unjudged} of {load.rounds} rounds could not be judged against "
+            f"{flag}, as the witness counted a side's own load in"
+        )
+    return text + "."
+
+
+def twin_fact(results: Results, subject: str, baseline: str) -> str | None:
+    """Return the noise floor the twins measured for a pair, on its primary cases, or ``None``.
+
+    Each side's floor is its largest over the pair's primary cases, with the spread of its
+    ratios to its twin there, their interquartile range over their median; the strict
+    rule's bar is the two floors added together. ``None`` when neither side has a floor:
+    the noise column and the reasons of the table say why.
+    """
+    mine = [
+        c
+        for c in results.comparisons
+        if c.primary and (c.subject, c.baseline) == (subject, baseline)
+    ]
+    if not mine:
+        return None
+    shown: list[str] = []
+    for side, pick in ((subject, "subject"), (baseline, "baseline")):
+        floors = [
+            (getattr(c.floor, pick), c.floor.unit)
+            for c in mine
+            if getattr(c.floor, pick) is not None
+        ]
+        if not floors:
+            continue
+        floor, unit = max(floors, key=lambda pair: pair[0].value)
+        text = f"{side} {floor_or(floor.value, unit, NONE_SHOWN)}"
+        if floor.spread is not None:
+            text += f" (spread {floor_or(floor.spread, 'fraction', NONE_SHOWN)})"
+        shown.append(text)
+    if not shown:
+        return None
+    return (
+        f"Noise floor from the twins: {', '.join(shown)}, the largest over the primary cases; "
+        "a gap counts as a difference only when it is wider than the bar, the floors of both "
+        "sides added together."
+    )
+
+
+def table_facts(results: Results, subject: str, baseline: str) -> list[str]:
+    """Return the facts printed under the title of a verdict table: the load beside the run
+    and the noise floor its twins measured."""
+    facts = [load_fact(results.machine_state.load), twin_fact(results, subject, baseline)]
+    return [fact for fact in facts if fact is not None]
+
+
+def team_fact(team: TeamSummary) -> str:
+    """Return a side's thread team in one sentence.
+
+    ``Team of new: 17 threads, 16 busy at once, allowed on 16 CPUs; at least 0.31 s waiting
+    for a CPU per launch; OMP_NUM_THREADS=<hidden>; 24 launches seen.``
+    """
+    parts: list[str] = []
+    if not team.launches:
+        parts.append("not seen in any launch")
+    else:
+        seen = [f"{team.threads} {'thread' if team.threads == 1 else 'threads'}"]
+        if team.busy_threads is not None:
+            seen.append(f"{team.busy_threads} busy at once")
+        if team.cpus is not None:
+            seen.append(f"allowed on {team.cpus} CPUs")
+        if team.one_per_cpu:
+            seen.append(f"{team.pinned_threads} pinned one to each CPU")
+        elif team.pinned_threads:
+            seen.append(f"{team.pinned_threads} pinned to a single CPU")
+        parts.append(", ".join(seen))
+    parts.append(f"launch set {team.cpus_set}" if team.cpus_set else "not pinned")
+    if team.launches and team.run_queue_wait_s is not None:
+        parts.append(f"at least {team.run_queue_wait_s:.3g} s waiting for a CPU per launch")
+    env = _env_words(team)
+    if env:
+        parts.append(env)
+    if team.launches:
+        parts.append(f"{team.launches} {'launch' if team.launches == 1 else 'launches'} seen")
+    return f"Team of {team.name}: {'; '.join(parts)}."
+
+
+# Where the variables of a thread team were read, when not from its process.
+TEAM_SOURCE_WORDS: Final[Mapping[str, str]] = {
+    "image": ", from the image and the launch settings",
+    "settings": ", from the launch settings",
+}
+
+
+def _env_words(team: TeamSummary) -> str | None:
+    if not team.variables:
+        return "no thread variable set" if team.variables_source == "process" else None
+    shown = " ".join(f"{name}={value}" for name, value in team.variables.items())
+    return shown + TEAM_SOURCE_WORDS.get(team.variables_source, "")
+
+
+def team_facts(results: Results) -> list[str]:
+    """Return one sentence per side whose thread team the run watched."""
+    return [team_fact(team) for team in results.teams or ()]
+
+
+def warning_facts(results: Results) -> list[str]:
+    """Return the notes on the load beside the run, each as a warning."""
+    return [
+        f"Warning, {note.code}: {note.message}."
+        for note in results.notes
+        if note.code in WARNING_NOTES
+    ]
+
+
+@dataclass(frozen=True)
+class BesideTable:
+    """The comparisons of a run with generated load: one row per primary case and pair,
+    one column per level."""
+
+    header: tuple[str, ...]
+    rows: tuple[tuple[str, ...], ...]
+    facts: tuple[str, ...]
+
+
+def beside_cell(cell: BesideCell, case: Case | None) -> str:
+    """Return one comparison at one level: ``1.26x faster FASTER``, with its change of
+    direction against the level without generated load when it has one."""
+    if cell.outcome is None:
+        return NONE_SHOWN
+    change = NONE_SHOWN
+    if cell.ratio is not None:
+        better = case.better if case is not None else "lower"
+        change = change_text(cell.ratio, _kind(case), better=better)
+    text = f"{change} {verdict_word(cell.outcome, _kind(case))}"
+    moved = CHANGE_WORDS.get(cell.change or "")
+    return f"{text} ({moved})" if moved else text
+
+
+def beside_table(results: Results) -> BesideTable | None:
+    """Return the table of a run with generated load, or ``None`` for a run without it."""
+    summary = results.beside
+    if summary is None:
+        return None
+    levels = summary.levels
+    header = ("case", "pair", *(level.level for level in levels))
+    cases = cases_of(results)
+    rows = tuple(
+        (
+            case_label(row.case),
+            f"{row.subject} vs {row.baseline}",
+            *(beside_cell(cell, cases.get(row.case)) for cell in row.cells),
+        )
+        for row in summary.rows
+    )
+    facts = [
+        "Each level ran in every round, in an order that turns from round to round, and was "
+        "analyzed on its own, with its own twins, floors and correction; the verdicts above "
+        f"are those of {BESIDE_IDLE}, and only they set the exit code."
+    ]
+    for level in levels:
+        if level.level == BESIDE_IDLE:
+            what = f"{BESIDE_IDLE}: no generated load"
+        else:
+            kind, _, percent = level.level.partition(":")
+            each = (
+                f"each sweeping a buffer of {summary.buffer_mib} MiB"
+                if kind == "cache"
+                else "each always running"
+            )
+            many = "process" if level.processes == 1 else "processes"
+            what = f"{level.level}: {level.processes} {many}, {each} ({percent}% of the CPUs)"
+        load = load_fact(level.load)
+        rounds = f"{level.rounds} {'round' if level.rounds == 1 else 'rounds'}"
+        facts.append(f"{what}, {rounds}. {load or 'Load: not recorded.'}")
+    if summary.flipped:
+        turns = "comparison turns" if summary.flipped == 1 else "comparisons turn"
+        facts.append(
+            f"{summary.flipped} {turns} the other way under generated load (FLIPPED): the "
+            "result without load does not hold beside such load."
+        )
+    return BesideTable(header=header, rows=rows, facts=tuple(facts))
 
 
 def resource_comparisons(results: Results) -> tuple[Comparison, ...]:
@@ -601,9 +850,11 @@ def diagnostics_file(results: Results | None) -> str:
 
 
 __all__ = [
+    "CHANGE_WORDS",
     "ENERGY_LABEL",
     "ENERGY_METRICS",
     "IDENTITY_LABELS",
+    "LOAD_WORDS",
     "NONE_SHOWN",
     "NOT_COMPUTED_WORDS",
     "REASON_WORDS",
@@ -611,15 +862,20 @@ __all__ = [
     "STAR",
     "VIA_WORDS",
     "WARM_START_LABEL",
+    "WARNING_NOTES",
+    "BesideTable",
     "Row",
     "Table",
     "baseline_name",
     "baseline_names",
+    "beside_cell",
+    "beside_table",
     "case_label",
     "cases_of",
     "change_cell",
     "comparison_reason_words",
     "control_fact",
+    "cores_text",
     "degraded_checks",
     "diagnostics_file",
     "driver_fact",
@@ -627,6 +883,7 @@ __all__ = [
     "floor_facts",
     "footer",
     "graded_on_raw_p",
+    "load_fact",
     "noise_cell",
     "outputs_cell",
     "outputs_facts",
@@ -641,6 +898,11 @@ __all__ = [
     "serving_odds_fact",
     "shareable_findings",
     "shown_comparisons",
+    "table_facts",
     "tables",
+    "team_fact",
+    "team_facts",
+    "twin_fact",
     "verdict_cell",
+    "warning_facts",
 ]

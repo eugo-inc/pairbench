@@ -1984,3 +1984,55 @@ def test_a_side_that_names_its_program_or_runs_no_workload_reads_no_entrypoint(
     assert dict(found.identity) == IDENTITY
     assert dict(resolved.side.identity) == IDENTITY
     assert dict(resolved.identify()) == IDENTITY
+
+
+# --- the thread team's watch ------------------------------------------------
+
+
+class _Watch:
+    """Records what a side tells the run of where its launch runs."""
+
+    def __init__(self) -> None:
+        self.pids: list[int] = []
+        self.id_files: list[Path] = []
+        self.envs: list[dict[str, str]] = []
+
+    def process(self, pid: int) -> None:
+        self.pids.append(pid)
+
+    def container_id_file(self, path: Path) -> None:
+        self.id_files.append(path)
+
+    def environment(self, env: Mapping[str, str]) -> None:
+        self.envs.append(dict(env))
+
+
+def test_a_watched_launch_asks_the_engine_for_the_container_s_id_file(
+    make: Build, tmp_path: Path
+) -> None:
+    kind, _runner, host = make()
+    watch = _Watch()
+    settings = LaunchSettings(env={"OMP_NUM_THREADS": "4"})
+    kind.resolve(SIDE, _ctx(settings)).launch(_request(tmp_path, watch=watch))
+    argv = host.runs[0].argv
+    assert argv[argv.index("--cidfile") + 1] == str(tmp_path / "container.id")
+    assert watch.id_files == [tmp_path / "container.id"]
+    # What the launch starts with, since a container's own environment may not be readable.
+    assert watch.envs == [{"OMP_NUM_THREADS": "4"}]
+    # The engine's own process is not the container's: it is not given as one.
+    assert watch.pids == []
+
+
+def test_the_image_s_own_variables_are_read_from_its_inspect_output() -> None:
+    from pairbench.sides.container import _image_env
+
+    details = {"Config": {"Env": ["PATH=/usr/bin", "OMP_NUM_THREADS=8", "BROKEN", 3]}}
+    assert _image_env(details) == {"PATH": "/usr/bin", "OMP_NUM_THREADS": "8"}
+    assert _image_env({"Config": {"Env": None}}) == {}
+    assert _image_env({}) == {}
+
+
+def test_a_launch_not_watched_asks_for_no_id_file(make: Build, tmp_path: Path) -> None:
+    kind, _runner, host = make()
+    kind.resolve(SIDE, _ctx()).launch(_request(tmp_path))
+    assert "--cidfile" not in host.runs[0].argv

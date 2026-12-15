@@ -97,6 +97,11 @@ STANDARD: dict[str, str] = {
     "XDG_*": "XDG Base Directory Specification",
     "LD_*": "the dynamic linker (ld.so)",
     "DYLD_*": "the dynamic linker of macOS (dyld)",
+    "OMP_*": "OpenMP",
+    "KMP_*": "the LLVM OpenMP runtime (libomp)",
+    "GOMP_*": "the GNU OpenMP runtime (libgomp)",
+    "OPENBLAS_NUM_THREADS": "OpenBLAS",
+    "MKL_NUM_THREADS": "oneMKL",
 }
 
 # Names that must be found, so a collector that finds nothing cannot pass.

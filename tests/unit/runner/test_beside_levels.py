@@ -1,0 +1,242 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026, Eugo, Inc.
+"""A run with generated load beside its sides (``beside.levels``), with the made-up sides of
+conftest.py and a stand-in for the generated load, so nothing real is started: one capture per
+level, the levels turned from round to round, the generated load's cores left out of the load of
+other work, the thread team of each launch, and no generated load left running however the run
+ends."""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Any, ClassVar
+
+import pytest
+
+from pairbench import runner
+from pairbench.api import LaunchRequest
+from pairbench.errors import Refusal
+from pairbench.model import (
+    DIR_BESIDE,
+    FILE_CAPTURE,
+    BesideSettings,
+    Experiment,
+    GateSettings,
+    LaunchCostSettings,
+    RunSettings,
+    Side,
+    Witness,
+)
+from pairbench.runner import less_generated, level_order, own_load_left_out, run_experiment
+
+World = Any
+
+SIDES = (
+    Side(name="new", kind="fake", spec={"argv": ["./new"]}),
+    Side(name="old", kind="fake", spec={"argv": ["./old"]}),
+)
+
+
+class StandIn:
+    """Stands in for ``beside.LoadGenerator``: it records what it was asked, starts nothing,
+    and reports one core of processor time a second."""
+
+    made: ClassVar[list[StandIn]] = []
+
+    def __init__(self, level: str, cpus: int, buffer_mib: int, **_more: Any) -> None:
+        self.level, self.cpus, self.buffer_mib = level, cpus, buffer_mib
+        self.count = 2
+        self.started = 0
+        self.stopped = 0
+        self.fail = False
+        StandIn.made.append(self)
+
+    @property
+    def running(self) -> bool:
+        return self.started > self.stopped
+
+    def start(self) -> None:
+        self.started += 1
+        if self.fail:
+            raise Refusal("E_BESIDE_FAILED", "a made-up start that fails")
+
+    def alive(self) -> int:
+        return self.count if self.running else 0
+
+    def cpu_seconds(self) -> float | None:
+        return float(runner.time.monotonic()) if self.running else None
+
+    def stop(self) -> None:
+        self.stopped += 1
+
+
+@pytest.fixture
+def stand_in(monkeypatch: pytest.MonkeyPatch) -> Iterator[type[StandIn]]:
+    StandIn.made = []
+    monkeypatch.setattr(runner, "LoadGenerator", StandIn)
+    yield StandIn
+    assert not any(made.running for made in StandIn.made), "a generated load was left running"
+
+
+def _experiment(*levels: str) -> Experiment:
+    return Experiment(
+        sides=SIDES,
+        driver="fakedriver",
+        run=RunSettings(rounds=6, rounds_exact=True, allow_underpowered=True),
+        gates=GateSettings(mode="off"),
+        launch_cost=LaunchCostSettings(launches=0),
+        beside=BesideSettings(levels=levels, buffer_mib=8),
+    )
+
+
+def _records(path: Path) -> list[dict[str, Any]]:
+    return [json.loads(line) for line in path.read_text().splitlines()]
+
+
+def test_the_levels_turn_from_round_to_round_and_reverse_every_other_cycle() -> None:
+    levels = ("cpu:25", "cache:50")
+    orders = [level_order(levels, r) for r in range(1, 7)]
+    assert orders == [
+        ["idle", "cpu:25", "cache:50"],
+        ["cpu:25", "cache:50", "idle"],
+        ["cache:50", "idle", "cpu:25"],
+        ["cache:50", "cpu:25", "idle"],
+        ["idle", "cache:50", "cpu:25"],
+        ["cpu:25", "idle", "cache:50"],
+    ]
+    # Over two cycles each level runs in each place twice.
+    for level in ("idle", *levels):
+        assert sorted(order.index(level) for order in orders) == [0, 0, 1, 1, 2, 2]
+    one = [level_order(("cpu:25",), r) for r in range(1, 5)]
+    assert one == [["idle", "cpu:25"], ["cpu:25", "idle"], ["cpu:25", "idle"], ["idle", "cpu:25"]]
+    assert level_order((), 5) == ["idle"]
+
+
+def test_an_image_side_s_own_load_is_estimated_from_its_container_s_time() -> None:
+    held = Witness(busy_cores=10.0, includes_launch=("busy_cores",))
+    assert own_load_left_out(held, {"cpu_s": 16.0}, 2.0) == 2.0
+    assert own_load_left_out(held, {"cpu_s": 40.0}, 2.0) == 0.0
+    assert own_load_left_out(held, {}, 2.0) is None
+    assert own_load_left_out(Witness(busy_cores=1.0), {"cpu_s": 1.0}, 2.0) is None
+
+
+def test_the_generated_load_is_left_out_of_the_busy_cores_of_other_work() -> None:
+    seen = Witness(busy_cores=5.0, busy_cores_cache=1.0, includes_launch=("busy_cores",))
+    assert less_generated(seen, 4.25) == Witness(
+        busy_cores=0.75, busy_cores_cache=0.0, includes_launch=("busy_cores",)
+    )
+    assert less_generated(Witness(), 1.0) == Witness()
+
+
+def test_each_level_has_a_capture_of_its_own_with_every_round(
+    world: World, stand_in: type[StandIn], tmp_path: Path
+) -> None:
+    levels_seen: list[tuple[int, str | None]] = []
+
+    def during(request: LaunchRequest) -> None:
+        running = [m.level for m in stand_in.made if m.running]
+        levels_seen.append((request.round, running[0] if running else None))
+
+    world.behaviour.during = during
+    world.witness = Witness(busy_cores=3.0)
+    capture = run_experiment(
+        _experiment("cpu:25", "cache:50"), out=tmp_path / "run", services=world.services()
+    )
+    run = tmp_path / "run"
+    assert capture.header.beside == "idle"
+    for level, folder, ident in (
+        ("cpu:25", "cpu-25", f"{capture.capture_id}-cpu-25"),
+        ("cache:50", "cache-50", f"{capture.capture_id}-cache-50"),
+    ):
+        records = _records(run / DIR_BESIDE / folder / FILE_CAPTURE)
+        assert records[0]["t"] == "header"
+        assert (records[0]["beside"], records[0]["capture_id"]) == (level, ident)
+        launches = [r for r in records if r["t"] == "launch"]
+        assert [x["phase"] for x in launches] == ["round"] * 6 * 5
+        assert {x["witness"]["beside_cores"] for x in launches} != set()
+        assert records[-1]["t"] == "end" and records[-1]["status"] == "complete"
+    idle = [r for r in _records(run / FILE_CAPTURE) if r["t"] == "launch"]
+    assert [x["phase"] for x in idle].count("round") == 6 * 5
+    assert all("beside_cores" not in x["witness"] for x in idle)
+    # Round 1 runs idle, then cpu:25, then cache:50; round 2 cpu:25, cache:50, idle.
+    first = [level for round_, level in levels_seen if round_ == 1]
+    assert first == [None] * 5 + ["cpu:25"] * 5 + ["cache:50"] * 5
+    second = [level for round_, level in levels_seen if round_ == 2]
+    assert second == ["cpu:25"] * 5 + ["cache:50"] * 5 + [None] * 5
+    assert [(m.level, m.buffer_mib, m.started, m.stopped) for m in stand_in.made[:2]] == [
+        ("cpu:25", 8, 1, 1),
+        ("cache:50", 8, 1, 1),
+    ]
+    # The stand-in uses one core a second, so other work's three cores come out about two.
+    loaded = [r for r in _records(run / DIR_BESIDE / "cpu-25" / FILE_CAPTURE) if r["t"] == "launch"]
+    assert all(x["witness"]["busy_cores"] <= 3.0 for x in loaded)
+
+
+def test_a_launch_that_fails_at_a_level_stops_its_generated_load(
+    world: World, stand_in: type[StandIn], tmp_path: Path
+) -> None:
+    # Two warm-up launches, then round 1: five without load, then five at cpu:25.
+    world.behaviour.fail_at = 9
+    with pytest.raises(Refusal) as caught:
+        run_experiment(_experiment("cpu:25"), out=tmp_path / "run", services=world.services())
+    assert caught.value.code == "E_LAUNCH_FAILED"
+    ended = _records(tmp_path / "run" / DIR_BESIDE / "cpu-25" / FILE_CAPTURE)[-1]
+    assert (ended["t"], ended["status"]) == ("end", "failed")
+
+
+def test_an_interrupt_at_a_level_stops_its_generated_load(
+    world: World, stand_in: type[StandIn], tmp_path: Path
+) -> None:
+    world.behaviour.interrupt_at = 10
+    with pytest.raises(Refusal) as caught:
+        run_experiment(_experiment("cpu:25"), out=tmp_path / "run", services=world.services())
+    assert caught.value.code == "E_INTERRUPTED"
+    ended = _records(tmp_path / "run" / DIR_BESIDE / "cpu-25" / FILE_CAPTURE)[-1]
+    assert (ended["t"], ended["status"]) == ("end", "interrupted")
+
+
+def test_a_generated_load_that_cannot_start_fails_the_run(
+    world: World, stand_in: type[StandIn], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    class Failing(StandIn):
+        def start(self) -> None:
+            self.started += 1
+            raise Refusal("E_BESIDE_FAILED", "a made-up start that fails")
+
+    monkeypatch.setattr(runner, "LoadGenerator", Failing)
+    with pytest.raises(Refusal) as caught:
+        run_experiment(_experiment("cpu:25"), out=tmp_path / "run", services=world.services())
+    assert (caught.value.code, caught.value.exit_code) == ("E_BESIDE_FAILED", 5)
+
+
+def test_a_run_without_levels_writes_one_capture_without_a_level(
+    world: World, stand_in: type[StandIn], tmp_path: Path
+) -> None:
+    capture = run_experiment(_experiment(), out=tmp_path / "run", services=world.services())
+    assert capture.header.beside is None
+    assert not (tmp_path / "run" / DIR_BESIDE).exists()
+    assert "beside" not in _records(tmp_path / "run" / FILE_CAPTURE)[0]
+    assert stand_in.made == []
+
+
+def test_off_linux_no_thread_team_is_recorded(
+    world: World, stand_in: type[StandIn], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(runner, "TEAM_PLATFORM", False)
+    run_experiment(_experiment(), out=tmp_path / "run", services=world.services())
+    launches = [r for r in _records(tmp_path / "run" / FILE_CAPTURE) if r["t"] == "launch"]
+    assert launches and all("team" not in x["witness"] for x in launches)
+    assert all(request.watch is None for request in world.requests)
+
+
+def test_on_linux_every_round_launch_records_its_team(
+    world: World, stand_in: type[StandIn], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(runner, "TEAM_PLATFORM", True)
+    run_experiment(_experiment(), out=tmp_path / "run", services=world.services())
+    launches = [r for r in _records(tmp_path / "run" / FILE_CAPTURE) if r["t"] == "launch"]
+    rounds = [x for x in launches if x["phase"] == "round"]
+    assert rounds and all(x["witness"]["team"]["samples"] == 0 for x in rounds)
+    assert all("team" not in x["witness"] for x in launches if x["phase"] == "warmup")

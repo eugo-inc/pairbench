@@ -26,6 +26,10 @@ import math
 from pairbench.model import (
     FIGURE_LAUNCH_COST_MEDIAN,
     FIGURE_LAUNCH_COST_SPREAD,
+    FIGURE_LOAD_CPUS,
+    FIGURE_LOAD_LABEL,
+    FIGURE_LOAD_MAX,
+    FIGURE_LOAD_MEDIAN,
     Case,
     Comparison,
     Figure,
@@ -288,7 +292,9 @@ def figures_of(results: Results) -> dict[str, Figure]:
     holds, under ``<case>.<subject>_vs_<baseline>.<name>``, and the median of
     each side under ``<case>.<side>.median``. A run that measured the cost
     of a launch adds ``launch_cost.median`` and ``launch_cost.spread``, in
-    seconds. Keys come in the order of the comparisons. A key under which
+    seconds. Results that record the load beside the run add ``load.label``,
+    ``load.cpus``, and ``load.median`` and ``load.max``, the busy cores of other
+    work, with one decimal. Keys come in the order of the comparisons. A key under which
     two different figures would be written is left out.
     """
     cases = {case.id: case for case in results.cases}
@@ -322,6 +328,13 @@ def figures_of(results: Results) -> dict[str, Figure]:
             ("launch_cost",),
             Figure(value=cost.spread_s, text=median_text(cost.spread_s, "s")),
         )
+    load = results.machine_state.load
+    if load is not None:
+        out.put(FIGURE_LOAD_LABEL, ("load",), Figure(value=load.label, text=load.label))
+        out.put(FIGURE_LOAD_CPUS, ("load",), Figure(value=load.cpus, text=str(load.cpus)))
+        for key, value in ((FIGURE_LOAD_MEDIAN, load.median), (FIGURE_LOAD_MAX, load.max)):
+            if value is not None:
+                out.put(key, ("load",), Figure(value=value, text=f"{value:.1f}"))
     return out.figures
 
 

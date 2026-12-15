@@ -58,11 +58,15 @@ from pairbench.model import Comparison, Diagnostics, Results
 from pairbench.report import (
     SECONDARY_P_FACT,
     baseline_names,
+    beside_table,
     comparison_reason_words,
     degraded_checks,
     outputs_cell,
     outputs_facts,
     serving_odds_fact,
+    table_facts,
+    team_facts,
+    warning_facts,
 )
 from pairbench.results.figures import floor_or, writable_percent
 
@@ -402,6 +406,8 @@ def _footer(page: _Page, shown: Sequence[Comparison]) -> str:
     driver = model.driver_text(results)
     if driver is not None:
         facts.append(driver)
+    facts.extend(team_facts(results))
+    facts.extend(warning_facts(results))
     plan = results.plan
     facts.append(
         f"Rounds: {plan.rounds_completed} completed of {plan.rounds_planned} planned; "
@@ -495,10 +501,18 @@ def _verdict_section(page: _Page) -> str:
         if page.options.verbose:
             head += [f"{subject} floor", f"{baseline} floor"]
         parts.append(f"<h3>{text(subject)} against {text(baseline)}</h3>")
+        facts = table_facts(results, subject, baseline)
+        if facts:
+            parts.append(_items(facts))
         parts.append(_table(head, _verdict_rows(page, mine)))
     if not page.options.all_cases and any(not c.primary for c in results.comparisons):
         parts.append(_paragraph("Secondary cases are shown with --all.", "missing"))
     parts.append(_footer(page, shown))
+    beside = beside_table(results)
+    if beside is not None:
+        parts.append("<h3>Beside generated load</h3>")
+        parts.append(_table(beside.header, ([_cell(c) for c in row] for row in beside.rows)))
+        parts.append(_items(beside.facts))
     parts.append(_sides(page))
     if shown:
         parts.append(_sensitivity(shown))

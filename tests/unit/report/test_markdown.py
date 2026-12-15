@@ -24,6 +24,10 @@ EXAMPLE_MARKDOWN = (
             "",
             "## new against old (baseline)",
             "",
+            "- Noise floor from the twins: new 1.1% (spread 2.0%), old 0.7% (spread 2.0%), the "
+            "largest over the primary cases; a gap counts as a difference only when it is wider "
+            "than the bar, the floors of both sides added together.",
+            "",
             "| case | new | old | change | noise | p | verdict |",
             "|---|---|---|---|---|---|---|",
             "| matmul | 1.92 s | 2.41 s | 1.25x faster | ±1.8% | 0.0010\\* | FASTER |",
@@ -171,7 +175,7 @@ def test_the_example_document(example_results: dict[str, Any]) -> None:
 def test_the_sections_come_in_order(example_results_every_key: dict[str, Any]) -> None:
     text = markdown(Results.from_json(example_results_every_key))
     headings = [line for line in text.splitlines() if line.startswith("## ")]
-    assert headings == ["## new against old (baseline)", *SECTIONS]
+    assert headings == ["## new against old (baseline)", "## Beside generated load", *SECTIONS]
 
 
 def test_texts_from_a_run_are_escaped(build: Any) -> None:

@@ -113,6 +113,9 @@ from pairbench.sides.identity import (
 
 # The label every container of a launch carries; its value is the run id.
 RUN_LABEL: Final = "pairbench.run"
+# The file in a launch's folder that the engine writes the container's id to, so the run
+# can find the container's processes and watch its thread team (``api.LaunchWatch``).
+CONTAINER_ID_FILE: Final = "container.id"
 # The loud note given when a container could not be removed after its launch.
 NOTE_CONTAINER_NOT_REMOVED: Final = "container_not_removed"
 # The capability that lets a process use performance counters.
@@ -1171,10 +1174,17 @@ class ImageResolved:
             entrypoint = ["--entrypoint", SHELL]
             command = ["-c", two_run_script(first, request.env, second, request.second.env)]
         engine_env, env_options = self._engine_env(container_env)
+        if request.watch is not None:
+            request.watch.environment({**_image_env(self._details), **container_env})
         tool_options: list[str] = []
         for tool in request.tool_files:
             source = os.path.abspath(tool)
             tool_options += ["--volume", f"{source}:{self.tool_file_in_side(tool)}:ro"]
+        watch_options: list[str] = []
+        if request.watch is not None and self._facts.local:
+            id_file = os.path.abspath(request.artifacts / CONTAINER_ID_FILE)
+            watch_options = ["--cidfile", id_file]
+            request.watch.container_id_file(Path(id_file))
         argv = (
             self._facts.program,
             "run",
@@ -1184,6 +1194,7 @@ class ImageResolved:
             f"{RUN_LABEL}={request.run_id}",
             "--pull",
             "never",
+            *watch_options,
             "--volume",
             f"{os.path.abspath(request.artifacts)}:{api.ARTIFACTS_IN_CONTAINER}",
             *container_options(self._settings, self._facts),
@@ -1273,6 +1284,20 @@ class ImageResolved:
             timeout_s=60.0,
         )
         return _json_object(done.stdout) if done.rc == 0 else {}
+
+
+def _image_env(details: Mapping[str, Any]) -> dict[str, str]:
+    """The variables an image sets for its containers, from ``Config.Env`` of its inspect
+    output; an entry that is no ``NAME=VALUE`` text is left out."""
+    config = details.get("Config")
+    entries = config.get("Env") if isinstance(config, Mapping) else None
+    out: dict[str, str] = {}
+    for entry in entries if isinstance(entries, list) else ():
+        if isinstance(entry, str):
+            name, sep, value = entry.partition("=")
+            if sep and name:
+                out[name] = value
+    return out
 
 
 def inspect_image(

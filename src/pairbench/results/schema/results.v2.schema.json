@@ -129,6 +129,29 @@
           "type": "null"
         }
       ]
+    },
+    "teams": {
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TeamSummary"
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "beside": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/BesideSummary"
+        },
+        {
+          "type": "null"
+        }
+      ]
     }
   },
   "required": [
@@ -292,6 +315,175 @@
           }
         }
       ]
+    },
+    "BesideCell": {
+      "type": "object",
+      "description": "One comparison at one level of generated load.",
+      "properties": {
+        "level": {
+          "type": "string"
+        },
+        "ratio": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "outcome": {
+          "enum": [
+            "better",
+            "worse",
+            "higher",
+            "lower",
+            "tie",
+            "unresolved",
+            "no_verdict",
+            null
+          ]
+        },
+        "reason": {
+          "enum": [
+            "inside_noise",
+            "not_significant",
+            "order_unbalanced",
+            "sensitive_to_disturbed_rounds",
+            "outputs_disagree",
+            "outputs_not_checked",
+            "positive_control_failed",
+            "nonpositive_value",
+            "too_far_apart",
+            "single_measurement",
+            "order_not_recorded",
+            "too_few_rounds",
+            "no_floor",
+            "one_sided_floor",
+            "zero_floor",
+            "side_failed",
+            "more_than_one_node",
+            null
+          ]
+        },
+        "change": {
+          "enum": [
+            "flipped",
+            "kept",
+            "lost",
+            "appeared",
+            "none",
+            null
+          ]
+        }
+      },
+      "required": [
+        "level",
+        "ratio",
+        "outcome",
+        "reason",
+        "change"
+      ],
+      "additionalProperties": false
+    },
+    "BesideLevel": {
+      "type": "object",
+      "description": "One level of a run with generated load.",
+      "properties": {
+        "level": {
+          "type": "string"
+        },
+        "processes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "rounds": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "load": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MachineLoad"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "results": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "level",
+        "processes",
+        "rounds",
+        "load",
+        "results"
+      ],
+      "additionalProperties": false
+    },
+    "BesideRow": {
+      "type": "object",
+      "description": "One primary case of one subject against one baseline, at every level, idle first.",
+      "properties": {
+        "subject": {
+          "type": "string"
+        },
+        "baseline": {
+          "type": "string"
+        },
+        "case": {
+          "type": "string"
+        },
+        "cells": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/BesideCell"
+          }
+        }
+      },
+      "required": [
+        "subject",
+        "baseline",
+        "case",
+        "cells"
+      ],
+      "additionalProperties": false
+    },
+    "BesideSummary": {
+      "type": "object",
+      "description": "The comparisons of a run with generated load, each level beside the one without it.",
+      "properties": {
+        "levels": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/BesideLevel"
+          }
+        },
+        "buffer_mib": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "rows": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/BesideRow"
+          }
+        },
+        "flipped": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "levels",
+        "buffer_mib",
+        "rows",
+        "flipped"
+      ],
+      "additionalProperties": false
     },
     "CaptureRef": {
       "type": "object",
@@ -1091,6 +1283,84 @@
       ],
       "additionalProperties": false
     },
+    "MachineLoad": {
+      "type": "object",
+      "description": "How busy other work kept the machine during the measured rounds, beside the verdicts.",
+      "properties": {
+        "cpus": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "rounds": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "median": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "max": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "label": {
+          "enum": [
+            "quiet",
+            "loaded",
+            "unknown"
+          ]
+        },
+        "upper_bound": {
+          "type": "boolean"
+        },
+        "quiet_cores": {
+          "type": "number",
+          "minimum": 0
+        },
+        "flag_cores": {
+          "type": "number",
+          "minimum": 0
+        },
+        "rounds_over": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "rounds_unjudged": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "estimated": {
+          "type": "boolean"
+        },
+        "generated": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        }
+      },
+      "required": [
+        "cpus",
+        "rounds",
+        "median",
+        "max",
+        "label",
+        "upper_bound",
+        "quiet_cores",
+        "flag_cores",
+        "rounds_over",
+        "rounds_unjudged",
+        "estimated"
+      ],
+      "additionalProperties": false
+    },
     "MachineState": {
       "type": "object",
       "description": "The state of the machine during the run.",
@@ -1123,6 +1393,16 @@
         "undecided_launches": {
           "type": "integer",
           "minimum": 0
+        },
+        "load": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MachineLoad"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -2018,6 +2298,100 @@
         "name",
         "values",
         "disturbed_rounds"
+      ],
+      "additionalProperties": false
+    },
+    "TeamSummary": {
+      "type": "object",
+      "description": "The thread team of one side, as the launches of the measured rounds saw it.",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "launches": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "threads": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "busy_threads": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "cpus": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "pinned_threads": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "one_per_cpu": {
+          "type": "boolean"
+        },
+        "run_queue_wait_s": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "cpus_set": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^\\d+(-\\d+)?(,\\d+(-\\d+)?)*$"
+        },
+        "asked_threads": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "variables": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "variables_source": {
+          "enum": [
+            "process",
+            "image",
+            "settings",
+            "none"
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "launches",
+        "threads",
+        "busy_threads",
+        "cpus",
+        "pinned_threads",
+        "one_per_cpu",
+        "run_queue_wait_s",
+        "cpus_set",
+        "asked_threads",
+        "variables",
+        "variables_source"
       ],
       "additionalProperties": false
     },

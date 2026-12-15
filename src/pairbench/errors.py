@@ -149,6 +149,11 @@ CODES: Final[Mapping[str, Code]] = _table(
     ),
     Code("E_SIDE_CHANGED", EXIT_LAUNCH, "a side's identity changed during the run"),
     Code("E_GPU_NOT_RELEASED", EXIT_LAUNCH, "GPU memory did not return to its level in time"),
+    Code(
+        "E_BESIDE_FAILED",
+        EXIT_LAUNCH,
+        "the generated load of a level of beside.levels could not start",
+    ),
     # analysis
     Code("E_TOO_FEW_ROUNDS", EXIT_ANALYSIS, "fewer rounds are planned than can give a verdict"),
     Code("E_CASES_DIFFER", EXIT_ANALYSIS, "the sides produce different sets of primary cases"),
@@ -195,6 +200,11 @@ CODES: Final[Mapping[str, Code]] = _table(
         "E_POOL_OUTPUTS",
         EXIT_ANALYSIS,
         "the output check, its rule, tolerances or source, differs between captures",
+    ),
+    Code(
+        "E_POOL_BESIDE",
+        EXIT_ANALYSIS,
+        "the captures ran beside different levels of generated load",
     ),
     # fill
     Code("E_FIGURE_MISSING", EXIT_FIGURE_MISSING, "a document names a figure that is absent"),

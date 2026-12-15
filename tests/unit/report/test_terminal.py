@@ -46,9 +46,17 @@ EMPTY = {
     "sensitivity": {"rounds_set_aside": [], "ratio": None, "outcome": None, "agrees": None},
 }
 
+# The line under the title of the example's table: the noise floor its twins measured.
+EXAMPLE_TWIN_LINE = (
+    "Noise floor from the twins: new 1.1% (spread 2.0%), old 0.7% (spread 2.0%), the largest "
+    "over the primary cases; a gap counts as a difference only when it is wider than the bar, "
+    "the floors of both sides added together."
+)
 # The terminal report of the example results document of the format.
-EXAMPLE_TERMINAL = """\
-new against old (baseline)
+EXAMPLE_TERMINAL = (
+    "new against old (baseline)\n"
+    + EXAMPLE_TWIN_LINE
+    + """
 
 case    new     old     change        noise  p        verdict
 matmul  1.92 s  2.41 s  1.25x faster  ±1.8%  0.0010*  FASTER
@@ -62,6 +70,7 @@ Machine state: quiet.
 Baseline: old.
 Positive control old~twice: ok.
 """
+)
 
 RESOURCE = {
     "case": "res/cores",

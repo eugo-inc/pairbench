@@ -27,6 +27,7 @@ from typing import Any, Final, TypeVar, cast
 
 from pairbench.errors import EXIT_ANALYSIS, Refusal
 from pairbench.model import (
+    BESIDE_IDLE,
     CASE_WALL,
     LAUNCH_COST_KINDS,
     NOTE_ALLOW_INCOMPLETE,
@@ -123,6 +124,7 @@ from pairbench.model import (
     workload_difference,
 )
 from pairbench.stats.floor import FloorStat, median, pair_rounds, usable_ratio
+from pairbench.stats.load import disturbed_note, machine_load, team_notes, team_summaries
 from pairbench.stats.outputs import OutputCheck, check_kept
 from pairbench.stats.rules import Graded, Grading, Grid, grade, is_significant
 from pairbench.stats.signtest import sign_test
@@ -424,6 +426,11 @@ def _output_check_words(capture: Capture) -> str:
     return f"{settings.rule} ({', '.join(p for p in (how, f'source {settings.source}') if p)})"
 
 
+def _beside_level(capture: Capture) -> str:
+    """The level of generated load a capture's rounds ran at; ``idle`` when it names none."""
+    return capture.header.beside or BESIDE_IDLE
+
+
 def _pool_refusals(
     captures: Sequence[Capture], allow_mixed_machines: bool, notes: list[Note]
 ) -> Iterator[Refusal]:
@@ -511,6 +518,14 @@ def _pool_refusals(
                 f"{_output_check_words(other)}",
                 captures=[first.capture_id, other.capture_id],
             )
+    levels = {_beside_level(c) for c in captures}
+    if len(levels) > 1:
+        yield _refuse(
+            "E_POOL_BESIDE",
+            "the captures ran beside different levels of generated load: "
+            f"{', '.join(sorted(levels))}",
+            levels=sorted(levels),
+        )
     machines = {_machine_key(c) for c in captures}
     if len(machines) > 1:
         if not allow_mixed_machines:
@@ -2121,6 +2136,12 @@ def analyze_captures(
     notes += _undecided_notes(given, kept)
     notes += _safe(first.driver_notes, ())
     notes += _safe(partial(pooled_driver_notes, given), ())
+    analyzed_rounds = _analyzed_rounds(given, kept)
+    load = _safe(partial(machine_load, given, analyzed_rounds), None)
+    teams = _safe(partial(team_summaries, given, analyzed_rounds), None)
+    notes += team_notes(teams, load)
+    notes += disturbed_note(grading.busy, comparisons)
+    machine_state = _machine_state(given, grading.busy, discard_sha256, kept)
     return Results(
         tool=Tool(),
         run=_run_info(given, kept),
@@ -2128,7 +2149,7 @@ def analyze_captures(
         provenance=_provenance(given),
         sides=_results_sides(given, roles),
         plan=_plan(given, kept),
-        machine_state=_machine_state(given, grading.busy, discard_sha256, kept),
+        machine_state=replace(machine_state, load=load),
         cases=first.cases,
         comparisons=comparisons,
         same_vs_same=tuple(
@@ -2160,6 +2181,7 @@ def analyze_captures(
         series=_series(pool, names),
         notes=(*_capture_notes(given), *notes),
         energy=_energy(given),
+        teams=teams,
     )
 
 

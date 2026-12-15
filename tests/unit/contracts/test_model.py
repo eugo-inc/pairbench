@@ -341,6 +341,7 @@ def test_the_fields_of_an_experiment_come_in_the_order_of_the_data_model() -> No
         "explain",
         "plots",
         "outputs",
+        "beside",
     ]
     new, old = _two()
     experiment = Experiment(

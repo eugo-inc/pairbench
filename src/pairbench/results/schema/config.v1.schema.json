@@ -403,6 +403,9 @@
         },
         "html": {
           "type": "boolean"
+        },
+        "include_thread_env": {
+          "type": "boolean"
         }
       }
     },
@@ -531,6 +534,35 @@
           "type": "number",
           "minimum": 0,
           "maximum": 1
+        }
+      }
+    },
+    "beside": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Generated load beside the sides, round-robin with a level without it.",
+      "properties": {
+        "levels": {
+          "description": "The levels: KIND:PERCENT, KIND cpu or cache, PERCENT of the CPUs from 1 to 400.",
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^(cpu|cache):[1-9][0-9]{0,2}$"
+              },
+              "uniqueItems": true
+            },
+            {
+              "type": "string",
+              "pattern": "^\\s*(cpu|cache):[1-9][0-9]{0,2}\\s*(,\\s*(cpu|cache):[1-9][0-9]{0,2}\\s*)*$"
+            }
+          ]
+        },
+        "buffer_mib": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4096
         }
       }
     }

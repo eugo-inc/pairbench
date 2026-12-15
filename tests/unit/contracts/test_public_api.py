@@ -768,6 +768,7 @@ def test_a_resolved_side_tells_the_command_it_runs_and_how_many_rounds_it_holds(
         "second",
         "tool_files",
         "wrap_server",
+        "watch",
     ]
     assert [f.name for f in dataclasses.fields(api.LaunchOutcome)] == [
         "rc",

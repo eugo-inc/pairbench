@@ -692,6 +692,7 @@ def launch_on_host(
     timeout_s: float | None = None,
     cpus: frozenset[int] | None = None,
     stop: Callable[[int], None] | None = None,
+    started: Callable[[int], None] | None = None,
 ) -> HostLaunch:
     """Run one or two processes, one after the other, inside one clock interval.
 
@@ -712,7 +713,8 @@ def launch_on_host(
     running process; it defaults to ``host.kill``. A container launch passes
     one that stops the container as well as the engine's command. A timeout
     that passes after the first of two runs, before the second starts, is
-    reported as a timeout.
+    reported as a timeout. ``started``, when given, is called with the id of each
+    process right after it starts (``api.LaunchWatch.process``); it only notes it.
     """
     if not 1 <= len(runs) <= 2:
         raise ValueError("a launch on the host holds one or two runs")
@@ -748,6 +750,8 @@ def launch_on_host(
                         rcs.append(NOT_STARTED_RC)
                         break
                     pids.append(current)
+                    if started is not None:
+                        started(current)
                     dog.watch(current)
                     rc, used = host.reap(current)
                     current = None
@@ -1115,15 +1119,18 @@ class HostResolved:
             ]
         timeout_s = self._settings.timeout_s
         cpus = self._cpus if self._cpus is not None else self._home
+        started = request.watch.process if request.watch is not None else None
         try:
             try:
-                result = launch_on_host(runs, host=self._host, timeout_s=timeout_s, cpus=cpus)
+                result = launch_on_host(
+                    runs, host=self._host, timeout_s=timeout_s, cpus=cpus, started=started
+                )
             except PinningFailed:
                 if self._cpus is not None:
                     raise
                 # The CPUs the tool had cannot be given back: run where the tool runs.
                 self._home = None
-                result = launch_on_host(runs, host=self._host, timeout_s=timeout_s)
+                result = launch_on_host(runs, host=self._host, timeout_s=timeout_s, started=started)
         except PinningFailed as exc:
             raise Refusal(
                 "E_PIN_UNSUPPORTED",

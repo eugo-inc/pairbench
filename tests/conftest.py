@@ -667,6 +667,77 @@ def _results_with_every_key() -> dict[str, Any]:
         "gates": [{"name": "quiet", "mode": "warn", "status": "fail"}],
         "degraded": [{"name": "census", "status": "unavailable", "message": "a made-up reason"}],
         "discard_sha256": _SHA_A,
+        "load": {
+            "cpus": 16,
+            "rounds": 16,
+            "median": 2.5,
+            "max": 4.0,
+            "label": "loaded",
+            "upper_bound": False,
+            "quiet_cores": 1.0,
+            "flag_cores": 2.0,
+            "rounds_over": 9,
+            "rounds_unjudged": 0,
+            "estimated": False,
+        },
+    }
+    doc["teams"] = [
+        {
+            "name": "new",
+            "launches": 32,
+            "threads": 17,
+            "busy_threads": 16,
+            "cpus": 16,
+            "pinned_threads": 16,
+            "one_per_cpu": True,
+            "run_queue_wait_s": 0.5,
+            "cpus_set": None,
+            "asked_threads": 16,
+            "variables": {"OMP_NUM_THREADS": "<hidden>"},
+            "variables_source": "process",
+        }
+    ]
+    idle_cell = {
+        "level": "idle",
+        "ratio": 0.8,
+        "outcome": "better",
+        "reason": None,
+        "change": None,
+    }
+    loaded_cell = {
+        "level": "cpu:25",
+        "ratio": 1.2,
+        "outcome": "worse",
+        "reason": None,
+        "change": "flipped",
+    }
+    doc["beside"] = {
+        "levels": [
+            {
+                "level": "idle",
+                "processes": 0,
+                "rounds": 16,
+                "load": None,
+                "results": "results.json",
+            },
+            {
+                "level": "cpu:25",
+                "processes": 4,
+                "rounds": 16,
+                "load": None,
+                "results": "beside/cpu-25/results.json",
+            },
+        ],
+        "buffer_mib": 64,
+        "rows": [
+            {
+                "subject": "new",
+                "baseline": "old",
+                "case": "matmul",
+                "cells": [idle_cell, loaded_cell],
+            }
+        ],
+        "flipped": 1,
     }
     doc["sides"][0]["image_ref"] = "registry.example/org/app:2.0"
     doc["env_pad"] = {"varied": True, "min": 0, "max": 4096}

@@ -418,6 +418,11 @@ EndStatus = Literal["complete", "failed", "interrupted"]
 PullPolicy = Literal["missing", "never", "always"]
 Engine = Literal["auto", "docker", "podman"]
 Outcome = Literal["better", "worse", "higher", "lower", "tie", "unresolved", "no_verdict"]
+# How busy other work kept the machine, where the thread team of a side was read from, and
+# how a comparison's direction under generated load stands to its direction without it.
+LoadLabel = Literal["quiet", "loaded", "unknown"]
+TeamEnvSource = Literal["process", "image", "settings", "none"]
+BesideChange = Literal["flipped", "kept", "lost", "appeared", "none"]
 Reason = Literal[
     "inside_noise",
     "not_significant",
@@ -875,6 +880,11 @@ FIGURE_NAMES: Final[tuple[str, ...]] = (
 # The figures of a run that measured the cost of a launch.
 FIGURE_LAUNCH_COST_MEDIAN: Final = "launch_cost.median"
 FIGURE_LAUNCH_COST_SPREAD: Final = "launch_cost.spread"
+# The figures of results that record the load beside the run.
+FIGURE_LOAD_LABEL: Final = "load.label"
+FIGURE_LOAD_CPUS: Final = "load.cpus"
+FIGURE_LOAD_MEDIAN: Final = "load.median"
+FIGURE_LOAD_MAX: Final = "load.max"
 
 # Note codes for the stamps the analysis and the runner put on their output.
 NOTE_UNBALANCED: Final = "unbalanced"
@@ -938,6 +948,83 @@ NOTE_CHARTS_FAILED: Final = "charts_failed"
 NOTE_ROUND_CHARTS_LEFT_OUT: Final = "round_charts_left_out"
 NOTE_CHART_WITHOUT_DATA: Final = "chart_without_data"
 NOTE_PAGE_FAILED: Final = "report_page_failed"
+# The load beside a run: more than half of the rounds disturbed, a side's thread team as
+# wide as the CPUs it may use, such a team pinned one thread to each CPU while other work
+# ran, and a direction under generated load opposite to the one without it.
+NOTE_MOST_ROUNDS_DISTURBED: Final = "most_rounds_disturbed"
+NOTE_TEAM_FULL_WIDTH: Final = "team_full_width"
+NOTE_TEAM_PINNED_UNDER_LOAD: Final = "team_pinned_under_load"
+NOTE_BESIDE_SIGN_FLIPPED: Final = "beside_sign_flipped"
+NOTE_BESIDE_LEVEL_SHORT: Final = "beside_level_short"
+
+# The thread-shaping variables a side's team is recorded by: every variable of OpenMP
+# and of its runtimes, which size a team, bind and place it and set how it waits, and the
+# size of the teams of OpenBLAS and of oneMKL. Only these are read, and the results show
+# a value only when it is made of numbers, CPU lists and the words of
+# ``THREAD_VALUE_WORDS``.
+THREAD_VARIABLE_PREFIXES: Final[tuple[str, ...]] = ("OMP_", "KMP_", "GOMP_")
+THREAD_VARIABLES: Final[tuple[str, ...]] = ("OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS")
+# The thread-shaping variables whose value is the size of a team.
+THREAD_COUNT_NAMES: Final[tuple[str, ...]] = (
+    "OMP_NUM_THREADS",
+    "OPENBLAS_NUM_THREADS",
+    "MKL_NUM_THREADS",
+)
+# The words a shown value of a thread-shaping variable may hold. Any other word hides it.
+THREAD_VALUE_WORDS: Final[frozenset[str]] = frozenset(
+    {
+        "true",
+        "false",
+        "close",
+        "spread",
+        "master",
+        "primary",
+        "threads",
+        "cores",
+        "sockets",
+        "ll_caches",
+        "numa_domains",
+        "active",
+        "passive",
+        "infinite",
+        "granularity",
+        "fine",
+        "core",
+        "thread",
+        "tile",
+        "socket",
+        "compact",
+        "scatter",
+        "balanced",
+        "none",
+        "disabled",
+        "verbose",
+        "noverbose",
+        "warnings",
+        "nowarnings",
+        "respect",
+        "norespect",
+        "explicit",
+        "logical",
+        "physical",
+        "proclist",
+        "c",
+        "t",
+        "s",
+        "n",
+    }
+)
+# What a hidden value of a thread-shaping variable shows.
+THREAD_VALUE_HIDDEN: Final = "<hidden>"
+
+# Generated load beside the sides: the kinds of level, the largest share of the CPUs a
+# level may ask for, in percent, and the name of the level without generated load.
+BESIDE_KINDS: Final[tuple[str, ...]] = ("cpu", "cache")
+BESIDE_MAX_PERCENT: Final = 400
+BESIDE_IDLE: Final = "idle"
+BESIDE_LEVEL_PATTERN: Final = r"^(cpu|cache):[1-9][0-9]{0,2}$"
+# The folder of a run that holds the capture and the results of each level with load.
+DIR_BESIDE: Final = "beside"
 
 _T = TypeVar("_T")
 _D = TypeVar("_D")
@@ -3225,10 +3312,17 @@ class EnergySettings(_Model):
 
 @dataclass(frozen=True)
 class ReportSettings(_Model):
-    """What a results document may show, and whether a run writes the report page."""
+    """What a results document may show, and whether a run writes the report page.
+
+    ``include_thread_env`` shows the values of the thread-shaping variables of each
+    side's team, each one only when it is made of numbers, CPU lists and the words of
+    ``THREAD_VALUE_WORDS``; off, the results name the variables that were set and show
+    none of their values.
+    """
 
     include_image_refs: bool = False
     html: bool = True
+    include_thread_env: bool = False
 
 
 @dataclass(frozen=True)
@@ -3349,6 +3443,119 @@ class OutputSettings(_Model):
         return self.rule != "off"
 
 
+def beside_level_size(level: str) -> tuple[str, int]:
+    """Split a level of generated load, such as ``cpu:25``, into its kind and its percent.
+
+    The level must match ``BESIDE_LEVEL_PATTERN`` and ask for at most
+    ``BESIDE_MAX_PERCENT``; anything else raises ``ValueError``.
+    """
+    if not isinstance(level, str) or re.fullmatch(BESIDE_LEVEL_PATTERN, level) is None:
+        raise ValueError(
+            f"a level of beside.levels is KIND:PERCENT, KIND one of {', '.join(BESIDE_KINDS)} "
+            f"and PERCENT a whole number from 1 to {BESIDE_MAX_PERCENT}: {level!r}"
+        )
+    kind, _, percent = level.partition(":")
+    if int(percent) > BESIDE_MAX_PERCENT:
+        raise ValueError(
+            f"a level of beside.levels asks for at most {BESIDE_MAX_PERCENT} percent of the "
+            f"CPUs: {level!r}"
+        )
+    return kind, int(percent)
+
+
+def beside_processes(level: str, cpus: int) -> int:
+    """The number of processes a level of generated load starts on a machine of ``cpus`` CPUs.
+
+    It is the level's percent of the CPUs, rounded to the nearest whole number, and at
+    least one: ``cpu:25`` on 16 CPUs is 4 processes, ``cpu:100`` on 20 CPUs is 20.
+    """
+    _kind, percent = beside_level_size(level)
+    return max(1, (percent * max(1, cpus) + 50) // 100)
+
+
+def beside_folder(level: str) -> str:
+    """The name of the folder that holds a level's capture and results: ``cpu:25`` is ``cpu-25``."""
+    return level.replace(":", "-")
+
+
+# A shown value of a thread-shaping variable: numbers, CPU lists, OpenMP place lists and
+# affinity settings. Each word of letters in it must be one of ``THREAD_VALUE_WORDS``.
+_THREAD_VALUE = re.compile(r"[A-Za-z0-9_,{}:.=+\[\]!() -]{1,128}")
+_THREAD_WORD = re.compile(r"[A-Za-z_]+")
+
+
+def shown_thread_value(value: str) -> str:
+    """The value of a thread-shaping variable as the results show it.
+
+    It is shown as it is when it is made of digits, CPU lists and place lists, and
+    words of ``THREAD_VALUE_WORDS`` (``16``, ``close``, ``{0}:8:2``,
+    ``granularity=fine,compact,1,0``); any other value shows ``THREAD_VALUE_HIDDEN``,
+    so no path, name or other text of the environment reaches the results.
+    """
+    if _THREAD_VALUE.fullmatch(value) is None:
+        return THREAD_VALUE_HIDDEN
+    words = _THREAD_WORD.findall(value)
+    if any(word.lower() not in THREAD_VALUE_WORDS for word in words):
+        return THREAD_VALUE_HIDDEN
+    return value
+
+
+def is_thread_variable(name: str) -> bool:
+    """Whether a variable shapes a thread team: one of ``THREAD_VARIABLES``, or a name that
+    starts with one of ``THREAD_VARIABLE_PREFIXES``."""
+    return name in THREAD_VARIABLES or name.startswith(THREAD_VARIABLE_PREFIXES)
+
+
+def thread_env(env: Mapping[str, str]) -> dict[str, str]:
+    """The thread-shaping variables of ``env`` (``is_thread_variable``), sorted by name,
+    with their values."""
+    return {name: env[name] for name in sorted(env) if is_thread_variable(name)}
+
+
+def shown_thread_env(env: Mapping[str, str], *, values: bool = True) -> dict[str, str]:
+    """The thread-shaping variables of ``env``, sorted by name, as the results show them:
+    each value shown by ``shown_thread_value``, or, without ``values``, as
+    ``THREAD_VALUE_HIDDEN``; every other variable is left out."""
+    return {
+        name: shown_thread_value(value) if values else THREAD_VALUE_HIDDEN
+        for name, value in thread_env(env).items()
+    }
+
+
+@dataclass(frozen=True)
+class BesideSettings(_Model):
+    """Generated load beside the sides, at chosen levels, round-robin with a level without it.
+
+    ``levels`` names each level as ``KIND:PERCENT``: ``cpu`` starts that share of the
+    machine's CPUs as processes that always run (``cpu:25`` on 16 CPUs is 4 of them),
+    and ``cache`` as many processes that each sweep a buffer of their own of
+    ``buffer_mib`` MiB, one write per cache line, so they load the caches and the
+    memory as well as the CPUs. Empty, the default, is a run without generated load.
+    Each round runs the lineup once without load and once at each level, in an
+    order that turns from round to round; each level has a capture and results of
+    its own.
+    """
+
+    LIMITS: ClassVar[Mapping[str, Mapping[str, Any]]] = {
+        "buffer_mib": {"minimum": 1, "maximum": 4096}
+    }
+
+    levels: tuple[str, ...] = ()
+    buffer_mib: int = 64
+
+    def __post_init__(self) -> None:
+        super().__post_init__()
+        for level in self.levels:
+            beside_level_size(level)
+        if len(set(self.levels)) != len(self.levels):
+            raise ValueError("beside.levels names a level twice")
+
+    @property
+    def on(self) -> bool:
+        """Whether the run has levels with generated load."""
+        return bool(self.levels)
+
+
 @dataclass(frozen=True)
 class LoadSettings(_Model):
     """The serving load: the levels, what a level counts, and the length of each.
@@ -3413,6 +3620,7 @@ class Experiment(_Coerced):
     explain: ExplainSettings = field(default_factory=ExplainSettings)
     plots: PlotSettings = field(default_factory=PlotSettings)
     outputs: OutputSettings = field(default_factory=OutputSettings)
+    beside: BesideSettings = field(default_factory=BesideSettings)
 
     def __post_init__(self) -> None:
         super().__post_init__()
@@ -3443,6 +3651,12 @@ class Experiment(_Coerced):
         for alone in (KIND_SERVE, KIND_FILE):
             if alone in kinds and len(kinds) > 1:
                 raise Refusal("E_USAGE", f"{alone} sides cannot be mixed with other kinds of side")
+        if self.beside.on and KIND_FILE in kinds:
+            raise Refusal(
+                "E_USAGE",
+                "beside.levels runs generated load beside launches, and result files are not "
+                "launched",
+            )
         if isinstance(self.run.same_vs_same, tuple):
             unknown = sorted(set(self.run.same_vs_same) - set(names))
             if unknown:
@@ -3668,6 +3882,21 @@ def _c_ints(value: Any, key: str) -> tuple[int, ...]:
         isinstance(v, int) and not isinstance(v, bool) and v >= 1 for v in items
     ):
         raise _config_error(f"{key} must be a list of whole numbers of at least 1")
+    return tuple(items)
+
+
+def _c_beside_levels(value: Any, key: str) -> tuple[str, ...]:
+    """Read levels of generated load: a list of texts, or one text such as ``cpu:25,cache:50``."""
+    items: Any = value
+    if isinstance(value, str):
+        items = [part.strip() for part in value.split(",")]
+    if not isinstance(items, list | tuple) or not all(isinstance(v, str) for v in items):
+        raise _config_error(f'{key} must be a list of levels such as "cpu:25"')
+    for item in items:
+        try:
+            beside_level_size(item)
+        except ValueError as exc:
+            raise _config_error(f"{key}: {exc}") from None
     return tuple(items)
 
 
@@ -4058,6 +4287,7 @@ def _read_config(data: Mapping[str, Any]) -> Experiment:
         ReportSettings,
         include_image_refs=report_t.take("include_image_refs", _c_bool, False),
         html=report_t.take("html", _c_bool, True),
+        include_thread_env=report_t.take("include_thread_env", _c_bool, False),
     )
     report_t.done()
 
@@ -4120,6 +4350,16 @@ def _read_config(data: Mapping[str, Any]) -> Experiment:
         ),
     )
     outputs_t.done()
+
+    beside_t = top.table("beside")
+    beside = _settings(
+        BesideSettings,
+        levels=beside_t.take("levels", _c_beside_levels, ()),
+        buffer_mib=beside_t.take(
+            "buffer_mib", _c_limited(_c_int, BesideSettings, "buffer_mib"), 64
+        ),
+    )
+    beside_t.done()
     top.done()
 
     return Experiment(
@@ -4139,6 +4379,7 @@ def _read_config(data: Mapping[str, Any]) -> Experiment:
         explain=explain,
         plots=plots,
         outputs=outputs,
+        beside=beside,
     )
 
 
@@ -4297,7 +4538,13 @@ def _experiment_to_config(exp: Experiment, *, redact: bool) -> dict[str, Any]:
             "interval_s": exp.energy.interval_s,
             "min_samples": exp.energy.min_samples,
         },
-        "report": {"include_image_refs": exp.report.include_image_refs, "html": exp.report.html},
+        "report": {
+            "include_image_refs": exp.report.include_image_refs,
+            "html": exp.report.html,
+            # Recorded only when on, so a run that does not show the values keeps its
+            # config hash.
+            **({"include_thread_env": True} if exp.report.include_thread_env else {}),
+        },
         "controls": _drop_unset(
             {
                 "positive": exp.controls.positive,
@@ -4340,6 +4587,18 @@ def _experiment_to_config(exp: Experiment, *, redact: bool) -> dict[str, Any]:
                 )
             }
             if exp.outputs.on
+            else {}
+        ),
+        # Recorded only when a level is set, so a run without generated load keeps its
+        # config hash.
+        **(
+            {
+                "beside": {
+                    "levels": list(exp.beside.levels),
+                    "buffer_mib": exp.beside.buffer_mib,
+                }
+            }
+            if exp.beside.on
             else {}
         ),
     }
@@ -4418,6 +4677,7 @@ CONFIG_KEYS: Final[tuple[str, ...]] = (
     "energy.min_samples",
     "report.include_image_refs",
     "report.html",
+    "report.include_thread_env",
     "controls.positive",
     "controls.positive_tolerance",
     "controls.positive_via",
@@ -4436,6 +4696,8 @@ CONFIG_KEYS: Final[tuple[str, ...]] = (
     "outputs.abs_tol",
     "outputs.positions",
     "outputs.min_share",
+    "beside.levels",
+    "beside.buffer_mib",
 )
 
 # The config keys whose value is a table of keys the user chooses. A dotted
@@ -4481,6 +4743,7 @@ FLAG_KEYS: Final[Mapping[str, str]] = {
     "--fail-on": "rule.fail_on",
     "--explain": "explain.mode",
     "--plots": "plots.mode",
+    "--beside": "beside.levels",
     "--out": "run.out",
     "--print-plan": "run.print_plan",
     "--json": "run.json",
@@ -14141,12 +14404,19 @@ class Header(_Model):
     """The first record of a capture.
 
     ``config`` is the resolved config with credential-like values redacted.
+    ``beside`` is the level of generated load the capture's rounds ran at, ``idle``
+    for the rounds without it, in a run with ``beside.levels``; ``None``, and its key
+    absent, in a run without generated load.
     ``schema`` is the schema id. A header of version 1 reads as one of version 2;
     a record that names another id, a later version's included, is refused.
     """
 
     RECORD: ClassVar[str | None] = "header"
-    OPTIONAL: ClassVar[frozenset[str] | None] = frozenset()
+    OPTIONAL: ClassVar[frozenset[str] | None] = frozenset({"beside"})
+    LEFT_OUT_WHEN_NONE: ClassVar[frozenset[str]] = frozenset({"beside"})
+    LIMITS: ClassVar[Mapping[str, Mapping[str, Any]]] = {
+        "beside": {"pattern": f"^({BESIDE_IDLE}|(cpu|cache):[1-9][0-9]{{0,2}})$"}
+    }
 
     capture_id: str
     tool_version: str = TOOL_VERSION
@@ -14155,6 +14425,7 @@ class Header(_Model):
     config: Mapping[str, Any] = field(default_factory=dict)
     seeds: Mapping[str, Any] = field(default_factory=dict)
     schema: Literal["pairbench/capture/v2"] = SCHEMA_CAPTURE
+    beside: str | None = None
 
     @classmethod
     def from_json(cls, data: Mapping[str, Any]) -> Self:
@@ -14212,12 +14483,18 @@ class MachineRecord(_Model):
     sampler threads to, outside the pinned set, so that the tool shares no
     CPU with a launch. It is ``None`` when the tool did not move: no CPU set
     was pinned, the platform does not allow it, or no CPU is left outside
-    the set.
+    the set. ``cpu_count`` is the number of CPUs of the machine the busy-core
+    witness counts over; ``None``, and its key absent, in a capture of a release
+    before it was recorded.
     """
 
     RECORD: ClassVar[str | None] = "machine"
-    OPTIONAL: ClassVar[frozenset[str] | None] = frozenset({"tool_cpus"})
-    LIMITS: ClassVar[Mapping[str, Mapping[str, Any]]] = {"tool_cpus": {"pattern": CPU_LIST_PATTERN}}
+    OPTIONAL: ClassVar[frozenset[str] | None] = frozenset({"tool_cpus", "cpu_count"})
+    LEFT_OUT_WHEN_NONE: ClassVar[frozenset[str]] = frozenset({"cpu_count"})
+    LIMITS: ClassVar[Mapping[str, Mapping[str, Any]]] = {
+        "tool_cpus": {"pattern": CPU_LIST_PATTERN},
+        "cpu_count": {"minimum": 1},
+    }
 
     os: str
     arch: str
@@ -14228,6 +14505,7 @@ class MachineRecord(_Model):
     ci: bool = False
     node_type: str | None = None
     tool_cpus: str | None = None
+    cpu_count: int | None = None
 
     def summary(self) -> MachineSummary:
         """Return the machine facts a results document may show."""
@@ -15720,16 +15998,73 @@ class Degraded(_Model):
 
 
 @dataclass(frozen=True)
+class MachineLoad(_Model):
+    """How busy other work kept the machine during the measured rounds, beside the verdicts.
+
+    It is read from the busy-core witness of every launch of the rounds analyzed:
+    a round's figure is the most busy cores of other work that any of its launches
+    saw. ``median`` and ``max`` are taken over those figures, in cores, out of the
+    ``cpus`` of the machine; a round whose every witness failed gives no figure, and
+    ``rounds`` counts the rounds that gave one. ``upper_bound`` is true when some
+    figure counts a launch's own load in (a side that reports no CPU time of its own,
+    unpinned), so the figures can only be too high. ``label`` is ``quiet`` when the
+    median is at or under ``quiet_cores``, the quiet check's threshold; ``loaded``
+    when it is above it and no figure is an upper bound; ``unknown`` otherwise.
+    ``rounds_over`` counts the rounds a launch of which saw more than ``flag_cores``,
+    the threshold of a disturbed round, without its own load in; ``rounds_unjudged``
+    the rounds none of whose launches gave a count without its own load in, so they
+    cannot be judged against that threshold. ``estimated`` is true
+    when some figure is an image side's count with its own load left out, estimated
+    from the processor time of its container: such a figure is no upper bound, and is
+    a little high, as the last read of that time comes before the container ends; it
+    decides no disturbed round. ``generated`` is the
+    median of the cores the generated load used during a launch, for the results of
+    a level of ``beside.levels``, and ``None`` otherwise: other work does not count it.
+    """
+
+    OPTIONAL: ClassVar[frozenset[str] | None] = frozenset({"generated"})
+    LEFT_OUT_WHEN_NONE: ClassVar[frozenset[str]] = frozenset({"generated"})
+    LIMITS: ClassVar[Mapping[str, Mapping[str, Any]]] = {
+        "cpus": {"minimum": 1},
+        "rounds": {"minimum": 0},
+        "median": {"minimum": 0},
+        "max": {"minimum": 0},
+        "quiet_cores": {"minimum": 0},
+        "flag_cores": {"minimum": 0},
+        "rounds_over": {"minimum": 0},
+        "rounds_unjudged": {"minimum": 0},
+        "generated": {"minimum": 0},
+    }
+
+    cpus: int
+    rounds: int
+    median: float | None
+    max: float | None
+    label: LoadLabel
+    upper_bound: bool
+    quiet_cores: float
+    flag_cores: float
+    rounds_over: int
+    rounds_unjudged: int
+    estimated: bool
+    generated: float | None = None
+
+
+@dataclass(frozen=True)
 class MachineState(_Model):
     """The state of the machine during the run.
 
     ``undecided_launches`` counts the launches the busy-core witness could
     not judge, because the side reports no CPU time of its own and the count
     with its own load in was above the threshold. Such launches keep their
-    round.
+    round. ``load`` says how busy other work kept the machine, with numbers;
+    ``None``, and its key absent, for captures that do not record the CPU count.
     """
 
-    OPTIONAL: ClassVar[frozenset[str] | None] = frozenset({"discard_sha256", "undecided_launches"})
+    OPTIONAL: ClassVar[frozenset[str] | None] = frozenset(
+        {"discard_sha256", "undecided_launches", "load"}
+    )
+    LEFT_OUT_WHEN_NONE: ClassVar[frozenset[str]] = frozenset({"load"})
     LIMITS: ClassVar[Mapping[str, Mapping[str, Any]]] = {"undecided_launches": {"minimum": 0}}
 
     status: MachineStatus
@@ -15737,6 +16072,144 @@ class MachineState(_Model):
     degraded: tuple[Degraded, ...] = ()
     discard_sha256: str | None = None
     undecided_launches: int = 0
+    load: MachineLoad | None = None
+
+
+@dataclass(frozen=True)
+class TeamSummary(_Model):
+    """The thread team of one side, as the launches of the measured rounds saw it.
+
+    The side's launches and its twin's count together. Each launch's processes are sampled
+    while it runs, about once a second after a quicker start, so a team that lives between
+    two samples is not seen. ``launches`` counts the launches whose team was seen.
+    ``threads`` is the median, over those launches, of the most threads seen at once;
+    ``busy_threads`` the median of the most threads that ran, or were ready to run and
+    waited for a CPU, at least half of the time between two samples, ``None`` when no
+    launch gave two samples. ``cpus`` is the median count of the CPUs the threads may run
+    on, all of them together, and ``pinned_threads`` the median count of threads allowed
+    on a single CPU. ``one_per_cpu`` is true when, in most launches seen, at least two
+    threads were each allowed on one CPU only, no two on the same, which is how a team is
+    pinned one thread to each CPU. ``run_queue_wait_s`` is the median, over launches, of
+    the seconds the threads spent ready to run but waiting for a CPU, summed over the
+    threads: the kernel's count read at the last sample of each thread, so a lower bound;
+    ``None`` where the kernel gives no such count. ``cpus_set`` is the CPU set the launch
+    settings pin the side to, ``None`` when unpinned. ``asked_threads`` is the largest
+    team size the variables of ``THREAD_COUNT_NAMES`` ask for, a count and never a
+    variable's text, ``None`` when none asks for one. ``variables`` names the
+    thread-shaping variables that were set (``is_thread_variable``), each value shown only
+    under ``report.include_thread_env`` and only when it is made of numbers, CPU lists and
+    the words of ``THREAD_VALUE_WORDS``, else as ``THREAD_VALUE_HIDDEN``;
+    ``variables_source`` says where they were read: ``process``, from the first process of
+    a launch; ``image``, from what the side says its launch starts with, the image's own
+    variables and those of the launch settings, where the process could not be read;
+    ``settings``, from the launch settings alone; or ``none``.
+    """
+
+    OPTIONAL: ClassVar[frozenset[str] | None] = frozenset()
+    LIMITS: ClassVar[Mapping[str, Mapping[str, Any]]] = {
+        "launches": {"minimum": 0},
+        "threads": {"minimum": 0},
+        "busy_threads": {"minimum": 0},
+        "cpus": {"minimum": 0},
+        "pinned_threads": {"minimum": 0},
+        "run_queue_wait_s": {"minimum": 0},
+        "cpus_set": {"pattern": CPU_LIST_PATTERN},
+        "asked_threads": {"minimum": 1},
+    }
+
+    name: str
+    launches: int
+    threads: int | None
+    busy_threads: int | None
+    cpus: int | None
+    pinned_threads: int | None
+    one_per_cpu: bool
+    run_queue_wait_s: float | None
+    cpus_set: str | None
+    asked_threads: int | None
+    variables: Mapping[str, str]
+    variables_source: TeamEnvSource
+
+
+@dataclass(frozen=True)
+class BesideCell(_Model):
+    """One comparison at one level of generated load.
+
+    ``ratio`` and ``outcome`` are the comparison's at that level; ``reason`` its main
+    reason, ``None`` when it has none. ``change`` compares the outcome's direction
+    with the one without generated load: ``flipped`` when both have a direction and
+    they are opposite, ``kept`` when they are the same, ``lost`` when only the level
+    without load has one, ``appeared`` when only this level has one, ``none`` when
+    neither has; ``None`` for the level without load itself. A direction is a
+    FASTER, SLOWER, BETTER, WORSE, HIGHER or LOWER outcome.
+    """
+
+    OPTIONAL: ClassVar[frozenset[str] | None] = frozenset()
+
+    level: str
+    ratio: float | None
+    outcome: Outcome | None
+    reason: Reason | None
+    change: BesideChange | None
+
+
+@dataclass(frozen=True)
+class BesideRow(_Model):
+    """One primary case of one subject against one baseline, at every level, idle first."""
+
+    OPTIONAL: ClassVar[frozenset[str] | None] = frozenset()
+
+    subject: str
+    baseline: str
+    case: str
+    cells: tuple[BesideCell, ...]
+
+
+@dataclass(frozen=True)
+class BesideLevel(_Model):
+    """One level of a run with generated load.
+
+    ``level`` is ``idle`` or a level of ``beside.levels``; ``processes`` how many
+    processes the generated load ran, 0 at ``idle``; ``rounds`` the rounds its
+    results analyzed; ``load`` how busy other work and the generated load kept the
+    machine; ``results`` the level's results file, a name in the run folder.
+    """
+
+    OPTIONAL: ClassVar[frozenset[str] | None] = frozenset()
+    LIMITS: ClassVar[Mapping[str, Mapping[str, Any]]] = {
+        "processes": {"minimum": 0},
+        "rounds": {"minimum": 0},
+    }
+
+    level: str
+    processes: int
+    rounds: int
+    load: MachineLoad | None
+    results: str | None
+
+
+@dataclass(frozen=True)
+class BesideSummary(_Model):
+    """The comparisons of a run with generated load, each level beside the one without it.
+
+    Each level is analyzed on its own, with its own twins, its own floors and its own
+    correction over its primary cases, as a run of its own would be; the correction
+    does not span the levels. Only the level without generated load decides the
+    verdicts of ``comparisons`` and the exit code. ``rows`` holds every primary case
+    of every pair, and ``flipped`` counts the cells whose direction is opposite to
+    the one without load.
+    """
+
+    OPTIONAL: ClassVar[frozenset[str] | None] = frozenset()
+    LIMITS: ClassVar[Mapping[str, Mapping[str, Any]]] = {
+        "buffer_mib": {"minimum": 1},
+        "flipped": {"minimum": 0},
+    }
+
+    levels: tuple[BesideLevel, ...]
+    buffer_mib: int
+    rows: tuple[BesideRow, ...]
+    flipped: int
 
 
 @dataclass(frozen=True)
@@ -16340,7 +16813,10 @@ class Results(_Model):
     document, when no cost of a launch was measured. ``twin_checks`` holds
     one combined check per side that has a twin; a document written without
     it reads as holding none. ``matching`` is ``None``, and its key absent,
-    unless ``pairbench compare --matching`` read the captures.
+    unless ``pairbench compare --matching`` read the captures. ``teams`` holds the
+    thread team of each side whose launches were watched, and is ``None``, its key
+    absent, when no launch recorded one. ``beside`` holds the comparisons at every
+    level of a run with generated load, and is ``None``, its key absent, otherwise.
     """
 
     OPTIONAL: ClassVar[frozenset[str] | None] = frozenset(
@@ -16354,6 +16830,8 @@ class Results(_Model):
             "diagnostics",
             "twin_checks",
             "matching",
+            "teams",
+            "beside",
         }
     )
 
@@ -16381,6 +16859,8 @@ class Results(_Model):
     artifacts: Artifacts = field(default_factory=Artifacts)
     energy: EnergyInfo | None = None
     matching: MatchingInfo | None = None
+    teams: tuple[TeamSummary, ...] | None = None
+    beside: BesideSummary | None = None
     schema: Literal["pairbench/results/v2"] = SCHEMA_RESULTS
 
     @classmethod
@@ -16397,7 +16877,7 @@ class Results(_Model):
         document the cost carries no record type.
         """
         body = super().to_json()
-        for key in ("energy", "launch_cost", "matching"):
+        for key in ("energy", "launch_cost", "matching", "teams", "beside"):
             if body[key] is None:
                 del body[key]
         return {"schema": body.pop("schema"), **body}
@@ -16761,6 +17241,10 @@ class Diagnostics(_Model):
 
 
 __all__ = [
+    "BESIDE_IDLE",
+    "BESIDE_KINDS",
+    "BESIDE_LEVEL_PATTERN",
+    "BESIDE_MAX_PERCENT",
     "BETTER",
     "BUILTIN_DRIVERS",
     "BUILTIN_GATES",
@@ -16782,6 +17266,7 @@ __all__ = [
     "CPU_LIST_PATTERN",
     "DIAGNOSTICS_REASONS",
     "DIAGNOSTICS_STATUSES",
+    "DIR_BESIDE",
     "EMPTY_COMMAND",
     "ENV_PAD_MAX",
     "EXPLAIN_LAUNCHES_PER_SIDE",
@@ -16848,6 +17333,11 @@ __all__ = [
     "STACK_INSTRUMENTS",
     "STARTUP_PREFIX",
     "STRICT",
+    "THREAD_COUNT_NAMES",
+    "THREAD_VALUE_HIDDEN",
+    "THREAD_VALUE_WORDS",
+    "THREAD_VARIABLES",
+    "THREAD_VARIABLE_PREFIXES",
     "TIME_UNITS",
     "TOOL_NAME",
     "TOOL_VERSION",
@@ -16857,6 +17347,11 @@ __all__ = [
     "WITNESSES_BUSY_CORES",
     "WITNESSES_WITH_THRESHOLD",
     "Artifacts",
+    "BesideCell",
+    "BesideLevel",
+    "BesideRow",
+    "BesideSettings",
+    "BesideSummary",
     "Capture",
     "CaptureRef",
     "Case",
@@ -16904,6 +17399,7 @@ __all__ = [
     "LaunchSettings",
     "Lineup",
     "LoadSettings",
+    "MachineLoad",
     "MachineRecord",
     "MachineState",
     "MachineSummary",
@@ -16947,11 +17443,15 @@ __all__ = [
     "Side",
     "Source",
     "StackSummary",
+    "TeamSummary",
     "Tool",
     "TopFunction",
     "TopObject",
     "TwinCheck",
     "Witness",
+    "beside_folder",
+    "beside_level_size",
+    "beside_processes",
     "canonical_json",
     "case_folder_word",
     "case_has_suffix",
@@ -16994,6 +17494,7 @@ __all__ = [
     "hashed_output",
     "hidden_difference",
     "is_reserved_case",
+    "is_thread_variable",
     "kind_of_unit",
     "launch_cost_note",
     "launch_cost_side",
@@ -17031,8 +17532,11 @@ __all__ = [
     "second_write_changes",
     "set_aside",
     "sha256_hex",
+    "shown_thread_env",
+    "shown_thread_value",
     "side_setup",
     "starts_with_python",
+    "thread_env",
     "too_far_apart_words",
     "trapezoid",
     "undecided",

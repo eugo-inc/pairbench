@@ -21,10 +21,12 @@ from pairbench.errors import ESCAPED_CHARACTERS
 from pairbench.model import Diagnostics, Results
 from pairbench.report import (
     Row,
+    beside_table,
     diagnostics_file,
     footer,
     shareable_findings,
     shown_comparisons,
+    table_facts,
     tables,
 )
 
@@ -86,11 +88,20 @@ def terminal_text(results: Results, options: ReportOptions) -> str:
     lines: list[str] = []
     for table in tables(results, comparisons, verbose=options.verbose):
         lines.append(plain(f"{table.subject} against {table.baseline} (baseline)"))
+        lines.extend(plain(fact) for fact in table_facts(results, table.subject, table.baseline))
         lines.append("")
         lines.extend(grid(table.header, [_cells(row) for row in table.rows]))
         lines.append("")
     if not comparisons:
         lines.extend(["No comparison to show.", ""])
+    beside = beside_table(results)
+    if beside is not None:
+        lines.append("Beside generated load")
+        lines.append("")
+        lines.extend(grid(beside.header, beside.rows))
+        lines.append("")
+        lines.extend(plain(fact) for fact in beside.facts)
+        lines.append("")
     for refusal in results.refusals:
         lines.append(plain(f"Refused, {refusal.code} ({refusal.scope}): {refusal.message}"))
     if results.refusals:

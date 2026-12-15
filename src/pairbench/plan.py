@@ -310,11 +310,13 @@ def _entry_seconds(
 
 
 def _round_seconds(experiment: Experiment, times: Mapping[str, float]) -> float:
+    """The estimated time of one round: the lineup and the control, once at every level of
+    generated load and once without it."""
     total = sum(times[s.source] for s in experiment.lineup())
     control = experiment.control()
     if control is not None:
         total += CONTROL_RUNS * times[control.source]
-    return total
+    return total * (1 + len(experiment.beside.levels))
 
 
 def _warmup_seconds(experiment: Experiment, times: Mapping[str, float]) -> float:
@@ -678,6 +680,14 @@ def format_plan(
         f"launches: {plan.launches} ({rounds} rounds of "
         f"{len(plan.lineup) + (1 if plan.control else 0)}, and {warmups} warm-up launches)"
     )
+    levels = experiment.beside.levels
+    if levels:
+        header.append(
+            f"generated load: every round runs the lineup without it and at "
+            f"{', '.join(levels)}, in an order that turns from round to round; "
+            f"{rounds * (len(plan.lineup) + (1 if plan.control else 0)) * len(levels)} "
+            "more launches"
+        )
     if experiment.is_serving:
         header.append(f"server starts: {plan.launches} (every launch starts the server)")
         load_line = _serving_load_line(plan, experiment)

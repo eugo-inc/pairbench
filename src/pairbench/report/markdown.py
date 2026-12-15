@@ -31,6 +31,7 @@ from pairbench.report import (
     NONE_SHOWN,
     NOT_COMPUTED_WORDS,
     VIA_WORDS,
+    beside_table,
     case_label,
     cases_of,
     change_cell,
@@ -42,6 +43,7 @@ from pairbench.report import (
     rounds_list,
     shareable_findings,
     shown_comparisons,
+    table_facts,
     tables,
     verdict_cell,
 )
@@ -122,11 +124,25 @@ def _verdict_section(results: Results, options: ReportOptions) -> list[str]:
     lines: list[str] = []
     for each in tables(results, comparisons, verbose=options.verbose):
         lines.extend(["", f"## {md(each.subject)} against {md(each.baseline)} (baseline)", ""])
+        facts = table_facts(results, each.subject, each.baseline)
+        if facts:
+            lines.extend([*bullets(facts), ""])
         lines.extend(table(each.header, [r.cells() for r in each.rows]))
     if not comparisons:
         lines.extend(["", "No comparison to show."])
     lines.append("")
     lines.extend(bullets(footer(results, comparisons)))
+    return lines
+
+
+def _beside_section(results: Results) -> list[str]:
+    beside = beside_table(results)
+    if beside is None:
+        return []
+    lines = ["", "## Beside generated load", ""]
+    lines.extend(table(beside.header, beside.rows))
+    lines.append("")
+    lines.extend(bullets(beside.facts))
     return lines
 
 
@@ -393,6 +409,7 @@ def markdown_text(results: Results, options: ReportOptions) -> str:
     """Return the markdown report of a results document."""
     lines = [TITLE]
     lines.extend(_verdict_section(results, options))
+    lines.extend(_beside_section(results))
     lines.extend(_sides_section(results))
     lines.extend(_same_vs_same_section(results))
     lines.extend(_control_section(results))

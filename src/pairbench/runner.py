@@ -93,15 +93,19 @@ from pairbench.api import (
     uncombined_cases,
     work_factor_env,
 )
+from pairbench.beside import LoadGenerator
 from pairbench.capture.reader import JsonlReader
 from pairbench.capture.writer import CaptureWriter
 from pairbench.errors import EXIT_SIDE, Refusal, lone_surrogate, surrogate_place
 from pairbench.gates.discard import witness_notes
-from pairbench.gates.platform import all_selected, format_cpu_list, parse_cpu_list
+from pairbench.gates.platform import Root, all_selected, format_cpu_list, parse_cpu_list
+from pairbench.gates.team import TeamSampler
 from pairbench.model import (
+    BESIDE_IDLE,
     BUILTIN_GATES,
     CASE_KEY_BYTES,
     DIR_ARTIFACTS,
+    DIR_BESIDE,
     DIR_PROFILES,
     DIR_RUNS,
     EMPTY_COMMAND,
@@ -114,6 +118,7 @@ from pairbench.model import (
     KIND_PYTHON,
     KIND_SERVE,
     KIND_VENV,
+    NOTE_BESIDE_LEVEL_SHORT,
     NOTE_CONTROL_CANNOT_REPEAT,
     NOTE_CONTROL_CASE_MISSING,
     NOTE_DECLARED_IDENTICAL,
@@ -132,6 +137,7 @@ from pairbench.model import (
     REDACTED,
     SEED_DRIVER,
     SEED_ENV_PAD,
+    WITNESS_BUSY_CORES,
     WORKLOAD_PLACEHOLDER,
     Capture,
     Case,
@@ -158,6 +164,7 @@ from pairbench.model import (
     RoundWitness,
     Side,
     Witness,
+    beside_folder,
     case_has_suffix,
     case_matches,
     case_unsuffixed,
@@ -174,6 +181,7 @@ from pairbench.model import (
 )
 from pairbench.plan import build_plan
 from pairbench.sides.base import OpenFolder, make_owner_only, open_private, working_folder_sha256
+from pairbench.stats.load import BESIDE_CORES_KEY, ESTIMATE_KEY, TEAM_KEY
 from pairbench.stats.outputs import launch_outputs
 
 # The kinds of side whose launches share the machine's folders, so ``launch.fresh_dirs``
@@ -279,6 +287,7 @@ class _Notes:
 
     def __init__(self) -> None:
         self._writer: CaptureWriter | None = None
+        self._route: Callable[[], CaptureWriter | None] | None = None
         self._unprinted: list[Note] = []
         self._unwritten: list[Note] = []
         self._holding = 0
@@ -300,9 +309,17 @@ class _Notes:
         self._given.add(marker)
         self(code, message)
 
-    def attach(self, writer: CaptureWriter) -> None:
-        """Write the notes given so far, and every later one, into this capture."""
+    def attach(
+        self, writer: CaptureWriter, route: Callable[[], CaptureWriter | None] | None = None
+    ) -> None:
+        """Write the notes given so far, and every later one, into this capture.
+
+        ``route``, when given, names the capture each later note goes into when it is
+        written: with generated load beside the sides, the capture of the level that
+        runs, so a note of a launch at a level stays with that level's rounds.
+        """
         self._writer = writer
+        self._route = route
         self.flush()
 
     def flush(self) -> None:
@@ -312,7 +329,7 @@ class _Notes:
         for note in self._unprinted:
             print(note_line(note.code, note.message), file=sys.stderr)
         self._unprinted.clear()
-        writer = self._writer
+        writer = self._writer if self._route is None else (self._route() or self._writer)
         if writer is not None and writer.open:
             for note in self._unwritten:
                 writer.write(note)
@@ -779,6 +796,47 @@ def _energy_samples(reading: EnergyReading, *, control: bool) -> list[Sample]:
     return dataclasses.replace(reading, windows=kept).samples()
 
 
+# The kinds of side whose processes run on the host and inherit the tool's environment.
+HOST_KINDS = (KIND_CMD, KIND_PYTHON, KIND_VENV, KIND_CONDA)
+# Whether the kernel gives the counts the thread-team sampler reads.
+TEAM_PLATFORM = sys.platform.startswith("linux")
+
+
+def own_load_left_out(witness: Witness, team: Mapping[str, Any], seconds: float) -> float | None:
+    """The busy cores of other work with a container's own load left out, or ``None``.
+
+    Where the busy-core witness counts a launch's own load in, because its side reports
+    no CPU time of its own, the processor time the team sampler read from the
+    container's control group gives an estimate: the witness's count less that time
+    over the launch. The group's last read is at most ``gates.team.CPU_TICK_S`` old,
+    so the estimate is a little high. It is kept beside the witness for the load the
+    reports print, and decides nothing.
+    """
+    used = team.get("cpu_s")
+    if (
+        WITNESS_BUSY_CORES not in witness.includes_launch
+        or witness.busy_cores is None
+        or not isinstance(used, int | float)
+        or seconds <= 0
+    ):
+        return None
+    return round(max(0.0, witness.busy_cores - float(used) / seconds), 4)
+
+
+def less_generated(witness: Witness, cores: float) -> Witness:
+    """The witness with the cores the generated load used left out of the busy cores of
+    other work: the load a run starts beside its sides is not the load of others."""
+
+    def less(value: float | None) -> float | None:
+        return None if value is None else round(max(0.0, value - cores), 4)
+
+    return dataclasses.replace(
+        witness,
+        busy_cores=less(witness.busy_cores),
+        busy_cores_cache=less(witness.busy_cores_cache),
+    )
+
+
 class _Run:
     """The state of one run while it runs."""
 
@@ -818,6 +876,13 @@ class _Run:
         # The run folder, held open from when it is made until the run ends; the
         # owner-only pass after each launch starts from it.
         self.held: OpenFolder | None = None
+        # With generated load beside the sides: the capture of each level, the level
+        # whose launches are written now, the witnesses of each level's rounds, and the
+        # generated load that runs now.
+        self.writers: dict[str, CaptureWriter] = {}
+        self.level: str = BESIDE_IDLE
+        self.level_witnesses: dict[str, list[RoundWitness]] = {}
+        self.generator: LoadGenerator | None = None
 
     def entry(self, name: str) -> Side:
         """The resolved side ``name`` as the capture records it, with its working folder."""
@@ -827,8 +892,17 @@ class _Run:
     # -- records ----------------------------------------------------------
 
     def write(self, record: Any) -> None:
-        assert self.writer is not None
-        self.writer.write(record)
+        """Write a record. With generated load beside the sides, a launch and its
+        observations go into the capture of the level that runs now, and every other
+        record into the capture of every level."""
+        if self.writers and not isinstance(record, Launch | Observation):
+            for each in self.writers.values():
+                if each.open:
+                    each.write(record)
+            return
+        writer: CaptureWriter | None = self.writers.get(self.level, self.writer)
+        assert writer is not None
+        writer.write(record)
 
     def next_seq(self) -> int:
         self.seq += 1
@@ -926,6 +1000,7 @@ class _Run:
         extra = {**pad, **(work_factor_env() if control and not repeat else {})}
         fresh = settings.fresh_dirs if entry.kind in FRESH_DIR_KINDS else ()
         extra_second = dict(extra)
+        team: TeamSampler | None = None
         try:
             if fresh:
                 extra = {**extra, **_fresh_env(artifacts, fresh, 1)}
@@ -960,6 +1035,7 @@ class _Run:
                     second_run = PreparedRun(
                         argv=prepared[1].argv or None, env={**prepared[1].env, **extra_second}
                     )
+            team = self.team_sampler(entry, phase, settings, env)
             request = LaunchRequest(
                 run_id=self.run_id,
                 seq=seq,
@@ -972,8 +1048,10 @@ class _Run:
                 env=env,
                 load=load,
                 second=second_run,
+                watch=team,
             )
 
+            generated = self.generated_cpu()
             sampler = (
                 None
                 if file_side
@@ -981,7 +1059,10 @@ class _Run:
             )
             power = None if file_side else self.start_power(settings.gpus)
         except BaseException:
-            # A step before the launch failed: its fresh folders go as they do after it.
+            # A step before the launch failed: its fresh folders go as they do after it,
+            # and the team's sampler stops.
+            if team is not None:
+                team.stop()
             if fresh:
                 with contextlib.suppress(Exception):
                     _remove_fresh(artifacts)
@@ -993,6 +1074,8 @@ class _Run:
                 end = time.monotonic()
         except BaseException:
             end = time.monotonic()
+            if team is not None:
+                team.stop()
             if sampler is not None:
                 with contextlib.suppress(Exception):
                     sampler.stop(None)
@@ -1012,6 +1095,8 @@ class _Run:
                 if sampler is None
                 else sampler.stop(own_cpu, outcome.pid, outcome.second_pid)
             )
+            generated_cores = self.generated_cores(generated)
+            team_record = team.stop() if team is not None else None
             reading = self.stop_power(power, start, end, load, settings.gpus)
         finally:
             # The fresh folders go after the witness and the energy reading stop, so
@@ -1023,9 +1108,19 @@ class _Run:
             make_owner_only(artifacts, within=self.held)
         if reading is not None:
             witness = reading.witness(witness)
+        if generated_cores is not None:
+            witness = less_generated(witness, self.generated_counted(generated_cores, settings))
         if phase != "warmup":
             self.witness_notes(entry.name, round_, witness)
         timed_out = outcome.timed_out
+        witness_json = witness.to_json()
+        if team_record is not None:
+            witness_json[TEAM_KEY] = team_record
+            estimate = own_load_left_out(witness, team_record, end - start)
+            if estimate is not None:
+                witness_json[ESTIMATE_KEY] = estimate
+        if generated_cores is not None:
+            witness_json[BESIDE_CORES_KEY] = generated_cores
         record = Launch(
             seq=seq,
             phase="warmup" if phase == "warmup" else "round",
@@ -1034,7 +1129,7 @@ class _Run:
             name=entry.name,
             rc=outcome.rc,
             timing=dict(outcome.timing),
-            witness=witness.to_json(),
+            witness=witness_json,
             energy=reading.to_json() if reading is not None else None,
             runs=2 if repeat else 1,
             env_pad=pad_length,
@@ -1132,6 +1227,62 @@ class _Run:
             witness=witness,
             notes=outcome.notes,
         )
+
+    def team_sampler(
+        self, entry: Side, phase: LaunchPhase, settings: LaunchSettings, env: Mapping[str, str]
+    ) -> TeamSampler | None:
+        """The sampler of a measured launch's thread team, or ``None``.
+
+        It watches the launches of the rounds of every kind of side but result files
+        and serving sides, on a platform whose kernel gives the counts it reads.
+        """
+        if phase != "round" or entry.kind in (KIND_FILE, KIND_SERVE) or not TEAM_PLATFORM:
+            return None
+        given: dict[str, str] = {}
+        if entry.kind in HOST_KINDS:
+            given.update(self.environ)
+        given.update(
+            {name: self.environ[name] for name in settings.env_pass if name in self.environ}
+        )
+        given.update(settings.env)
+        given.update(env)
+        return TeamSampler(root=Root(), settings_env=given, cpus_set=settings.cpus)
+
+    def generated_cpu(self) -> tuple[float, float] | None:
+        """The clock and the processor time of the generated load that runs now, or ``None``."""
+        generator = self.generator
+        if generator is None:
+            return None
+        used = generator.cpu_seconds()
+        return None if used is None else (time.monotonic(), used)
+
+    def generated_cores(self, before: tuple[float, float] | None) -> float | None:
+        """The cores the generated load used since ``before``, or ``None`` when none runs
+        or its time cannot be read."""
+        after = self.generated_cpu()
+        if before is None or after is None or after[0] <= before[0]:
+            return None
+        return round(max(0.0, after[1] - before[1]) / (after[0] - before[0]), 4)
+
+    def generated_counted(self, cores: float, settings: LaunchSettings) -> float:
+        """The share of the generated load's cores that the busy-core witness counted.
+
+        Unpinned, or with every CPU pinned, the witness counts the whole machine, so all
+        of them. In a pinned run it counts the CPUs outside the pinned set only, and the
+        generated load, which is not pinned, is taken to spread evenly over the machine:
+        the share of its cores that ran outside the set is the share of the CPUs there.
+        """
+        if not settings.cpus:
+            return cores
+        total = (self.machine.cpu_count if self.machine is not None else None) or 0
+        try:
+            pinned = len(parse_cpu_list(settings.cpus))
+        except ValueError:
+            return cores
+        outside = total - pinned
+        if total <= 0 or outside <= 0:
+            return cores
+        return cores * outside / total
 
     def driver_for(self, entry: Side) -> Driver:
         """The driver that reads a launch: a file side's own format when it names one."""
@@ -1514,7 +1665,9 @@ def _machine(run: _Run) -> MachineRecord:
         )
     if engine is None:
         engine = record.engine
-    return dataclasses.replace(record, cpu=cpu, tool_cpus=tool.cpus, engine=engine)
+    return dataclasses.replace(
+        record, cpu=cpu, tool_cpus=tool.cpus, engine=engine, cpu_count=os.cpu_count()
+    )
 
 
 def _gates(run: _Run, phase: str) -> None:
@@ -1794,36 +1947,9 @@ def _rounds(run: _Run, plan: Plan, control: Side | None) -> None:
     for round_, rows in by_round.items():
         # The notes of the round's launches, given once the round is complete.
         held: list[tuple[Side, LaunchNote]] = []
-        for row in rows:
-            entry = entries[row.name]
-            if stopped and entry.role == "control":
-                continue
-            with run.notes.hold():
-                try:
-                    measured = run.measure(entry, "round", round_, row.pos)
-                except _ControlStopped as refused:
-                    run.notes(
-                        NOTE_CONTROL_CANNOT_REPEAT,
-                        f"the positive control stops: its launch in round {round_} failed "
-                        f"because {experiment.baseline!r} cannot run two commands in one start "
-                        f"({refused.reason}); the measured rounds go on without it",
-                    )
-                    stopped = True
-                    continue
-                discovering = not run.discovered
-                new = run.record_cases(measured.samples, measured.default, discovering=discovering)
-                if discovering:
-                    first_round += new
-                    if entry.role in ("subject", "baseline"):
-                        primaries[entry.name] = run.primary_of(
-                            measured.driver_samples, measured.default
-                        )
-                elif new:
-                    run.write(CasesRecord(cases=tuple(new)))
-                run.write_measured(measured)
-            held += [(entry, note) for note in measured.notes]
-            run.round_witnesses.append(
-                RoundWitness(round=round_, name=entry.name, witness=measured.witness)
+        for level in level_order(experiment.beside.levels, round_):
+            stopped = _level_rows(
+                run, level, round_, rows, entries, held, stopped, first_round, primaries
             )
         if not run.discovered:
             run.write(CasesRecord(cases=tuple(first_round)))
@@ -1831,6 +1957,106 @@ def _rounds(run: _Run, plan: Plan, control: Side | None) -> None:
             _cases_known(run, primaries)
         _launch_notes(run, held)
         run.rounds_completed = round_
+
+
+def level_order(levels: Sequence[str], round_: int) -> list[str]:
+    """The order the levels of generated load run in, in one round: the level without it
+    and each level of ``levels``, turned by one place each round, and reversed in every
+    second cycle of as many rounds as there are levels, so each level runs in each place,
+    and before and after each other level, equally often. Without levels, the level
+    without generated load alone."""
+    if not levels:
+        return [BESIDE_IDLE]
+    base = [BESIDE_IDLE, *levels]
+    turn = (round_ - 1) % len(base)
+    order = base[turn:] + base[:turn]
+    return order[::-1] if (round_ - 1) // len(base) % 2 else order
+
+
+def _level_rows(
+    run: _Run,
+    level: str,
+    round_: int,
+    rows: Sequence[PlanRow],
+    entries: Mapping[str, Side],
+    held: list[tuple[Side, LaunchNote]],
+    stopped: bool,
+    first_round: list[Case],
+    primaries: dict[str, frozenset[str]],
+) -> bool:
+    """Run one round's launches at one level, with its generated load running beside
+    them; return whether the positive control has stopped."""
+    experiment = run.experiment
+    run.level = level
+    generator: LoadGenerator | None = None
+    if level != BESIDE_IDLE:
+        cpus = (run.machine.cpu_count if run.machine is not None else None) or os.cpu_count() or 1
+        generator = LoadGenerator(level, cpus, experiment.beside.buffer_mib)
+    try:
+        if generator is not None:
+            generator.start()
+            run.generator = generator
+        stopped = _rows(run, round_, rows, entries, held, stopped, first_round, primaries)
+        if generator is not None and generator.alive() < generator.count:
+            run.notes.once(
+                NOTE_BESIDE_LEVEL_SHORT,
+                f"the generated load {level} lost {generator.count - generator.alive()} of its "
+                f"{generator.count} processes during round {round_}: the level ran with less "
+                "load than it asks for",
+                key=level,
+            )
+    finally:
+        run.generator = None
+        if generator is not None:
+            generator.stop()
+        run.level = BESIDE_IDLE
+    return stopped
+
+
+def _rows(
+    run: _Run,
+    round_: int,
+    rows: Sequence[PlanRow],
+    entries: Mapping[str, Side],
+    held: list[tuple[Side, LaunchNote]],
+    stopped: bool,
+    first_round: list[Case],
+    primaries: dict[str, frozenset[str]],
+) -> bool:
+    """Run one round's launches at the level that runs now; return whether the positive
+    control has stopped."""
+    experiment = run.experiment
+    for row in rows:
+        entry = entries[row.name]
+        if stopped and entry.role == "control":
+            continue
+        with run.notes.hold():
+            try:
+                measured = run.measure(entry, "round", round_, row.pos)
+            except _ControlStopped as refused:
+                run.notes(
+                    NOTE_CONTROL_CANNOT_REPEAT,
+                    f"the positive control stops: its launch in round {round_} failed "
+                    f"because {experiment.baseline!r} cannot run two commands in one start "
+                    f"({refused.reason}); the measured rounds go on without it",
+                )
+                stopped = True
+                continue
+            discovering = not run.discovered
+            new = run.record_cases(measured.samples, measured.default, discovering=discovering)
+            if discovering:
+                first_round += new
+                if entry.role in ("subject", "baseline"):
+                    primaries[entry.name] = run.primary_of(
+                        measured.driver_samples, measured.default
+                    )
+            elif new:
+                run.write(CasesRecord(cases=tuple(new)))
+            run.write_measured(measured)
+        held += [(entry, note) for note in measured.notes]
+        witnesses = run.level_witnesses.get(run.level, run.round_witnesses)
+        witnesses.append(RoundWitness(round=round_, name=entry.name, witness=measured.witness))
+    return stopped
 
 
 def _launch_notes(run: _Run, held: Sequence[tuple[Side, LaunchNote]]) -> None:
@@ -1967,10 +2193,11 @@ def _stamps(
         )
 
 
-def _discard_sha256(run: _Run) -> str | None:
+def _discard_sha256(run: _Run, witnesses: Sequence[RoundWitness] | None = None) -> str | None:
     try:
         return run.services.checks.set_aside(
-            run.experiment.gates.discard, run.round_witnesses
+            run.experiment.gates.discard,
+            run.round_witnesses if witnesses is None else witnesses,
         ).sha256
     except Exception:
         return None
@@ -1981,6 +2208,16 @@ def _end(run: _Run, status: EndStatus) -> End | None:
     if writer is None or not writer.open:
         return None
     run.notes.flush()
+    for level, other in run.writers.items():
+        if other is writer or not other.open:
+            continue
+        with contextlib.suppress(Exception):
+            other.end(
+                status,
+                run.rounds_completed,
+                discard_sha256=_discard_sha256(run, run.level_witnesses.get(level, [])),
+                finished_at=_utc_now(),
+            )
     return writer.end(
         status,
         run.rounds_completed,
@@ -2061,6 +2298,7 @@ def _carry_out(run: _Run, *, file_sides: bool) -> Capture:
         _make_run_folder(run_dir)
         run.held = OpenFolder(run_dir)
         run.writer = CaptureWriter(run_dir / FILE_CAPTURE)
+        _open_levels(run)
     except KeyboardInterrupt:
         _let_go(run)
         raise Refusal("E_INTERRUPTED", "the run was interrupted") from None
@@ -2083,6 +2321,10 @@ def _carry_out(run: _Run, *, file_sides: bool) -> Capture:
             Refusal("E_INTERNAL", f"the run stopped on an unexpected error: {exc}"), run_dir
         ) from exc
     finally:
+        for other in run.writers.values():
+            if other is not run.writer:
+                with contextlib.suppress(Exception):
+                    other.close()
         if run.writer is not None:
             run.writer.close()
         if run.locks is not None:
@@ -2183,25 +2425,50 @@ def _let_go(run: _Run) -> None:
             run.held.close()
 
 
+def _open_levels(run: _Run) -> None:
+    """With generated load beside the sides, open the capture of each level: the run's own
+    capture holds the level without it, and ``beside/LEVEL/capture.jsonl`` each other."""
+    levels = run.experiment.beside.levels
+    if not levels:
+        return
+    assert run.writer is not None
+    run.writers = {BESIDE_IDLE: run.writer}
+    run.level_witnesses = {BESIDE_IDLE: run.round_witnesses}
+    for level in levels:
+        folder = run.run_dir / DIR_BESIDE / beside_folder(level)
+        folder.mkdir(parents=True, exist_ok=True)
+        run.writers[level] = CaptureWriter(folder / FILE_CAPTURE)
+        run.level_witnesses[level] = []
+
+
 def _open(run: _Run) -> None:
     experiment = run.experiment
     assert run.writer is not None and run.machine is not None
-    run.write(
-        Header(
-            capture_id=run.run_id,
-            started_at=_utc_now(),
-            argv=recorded_command_line(),
-            config=experiment.to_json(),
-            seeds={
-                SEED_DRIVER: DEFAULT_SEED,
-                **({SEED_ENV_PAD: DEFAULT_SEED} if experiment.run.vary_env_size else {}),
-            },
-        )
+    header = Header(
+        capture_id=run.run_id,
+        started_at=_utc_now(),
+        argv=recorded_command_line(),
+        config=experiment.to_json(),
+        seeds={
+            SEED_DRIVER: DEFAULT_SEED,
+            **({SEED_ENV_PAD: DEFAULT_SEED} if experiment.run.vary_env_size else {}),
+        },
     )
+    if run.writers:
+        for level, writer in run.writers.items():
+            # Each level's capture has an id of its own, so its rounds are never taken for
+            # those of another level.
+            own = run.run_id if level == BESIDE_IDLE else f"{run.run_id}-{beside_folder(level)}"
+            writer.write(dataclasses.replace(header, capture_id=own, beside=level))
+    else:
+        run.write(header)
     run.write(run.machine)
     for entry in _recorded_sides(run):
         run.write(entry)
-    run.notes.attach(run.writer)
+    if run.writers:
+        run.notes.attach(run.writer, lambda: run.writers.get(run.level, run.writer))
+    else:
+        run.notes.attach(run.writer)
 
 
 # ---------------------------------------------------------------------------

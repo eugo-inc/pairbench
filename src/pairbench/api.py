@@ -749,6 +749,27 @@ class PreparedRun:
     env: Mapping[str, str] = field(default_factory=dict)
 
 
+class LaunchWatch(Protocol):
+    """Where a launch runs, told to the run while the launch runs, so it can watch the
+    launch's thread team (``gates.team``).
+
+    A side calls ``process`` with the id of each process it starts on this machine,
+    right after it starts, and ``container_id_file`` with the file it asks the
+    container engine to write the container's id to, before it starts the container.
+    A side whose launch's own environment the run may not be able to read, as a
+    container's, calls ``environment`` with the variables the launch starts with: an
+    image's own and those the side adds.
+    Both only note what they are given and return at once; neither raises. A side that
+    calls neither still runs: its team is then not watched.
+    """
+
+    def process(self, pid: int) -> None: ...
+
+    def container_id_file(self, path: Path) -> None: ...
+
+    def environment(self, env: Mapping[str, str]) -> None: ...
+
+
 @dataclass(frozen=True)
 class LaunchRequest:
     """One launch asked of a resolved side.
@@ -802,6 +823,10 @@ class LaunchRequest:
     of an image side: the side hands it the whole command line its container
     would run for ``argv`` (the entrypoint and the command) and runs what
     comes back, its first word as the entrypoint.
+
+    ``watch`` is set for a measured launch on a platform where the run can watch
+    the launch's thread team: the side tells it where the launch runs
+    (``LaunchWatch``). ``None`` asks nothing of the side.
     """
 
     run_id: str
@@ -817,6 +842,7 @@ class LaunchRequest:
     second: PreparedRun | None = None
     tool_files: tuple[Path, ...] = ()
     wrap_server: Callable[[Sequence[str]], InstrumentedCommand] | None = None
+    watch: LaunchWatch | None = None
 
 
 @dataclass(frozen=True)

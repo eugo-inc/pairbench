@@ -207,8 +207,8 @@ def test_the_config_keys_of_the_controls_the_explain_step_and_the_charts() -> No
     assert len(CONTROL_EXPLAIN_AND_CHART_KEYS) == 16
     for key in CONTROL_EXPLAIN_AND_CHART_KEYS:
         assert key in model.CONFIG_KEYS, key
-    assert len(model.CONFIG_KEYS) == 115
-    assert len(set(model.CONFIG_KEYS)) == 115
+    assert len(model.CONFIG_KEYS) == 118
+    assert len(set(model.CONFIG_KEYS)) == 118
 
 
 FLAG_KEYS = {
@@ -240,6 +240,7 @@ FLAG_KEYS = {
     "--fail-on": "rule.fail_on",
     "--explain": "explain.mode",
     "--plots": "plots.mode",
+    "--beside": "beside.levels",
     "--out": "run.out",
     "--print-plan": "run.print_plan",
     "--json": "run.json",

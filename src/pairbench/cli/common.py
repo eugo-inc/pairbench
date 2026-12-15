@@ -52,6 +52,7 @@ METAVARS: Final[dict[str, str]] = {
     "--lock": "PATH",
     "--lock-timeout": "DURATION",
     "--rule": "NAME",
+    "--beside": "LIST",
     "--out": "DIR",
 }
 

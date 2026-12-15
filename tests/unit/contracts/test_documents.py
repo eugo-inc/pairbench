@@ -887,8 +887,12 @@ def test_a_results_document_with_every_key_validates_and_survives_a_round_trip(
     assert results.provenance.driver.tool_versions == ("0.0.0",)
     assert results.comparisons[0].sensitivity.not_computed == "too_few_rounds"
     assert results.notes[0].code == "floor_provisional"
+    assert results.machine_state.load is not None
+    assert results.machine_state.load.label == "loaded"
+    assert results.teams is not None and results.teams[0].one_per_cpu is True
+    assert results.beside is not None and results.beside.rows[0].cells[1].change == "flipped"
     written = results.to_json()
-    assert list(written) == [*RESULTS_KEYS, "energy"]
+    assert list(written) == [*RESULTS_KEYS, "energy", "teams", "beside"]
     assert written["energy"] == {
         "scope": "gpu",
         "excludes": ["cpu", "memory", "storage", "cooling", "power supply losses"],

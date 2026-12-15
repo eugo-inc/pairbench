@@ -26,8 +26,11 @@ from pairbench.cli.common import (
 )
 from pairbench.errors import EXIT_INTERRUPTED, Refusal, docs_line
 from pairbench.model import (
+    DIR_BESIDE,
+    FILE_CAPTURE,
     FILE_DIAGNOSTICS,
     FILE_REPORT,
+    NOTE_BESIDE_LEVEL_SHORT,
     NOTE_CHARTS_FAILED,
     NOTE_EXPLAIN_FAILED,
     NOTE_PAGE_FAILED,
@@ -35,6 +38,8 @@ from pairbench.model import (
     DiagnosticsState,
     Note,
     PlotsState,
+    beside_folder,
+    beside_processes,
 )
 
 if TYPE_CHECKING:
@@ -223,6 +228,49 @@ class _Finish:
             return None
 
 
+def beside_levels(experiment: Experiment, idle: Results, folder: Path) -> Results:
+    """With generated load beside the sides, analyze each level's capture on its own, write
+    its results into its folder, and return the results without load with every level
+    laid beside them (``stats.beside``). A level that cannot be analyzed is a loud note
+    and stays in the summary without results. Without levels, ``idle`` as it is."""
+    import pairbench
+    from pairbench.api import WriteResults, delegate
+    from pairbench.stats.beside import beside_summary, with_beside
+
+    levels = experiment.beside.levels
+    if not levels:
+        return idle
+    write_results: WriteResults = delegate("write_results")
+    found: list[tuple[str, Results | None]] = []
+    processes: dict[str, int] = {}
+    notes: list[Note] = []
+    for level in levels:
+        where = folder / DIR_BESIDE / beside_folder(level)
+        try:
+            (capture,) = pairbench.load_capture(where / FILE_CAPTURE)
+            cpus = capture.machine.cpu_count if capture.machine is not None else None
+            processes[level] = beside_processes(level, cpus or 1)
+            results = pairbench.analyze(capture, rule=experiment.rule.name)
+            results = results.finished(
+                diagnostics=DiagnosticsState(status="off"), plots=PlotsState(status="off")
+            )
+            found.append((level, write_results(results, where)))
+        except (Refusal, OSError, ValueError) as error:
+            note = Note(
+                code=NOTE_BESIDE_LEVEL_SHORT,
+                message=f"the rounds at the generated load {level} could not be analyzed "
+                f"({_failure(error)}); the summary shows no figure for it",
+            )
+            print_note(note.code, note.message)
+            notes.append(note.for_results())
+            found.append((level, None))
+    summary = beside_summary(
+        idle, found, processes=processes, buffer_mib=experiment.beside.buffer_mib
+    )
+    beside = with_beside(idle, summary)
+    return dataclasses.replace(beside, notes=(*beside.notes, *notes))
+
+
 def _write_refused(refusal: Refusal, folder: Path | None, experiment: Experiment) -> None:
     """Write the results a refusal carries once, as they are, and print them under ``--json``.
 
@@ -291,6 +339,7 @@ def run_to_end(experiment: Experiment) -> int:
         _write_refused(refusal, folder, experiment)
         raise
     code = fail_on_code(analyzed, experiment.rule.fail_on)
+    analyzed = beside_levels(experiment, analyzed, folder)
 
     first = write_results(analyzed.pending(), folder)
     emit(pairbench.render(first, "terminal"), out)
@@ -328,4 +377,4 @@ def run_to_end(experiment: Experiment) -> int:
     return code
 
 
-__all__ = ["add_arguments", "command", "run_out", "run_to_end"]
+__all__ = ["add_arguments", "beside_levels", "command", "run_out", "run_to_end"]
