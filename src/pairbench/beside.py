@@ -17,9 +17,16 @@ The processes never outlive the level that started them, nor pairbench:
 * each holds the reading end of a pipe whose writing end only pairbench holds, and
   exits when it reads the end of the pipe, which comes as soon as pairbench exits,
   also when it is killed with ``SIGKILL``;
-* each caps its own address space at the buffer and a margin (``RLIMIT_AS``), where
-  the platform has the limit, and a cache level whose buffers would take more than half
-  of the memory available is refused before it starts.
+* on Linux, each caps its own address space at the buffer and a margin
+  (``RLIMIT_AS``), and a cache level whose buffers would take more than half of the
+  memory the kernel says is available (``proc/meminfo``) is refused before it starts;
+  elsewhere neither is done.
+
+They run on the CPUs they are given, ``affinity``: in a run, those pairbench itself was
+allowed before it moved its own threads off a pinned set, so that they are not pinned,
+as other users' work is not, and share the pinned CPUs with the launches as such work
+can. The thread that starts them takes those CPUs while it starts them, and each
+process inherits them with every thread it starts.
 
 ``cpu_seconds`` reads the processor time the processes used so far, from the
 kernel's ``proc/PID/schedstat``, so the run can leave the generated load out of the
@@ -35,7 +42,7 @@ import signal
 import subprocess
 import sys
 import time
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence, Set
 from pathlib import Path
 from typing import IO, Final
 
@@ -114,14 +121,48 @@ def _cap_bytes(kind: str, buffer_bytes: int) -> int:
     return (buffer_bytes if kind == "cache" else 0) + ADDRESS_MARGIN_BYTES
 
 
+def allowed_cpus() -> frozenset[int] | None:
+    """The CPUs the calling thread may run on, or ``None`` where the platform cannot say."""
+    getter = getattr(os, "sched_getaffinity", None)
+    if getter is None:
+        return None
+    try:
+        return frozenset(getter(0))
+    except OSError:
+        return None
+
+
+@contextlib.contextmanager
+def _on_cpus(cpus: Set[int] | None) -> Iterator[None]:
+    """Let the calling thread run on ``cpus`` while the block runs, so that a process it
+    starts inherits them; then put it back. Where the platform cannot, or the set is
+    refused, nothing changes."""
+    getter = getattr(os, "sched_getaffinity", None)
+    setter = getattr(os, "sched_setaffinity", None)
+    before: frozenset[int] | None = None
+    if cpus and getter is not None and setter is not None:
+        with contextlib.suppress(OSError):
+            now = frozenset(getter(0))
+            if now != cpus:
+                setter(0, cpus)
+                before = now
+    try:
+        yield
+    finally:
+        if before is not None and setter is not None:
+            with contextlib.suppress(OSError):
+                setter(0, before)
+
+
 class LoadGenerator:
     """The processes of one level of generated load.
 
     ``level`` is a level of ``beside.levels``, ``cpus`` the CPU count of the
-    machine, ``buffer_mib`` each cache process's buffer. ``python`` is the
-    interpreter to start, the one that runs pairbench unless a test says another;
-    ``root`` the folder the kernel's files are read under, ``/`` unless a test says
-    another.
+    machine, ``buffer_mib`` each cache process's buffer. ``affinity`` is the CPUs
+    the processes run on, ``None`` for those of the thread that starts them.
+    ``python`` is the interpreter to start, the one that runs pairbench unless a test
+    says another; ``root`` the folder the kernel's files are read under, ``/`` unless
+    a test says another.
     """
 
     def __init__(
@@ -130,6 +171,7 @@ class LoadGenerator:
         cpus: int,
         buffer_mib: int,
         *,
+        affinity: Set[int] | None = None,
         python: str | None = None,
         root: Path | None = None,
         ready_timeout_s: float = READY_TIMEOUT_S,
@@ -138,6 +180,7 @@ class LoadGenerator:
         self.kind, _percent = beside_level_size(level)
         self.count = beside_processes(level, cpus)
         self._buffer = buffer_mib << 20
+        self.affinity = frozenset(affinity) if affinity else None
         self._python = python or sys.executable
         self._root = root or Path("/")
         self._ready_timeout_s = ready_timeout_s
@@ -195,16 +238,18 @@ class LoadGenerator:
 
     def _spawn(self, argv: Sequence[str]) -> None:
         # The first process leads a new group in the tool's session, and the others join
-        # it: a process may join a group of its own session only.
+        # it: a process may join a group of its own session only. It is born on the CPUs
+        # of ``affinity``, which the starting thread takes while it starts it.
         try:
-            child = subprocess.Popen(
-                list(argv),
-                stdin=subprocess.PIPE,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.DEVNULL,
-                close_fds=True,
-                process_group=0 if self._group is None else self._group,
-            )
+            with _on_cpus(self.affinity):
+                child = subprocess.Popen(
+                    list(argv),
+                    stdin=subprocess.PIPE,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.DEVNULL,
+                    close_fds=True,
+                    process_group=0 if self._group is None else self._group,
+                )
         except (OSError, subprocess.SubprocessError) as exc:
             why = exc.strerror if isinstance(exc, OSError) and exc.strerror else str(exc)
             raise Refusal(
@@ -290,4 +335,5 @@ __all__ = [
     "REAP_S",
     "SETTLE_S",
     "LoadGenerator",
+    "allowed_cpus",
 ]

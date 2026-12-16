@@ -93,7 +93,7 @@ from pairbench.api import (
     uncombined_cases,
     work_factor_env,
 )
-from pairbench.beside import LoadGenerator
+from pairbench.beside import LoadGenerator, allowed_cpus
 from pairbench.capture.reader import JsonlReader
 from pairbench.capture.writer import CaptureWriter
 from pairbench.errors import EXIT_SIDE, Refusal, lone_surrogate, surrogate_place
@@ -823,18 +823,63 @@ def own_load_left_out(witness: Witness, team: Mapping[str, Any], seconds: float)
     return round(max(0.0, witness.busy_cores - float(used) / seconds), 4)
 
 
-def less_generated(witness: Witness, cores: float) -> Witness:
-    """The witness with the cores the generated load used left out of the busy cores of
-    other work: the load a run starts beside its sides is not the load of others."""
+def less_generated(witness: Witness, cores: float, cache_cores: float) -> Witness:
+    """The witness with the generated load left out of the load of other work: ``cores``
+    out of the busy cores, ``cache_cores`` out of the busy cores on the CPUs sharing a
+    cache with the pinned set (``generated_left_out``). The load a run starts beside its
+    sides is not the load of others."""
 
-    def less(value: float | None) -> float | None:
-        return None if value is None else round(max(0.0, value - cores), 4)
+    def less(value: float | None, by: float) -> float | None:
+        return None if value is None else round(max(0.0, value - by), 4)
 
     return dataclasses.replace(
         witness,
-        busy_cores=less(witness.busy_cores),
-        busy_cores_cache=less(witness.busy_cores_cache),
+        busy_cores=less(witness.busy_cores, cores),
+        busy_cores_cache=less(witness.busy_cores_cache, cache_cores),
     )
+
+
+def generated_left_out(
+    cores: float,
+    *,
+    pinned: str | None,
+    allowed: frozenset[int],
+    domains: Sequence[str],
+) -> tuple[float, float]:
+    """The cores of the generated load to leave out of the busy cores of other work, and
+    out of the busy cores on the CPUs sharing a cache with the pinned set.
+
+    ``cores`` is what the generated load used over the launch, ``pinned`` the launch's
+    pinned set, ``allowed`` the CPUs the generated load may use, and ``domains`` the
+    last-level cache domains the machine record lists.
+
+    All of the cores come out of the busy cores of other work. Unpinned, the witness
+    counts the whole machine, so that is exact. Pinned, it counts the CPUs outside the
+    set only, and the generated load, which is not pinned, may also run on the set; the
+    kernel puts it mostly on the CPUs the launch leaves idle, outside the set, and what
+    ran on the set comes out all the same: the load of other work can then read low by
+    that much, never high.
+
+    Out of the cache witness, which counts the pinned CPUs and those sharing a last-level
+    cache with them, comes a share of the cores: the share of the CPUs of ``allowed``
+    that lie in those caches, as the generated load is taken to spread evenly over the
+    CPUs it may use. Where the domains are not known, the set stands for its caches.
+    """
+    if not pinned:
+        return cores, cores
+    try:
+        pinned_set = parse_cpu_list(pinned)
+        sharing = set(pinned_set)
+        for text in domains:
+            domain = parse_cpu_list(text)
+            if domain & pinned_set:
+                sharing |= domain
+    except ValueError:
+        return cores, cores
+    if not allowed:
+        return cores, cores
+    share = len(allowed & sharing) / len(allowed)
+    return cores, round(cores * share, 4)
 
 
 class _Run:
@@ -883,6 +928,9 @@ class _Run:
         self.level: str = BESIDE_IDLE
         self.level_witnesses: dict[str, list[RoundWitness]] = {}
         self.generator: LoadGenerator | None = None
+        # The CPUs the tool's thread had before it moved off the pinned sets, where the
+        # platform says: the generated load runs on them.
+        self.home_cpus: frozenset[int] | None = None
 
     def entry(self, name: str) -> Side:
         """The resolved side ``name`` as the capture records it, with its working folder."""
@@ -1109,7 +1157,7 @@ class _Run:
         if reading is not None:
             witness = reading.witness(witness)
         if generated_cores is not None:
-            witness = less_generated(witness, self.generated_counted(generated_cores, settings))
+            witness = less_generated(witness, *self.generated_left_out(generated_cores, settings))
         if phase != "warmup":
             self.witness_notes(entry.name, round_, witness)
         timed_out = outcome.timed_out
@@ -1264,25 +1312,18 @@ class _Run:
             return None
         return round(max(0.0, after[1] - before[1]) / (after[0] - before[0]), 4)
 
-    def generated_counted(self, cores: float, settings: LaunchSettings) -> float:
-        """The share of the generated load's cores that the busy-core witness counted.
-
-        Unpinned, or with every CPU pinned, the witness counts the whole machine, so all
-        of them. In a pinned run it counts the CPUs outside the pinned set only, and the
-        generated load, which is not pinned, is taken to spread evenly over the machine:
-        the share of its cores that ran outside the set is the share of the CPUs there.
-        """
-        if not settings.cpus:
-            return cores
-        total = (self.machine.cpu_count if self.machine is not None else None) or 0
-        try:
-            pinned = len(parse_cpu_list(settings.cpus))
-        except ValueError:
-            return cores
-        outside = total - pinned
-        if total <= 0 or outside <= 0:
-            return cores
-        return cores * outside / total
+    def generated_left_out(self, cores: float, settings: LaunchSettings) -> tuple[float, float]:
+        """The cores of the generated load to leave out of the busy cores of other work and
+        out of the cache witness of a launch with ``settings`` (``generated_left_out``):
+        the generated load may use the CPUs the tool had before it moved, or, where those
+        are not known, every CPU of the machine."""
+        machine = self.machine
+        allowed = self.home_cpus
+        if not allowed:
+            count = (machine.cpu_count if machine is not None else None) or 0
+            allowed = frozenset(range(count))
+        domains = machine.cpu.cache_domains if machine is not None else ()
+        return generated_left_out(cores, pinned=settings.cpus, allowed=allowed, domains=domains)
 
     def driver_for(self, entry: Side) -> Driver:
         """The driver that reads a launch: a file side's own format when it names one."""
@@ -1637,6 +1678,8 @@ def _machine(run: _Run) -> MachineRecord:
             "a launch may run on either type (pin one type with --cpus)",
         )
     pinned = [cpus for cpus in _pinned_sets(experiment) if cpus is not None]
+    # Where the tool ran before it moves: the generated load beside the sides runs there.
+    run.home_cpus = allowed_cpus()
     tool = checks.leave_pinned(",".join(pinned) if pinned else None)
     if tool.reason in ("none_left", "unsupported"):
         why = (
@@ -1991,7 +2034,7 @@ def _level_rows(
     generator: LoadGenerator | None = None
     if level != BESIDE_IDLE:
         cpus = (run.machine.cpu_count if run.machine is not None else None) or os.cpu_count() or 1
-        generator = LoadGenerator(level, cpus, experiment.beside.buffer_mib)
+        generator = LoadGenerator(level, cpus, experiment.beside.buffer_mib, affinity=run.home_cpus)
     try:
         if generator is not None:
             generator.start()

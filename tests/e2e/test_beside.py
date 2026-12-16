@@ -10,6 +10,7 @@ processes, and leaves no process of the generated load behind.
 
 from __future__ import annotations
 
+import os
 import shlex
 import sys
 from collections.abc import Callable
@@ -18,6 +19,7 @@ from typing import Any
 
 import pytest
 
+from pairbench.gates.platform import parse_cpu_list
 from pairbench.model import DIR_BESIDE, FILE_CAPTURE, FILE_RESULTS
 
 from .conftest import SEEDED_SIDE, read_json
@@ -110,3 +112,77 @@ def test_a_run_beside_generated_load_writes_each_level_and_leaves_nothing_runnin
     assert lines[title + 2].startswith("Noise floor from the twins: ")
     assert "Beside generated load" in lines
     assert any(line.startswith("Team of new: ") for line in lines)
+
+
+# A side that writes the CPUs each process of the generated load may use, then runs the seeded
+# side: the generated load runs while the launches of its level run.
+WATCHING_SIDE = """
+import os, sys
+from pathlib import Path
+out, word, rest = Path(sys.argv[1]), sys.argv[2].encode(), sys.argv[3:]
+for entry in Path("/proc").iterdir():
+    try:
+        mine = entry.name == str(os.getpid())
+        if entry.name.isdigit() and not mine and word in (entry / "cmdline").read_bytes():
+            for line in (entry / "status").read_text().splitlines():
+                if line.startswith("Cpus_allowed_list:"):
+                    with out.open("a") as seen:
+                        seen.write(line.split(":", 1)[1].strip() + "\\n")
+    except OSError:
+        pass
+os.execv(sys.executable, [sys.executable, *rest])
+"""
+
+
+def test_in_a_pinned_run_the_generated_load_may_use_the_pinned_cpus(
+    cli: Callable[..., Any], tmp_path: Path
+) -> None:
+    # The tool moves its own threads off the pinned CPU before the levels start; the
+    # generated load runs on the CPUs the tool had before, as other users' work would.
+    getter = getattr(os, "sched_getaffinity", None)
+    home = frozenset(getter(0)) if getter is not None else frozenset()
+    if len(home) < 2:
+        pytest.skip("a pinned run with CPUs left outside the set needs at least two CPUs")
+    pinned = max(home)
+    watcher = tmp_path / "watch.py"
+    watcher.write_text(WATCHING_SIDE, encoding="utf-8")
+    seen = tmp_path / "seen.txt"
+
+    def side(factor: float, name: str) -> str:
+        words = [sys.executable, str(watcher), str(seen), GENERATOR_WORD, str(SEEDED_SIDE)]
+        words += ["--factor", repr(factor), "--name", name, "--wait", "0.1"]
+        return " ".join(shlex.quote(word) for word in words)
+
+    result = cli(
+        "run",
+        "--side",
+        f"new=cmd:{side(2.0, 'new')}",
+        "--side",
+        f"old=cmd:{side(1.0, 'old')}",
+        "--baseline",
+        "old",
+        "--driver",
+        "lines",
+        "--vary-env-size",
+        "--gates",
+        "off",
+        "--rounds",
+        "8",
+        "--explain",
+        "off",
+        "--plots",
+        "off",
+        "--positive-control",
+        "off",
+        "--cpus",
+        str(pinned),
+        "--beside",
+        "cpu:1",
+        "--out",
+        str(tmp_path / "run"),
+    )
+
+    assert result.code == 0, result.err
+    assert _generators() == []
+    allowed = {parse_cpu_list(line) for line in seen.read_text().split()}
+    assert allowed == {home}

@@ -8,7 +8,9 @@ ends."""
 
 from __future__ import annotations
 
+import dataclasses
 import json
+import os
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any, ClassVar
@@ -16,8 +18,10 @@ from typing import Any, ClassVar
 import pytest
 
 from pairbench import runner
-from pairbench.api import LaunchRequest
+from pairbench.api import CpuFacts, LaunchRequest
 from pairbench.errors import Refusal
+from pairbench.gates.base import machine_checks
+from pairbench.gates.platform import format_cpu_list, parse_cpu_list
 from pairbench.model import (
     DIR_BESIDE,
     FILE_CAPTURE,
@@ -25,11 +29,18 @@ from pairbench.model import (
     Experiment,
     GateSettings,
     LaunchCostSettings,
+    LaunchSettings,
     RunSettings,
     Side,
     Witness,
 )
-from pairbench.runner import less_generated, level_order, own_load_left_out, run_experiment
+from pairbench.runner import (
+    generated_left_out,
+    less_generated,
+    level_order,
+    own_load_left_out,
+    run_experiment,
+)
 
 World = Any
 
@@ -45,8 +56,11 @@ class StandIn:
 
     made: ClassVar[list[StandIn]] = []
 
-    def __init__(self, level: str, cpus: int, buffer_mib: int, **_more: Any) -> None:
+    def __init__(self, level: str, cpus: int, buffer_mib: int, **more: Any) -> None:
         self.level, self.cpus, self.buffer_mib = level, cpus, buffer_mib
+        # The CPUs it is given to run on, and those of the thread that makes it.
+        self.affinity = more.get("affinity")
+        self.maker_cpus = _thread_cpus()
         self.count = 2
         self.started = 0
         self.stopped = 0
@@ -70,6 +84,11 @@ class StandIn:
 
     def stop(self) -> None:
         self.stopped += 1
+
+
+def _thread_cpus() -> frozenset[int] | None:
+    getter = getattr(os, "sched_getaffinity", None)
+    return None if getter is None else frozenset(getter(0))
 
 
 @pytest.fixture
@@ -124,10 +143,71 @@ def test_an_image_side_s_own_load_is_estimated_from_its_container_s_time() -> No
 
 def test_the_generated_load_is_left_out_of_the_busy_cores_of_other_work() -> None:
     seen = Witness(busy_cores=5.0, busy_cores_cache=1.0, includes_launch=("busy_cores",))
-    assert less_generated(seen, 4.25) == Witness(
+    assert less_generated(seen, 4.25, 0.5) == Witness(
+        busy_cores=0.75, busy_cores_cache=0.5, includes_launch=("busy_cores",)
+    )
+    assert less_generated(seen, 4.25, 4.25) == Witness(
         busy_cores=0.75, busy_cores_cache=0.0, includes_launch=("busy_cores",)
     )
-    assert less_generated(Witness(), 1.0) == Witness()
+    assert less_generated(Witness(), 1.0, 1.0) == Witness()
+
+
+@pytest.mark.parametrize(
+    ("pinned", "allowed", "domains", "left_out"),
+    [
+        # Unpinned, the witness counts the whole machine: every core comes out.
+        (None, "0-19", (), (4.0, 4.0)),
+        # Pinned, all of the cores come out of the busy cores of other work, whatever share
+        # of the machine lies outside the set; out of the cache witness, the share of the
+        # load's CPUs that share a cache with the set: 0-9 of 0-19, a half.
+        ("0-1", "0-19", ("0-9", "10-19"), (4.0, 2.0)),
+        # A domain that holds no pinned CPU is not the cache of the set.
+        ("10-11", "0-19", ("0-9", "10-15"), (4.0, 1.2)),
+        # The tool was started on 0-9 only: its load may use those, all in the set's cache.
+        ("0-1", "0-9", ("0-9",), (4.0, 4.0)),
+        # The domains are not known: the cache of the set is the set, 2 of the 20 CPUs.
+        ("0-1", "0-19", (), (4.0, 0.4)),
+    ],
+)
+def test_the_share_of_the_generated_load_left_out_of_each_witness(
+    pinned: str | None, allowed: str, domains: tuple[str, ...], left_out: tuple[float, float]
+) -> None:
+    got = generated_left_out(4.0, pinned=pinned, allowed=parse_cpu_list(allowed), domains=domains)
+    assert got == left_out
+
+
+def test_in_a_pinned_run_the_generated_load_runs_where_the_tool_ran_before_it_moved(
+    world: World, stand_in: type[StandIn], tmp_path: Path
+) -> None:
+    before = _thread_cpus()
+    if before is None or not hasattr(os, "sched_setaffinity"):
+        pytest.skip("this platform does not let a process choose its CPUs")
+    if len(before) < 2:
+        pytest.skip("moving the tool off a pinned CPU needs at least two CPUs")
+    pinned = max(before)
+    # The pinned CPU and its neighbor share a cache; the other CPUs the tool had do not.
+    neighbor = max(before - {pinned})
+    world.cpu_facts = CpuFacts(cache_domains=(format_cpu_list({neighbor, pinned}),))
+    world.moving = machine_checks()
+    world.witness = Witness(busy_cores=3.0, busy_cores_cache=3.0)
+    experiment = dataclasses.replace(_experiment("cpu:25"), launch=LaunchSettings(cpus=str(pinned)))
+    try:
+        run_experiment(experiment, out=tmp_path / "run", services=world.services())
+        assert _thread_cpus() == before
+    finally:
+        os.sched_setaffinity(0, before)
+    assert len(stand_in.made) == 6
+    # The tool had moved off the pinned CPU when the levels started; the load did not.
+    assert {m.maker_cpus for m in stand_in.made} == {before - {pinned}}
+    assert {m.affinity for m in stand_in.made} == {before}
+    # The stand-in uses one core a second: all of it comes out of the three cores of other
+    # work, and out of the cache witness the share of its CPUs in the pinned CPU's cache.
+    loaded = _records(tmp_path / "run" / DIR_BESIDE / "cpu-25" / FILE_CAPTURE)
+    rounds = [r["witness"] for r in loaded if r["t"] == "launch" and r["phase"] == "round"]
+    assert rounds
+    for witness in rounds:
+        assert witness["busy_cores"] == pytest.approx(2.0, abs=0.01)
+        assert witness["busy_cores_cache"] == pytest.approx(3.0 - 2 / len(before), abs=0.01)
 
 
 def test_each_level_has_a_capture_of_its_own_with_every_round(

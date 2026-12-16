@@ -24,6 +24,7 @@ import pytest
 from pairbench import beside
 from pairbench.beside import LoadGenerator
 from pairbench.errors import Refusal
+from pairbench.gates.platform import parse_cpu_list
 
 LINUX = sys.platform.startswith("linux")
 needs_linux = pytest.mark.skipif(not LINUX, reason="needs Linux: reads /proc to see the processes")
@@ -169,3 +170,47 @@ def test_a_cache_level_larger_than_half_the_available_memory_is_refused(tmp_path
         "MiB the machine has available: give it a smaller beside.buffer_mib or a smaller level"
     )
     assert generator.pids == ()
+
+
+def _allowed(pid: int, tid: str) -> frozenset[int]:
+    """The CPUs a thread may run on, from its ``Cpus_allowed_list``."""
+    with open(f"/proc/{pid}/task/{tid}/status", encoding="ascii") as status:
+        for line in status:
+            if line.startswith("Cpus_allowed_list:"):
+                return parse_cpu_list(line.partition(":")[2])
+    raise AssertionError(f"no Cpus_allowed_list for thread {tid} of {pid}")
+
+
+@needs_linux
+def test_the_processes_run_on_the_cpus_given_not_on_those_the_tool_moved_to() -> None:
+    # In a pinned run the tool moves its own threads off the pinned set before any level
+    # starts. The generated load is given the CPUs the tool had before it moved, as other
+    # users' unpinned work has them, and every thread of every process takes them.
+    home = frozenset(os.sched_getaffinity(0))
+    if len(home) < 2:
+        pytest.skip("moving the starting thread off a CPU needs at least two CPUs")
+    moved = home - {max(home)}
+    os.sched_setaffinity(0, moved)
+    generator = LoadGenerator("cpu:100", 2, 1, affinity=home)
+    try:
+        generator.start()
+        pids = generator.pids
+        assert len(pids) == 2
+        for pid in pids:
+            tids = os.listdir(f"/proc/{pid}/task")
+            # The main thread, and the thread that waits for the end of the pipe.
+            assert len(tids) == 2
+            assert {tid: _allowed(pid, tid) for tid in tids} == dict.fromkeys(tids, home)
+        # The thread that started them is back on the CPUs it was moved to.
+        assert frozenset(os.sched_getaffinity(0)) == moved
+    finally:
+        generator.stop()
+        os.sched_setaffinity(0, home)
+    assert _all_gone(pids)
+
+
+@needs_linux
+def test_without_cpus_given_the_processes_run_where_the_tool_runs() -> None:
+    with LoadGenerator("cpu:100", 1, 1) as generator:
+        pid = generator.pids[0]
+        assert _allowed(pid, str(pid)) == frozenset(os.sched_getaffinity(0))
