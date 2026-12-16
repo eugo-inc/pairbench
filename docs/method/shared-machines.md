@@ -153,6 +153,8 @@ The processes are the Python interpreter that runs pairbench, each running a sho
 
 Each level has a capture and results of its own, under `beside/LEVEL/` in the run folder, such as `beside/cpu-25/results.json`. Each level is analyzed on its own, as a run of its own is: its own twins, floors and correction over its primary cases; the correction does not span the levels. The run's own `capture.jsonl` and `results.json` hold the rounds without generated load: only they set the verdicts of `comparisons` and the exit code. The results hold under `beside` every primary case of every pair at every level, and the reports show them side by side; a made-up example:
 
+A made-up example:
+
 ```text
 Beside generated load
 
