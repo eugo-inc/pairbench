@@ -14415,7 +14415,7 @@ class Header(_Model):
     OPTIONAL: ClassVar[frozenset[str] | None] = frozenset({"beside"})
     LEFT_OUT_WHEN_NONE: ClassVar[frozenset[str]] = frozenset({"beside"})
     LIMITS: ClassVar[Mapping[str, Mapping[str, Any]]] = {
-        "beside": {"pattern": f"^({BESIDE_IDLE}|(cpu|cache):[1-9][0-9]{{0,2}})$"}
+        "beside": {"pattern": f"^({BESIDE_IDLE}|(cpu|cache):([1-9][0-9]?|[1-3][0-9]{{2}}|400))$"}
     }
 
     capture_id: str

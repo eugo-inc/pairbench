@@ -12,6 +12,7 @@ import pytest
 from pairbench import config, model
 from pairbench.errors import Refusal
 from pairbench.model import BesideSettings, beside_folder, beside_level_size, beside_processes
+from pairbench.results import load_schema
 
 SIDES = """
 [sides.new]
@@ -125,3 +126,26 @@ def test_generated_load_beside_result_files_is_refused(tmp_path: Path) -> None:
     assert caught.value.message == (
         "beside.levels runs generated load beside launches, and result files are not launched"
     )
+
+
+@pytest.mark.parametrize("percent", [1, 9, 10, 99, 100, 250, 399, 400, 401, 500, 999])
+def test_the_schemas_take_the_levels_the_code_takes(percent: int) -> None:
+    # The config schema and the capture schema take a level exactly when the code does:
+    # a whole percent from 1 to 400.
+    jsonschema = pytest.importorskip("jsonschema", reason="SKIPPED: needs the jsonschema module")
+    level = f"cpu:{percent}"
+    try:
+        beside_level_size(level)
+        taken = True
+    except ValueError:
+        taken = False
+    assert taken is (percent <= model.BESIDE_MAX_PERCENT)
+    levels = load_schema("config")["properties"]["beside"]
+    header = load_schema("capture")["$defs"]["Header"]["properties"]["beside"]
+    for schema, value in (
+        (levels, {"levels": [level, "cache:1"]}),
+        (levels, {"levels": f"{level}, cache:1"}),
+        ({"type": "object", "properties": {"beside": header}}, {"beside": level}),
+    ):
+        valid = jsonschema.Draft202012Validator(schema).is_valid(value)
+        assert valid is taken, (value, valid)

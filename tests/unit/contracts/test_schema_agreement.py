@@ -802,7 +802,9 @@ LIMITS: dict[tuple[str, str, str], dict[str, Any]] = {
     ("results", "TeamSummary", "run_queue_wait_s"): {"minimum": 0},
     ("results", "TeamSummary", "asked_threads"): {"minimum": 1},
     ("results", "TeamSummary", "cpus_set"): {"pattern": "^\\d+(-\\d+)?(,\\d+(-\\d+)?)*$"},
-    ("capture", "Header", "beside"): {"pattern": "^(idle|(cpu|cache):[1-9][0-9]{0,2})$"},
+    ("capture", "Header", "beside"): {
+        "pattern": "^(idle|(cpu|cache):([1-9][0-9]?|[1-3][0-9]{2}|400))$"
+    },
     ("capture", "MachineRecord", "cpu_count"): {"minimum": 1},
 }
 
