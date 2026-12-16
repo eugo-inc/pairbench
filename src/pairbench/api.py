@@ -1516,10 +1516,17 @@ class Temperature:
     of a thermal zone, or the name of a hardware monitor and the label of the
     input when it has one, cut to 64 characters. These are names of drivers
     and devices; the host name and user names are not among them.
+
+    ``read`` names every sensor that gave a reading, the hottest among them,
+    sorted; two sensors of one name give it twice. The cool-down wait
+    compares it between readings, so a reading that misses a sensor the
+    first one had is never taken for the machine cooling down. Empty when
+    the facts do not say which sensors they read.
     """
 
     celsius: float
     sensor: str
+    read: tuple[str, ...] = ()
 
 
 # ---------------------------------------------------------------------------
@@ -2143,8 +2150,8 @@ class Facts(Protocol):
     ``machine_state`` reads the settings of the machine that change timing,
     each name mapped to the text read or to ``unknown``; it never raises for
     a file it cannot read. ``temperature`` reads the highest temperature of
-    the sensors ``sensors`` names, of every sensor when it names none, and
-    returns ``None`` when none can be read.
+    the sensors ``sensors`` names, of every sensor when it names none, with
+    the names of the sensors read, and returns ``None`` when none can be read.
     """
 
     def machine_record(

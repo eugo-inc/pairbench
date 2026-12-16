@@ -73,6 +73,7 @@ from pairbench.api import (
     Sample,
     SideContext,
     SideLookup,
+    Temperature,
     Window,
     case_of,
     clock_cases,
@@ -123,7 +124,9 @@ from pairbench.model import (
     NOTE_CONTROL_CASE_MISSING,
     NOTE_COOLDOWN_NO_SENSOR,
     NOTE_COOLDOWN_NOT_REACHED,
+    NOTE_COOLDOWN_SENSOR_LOST,
     NOTE_DECLARED_IDENTICAL,
+    NOTE_END_CHECK_FAILED,
     NOTE_HIDDEN_DIFFERENCE,
     NOTE_LAUNCH_COST_NOT_MEASURED,
     NOTE_MACHINE_STATE_CHANGED,
@@ -168,7 +171,6 @@ from pairbench.model import (
     PlanRow,
     RoundWitness,
     Side,
-    StateWhen,
     Witness,
     beside_folder,
     case_has_suffix,
@@ -941,10 +943,16 @@ class _Run:
         # The machine's state read at the start; ``None`` until it is recorded, and in a
         # run whose sides are result files.
         self.state_start: dict[str, str] | None = None
-        # The cool-down wait before each round, in round order.
+        # The cool-down wait before each round, in round order, and the sensors the first
+        # wait read.
         self.cooldowns: list[Cooldown] = []
-        # Whether the records before the end record were written; they are written once.
-        self.closing = False
+        self.cooldown_sensors: tuple[str, ...] | None = None
+        # The steps before the end record, each marked when it has finished, so an end
+        # after an interrupt does only what is missing: the note on rounds that started
+        # warm, the machine's state at the end once recorded, and its comparison.
+        self.warm_noted = False
+        self.state_end: dict[str, str] | None = None
+        self.state_compared = False
 
     def entry(self, name: str) -> Side:
         """The resolved side ``name`` as the capture records it, with its working folder."""
@@ -2265,10 +2273,12 @@ def _end(run: _Run, status: EndStatus) -> End | None:
     writer = run.writer
     if writer is None or not writer.open:
         return None
-    if not run.closing:
-        # Once only: an interrupt or an error while they are written ends the run again here.
-        run.closing = True
-        with contextlib.suppress(Exception):
+    if status == "complete":
+        _before_end(run)
+    else:
+        # The run ends here after an interrupt or a failure; a second interrupt during the
+        # steps before the end record leaves them, so the end record is still written.
+        with contextlib.suppress(KeyboardInterrupt):
             _before_end(run)
     run.notes.flush()
     for level, other in run.writers.items():
@@ -2290,20 +2300,51 @@ def _end(run: _Run, status: EndStatus) -> End | None:
 
 
 def _before_end(run: _Run) -> None:
-    """The note on rounds that started warm, and the machine's state at the end."""
-    _cooldown_note(run)
-    if run.state_start is not None:
-        _record_state(run, "end")
+    """The note on rounds that started warm, and the machine's state at the end.
 
-
-def _record_state(run: _Run, when: StateWhen) -> None:
-    """Read the machine's state and record it; at the end, say loudly what changed."""
-    values = dict(run.services.facts.machine_state())
-    run.write(MachineStateRecord(when=when, values=values))
-    if when == "start":
-        run.state_start = values
+    Each step is marked done when it has finished, so when an interrupt stops
+    one, the end that follows does only what is still missing, and the end
+    state is recorded once. An error in a step gives the note
+    ``end_check_failed`` and leaves the other steps to run.
+    """
+    if not run.warm_noted:
+        try:
+            _cooldown_note(run)
+        except Exception as error:
+            run.notes(
+                NOTE_END_CHECK_FAILED,
+                "the note on rounds that started at or above the cool-down limit could not be "
+                f"made ({type(error).__name__}); the capture holds each round's wait",
+            )
+        run.warm_noted = True
+    if run.state_start is None or run.state_compared:
         return
-    changed = state_changes(run.state_start or {}, values)
+    try:
+        if run.state_end is None:
+            values = dict(run.services.facts.machine_state())
+            run.write(MachineStateRecord(when="end", values=values))
+            run.state_end = values
+        _state_change_note(run, run.state_start, run.state_end)
+    except Exception as error:
+        step = "read" if run.state_end is None else "compared"
+        run.notes(
+            NOTE_END_CHECK_FAILED,
+            f"the machine's settings at the end could not be {step} ({type(error).__name__}), "
+            "so a change of them during the run would not show",
+        )
+    run.state_compared = True
+
+
+def _start_state(run: _Run) -> None:
+    """Read the machine's state before the machine checks and the first launch, and record it."""
+    values = dict(run.services.facts.machine_state())
+    run.write(MachineStateRecord(when="start", values=values))
+    run.state_start = values
+
+
+def _state_change_note(run: _Run, start: Mapping[str, str], end: Mapping[str, str]) -> None:
+    """Say loudly which of the machine's settings changed between the start and the end."""
+    changed = state_changes(start, end)
     if changed:
         run.notes(
             NOTE_MACHINE_STATE_CHANGED,
@@ -2331,20 +2372,23 @@ def _cool_down(run: _Run, round_: int) -> None:
         return
     start = _clock()
     first = last = reading = run.services.facts.temperature(settings.sensors)
-    # A reading that fails during the wait counts as not cool enough: the wait goes on.
-    while first is not None and (reading is None or reading.celsius >= limit):
+    if first is not None:
+        _sensors_lost(run, round_, first)
+    # A reading that fails during the wait, or that misses a sensor the first reading of
+    # the wait had, counts as not cool enough: the wait goes on.
+    while first is not None and not _cool(reading, first, limit):
         left = settings.max_wait_s - (_clock() - start)
         if left <= 0:
             break
         _sleep(min(settings.interval_s, left))
         reading = run.services.facts.temperature(settings.sensors)
-        if reading is not None:
+        if reading is not None and _whole(reading, first):
             last = reading
     record = Cooldown(
         round=round_,
         below_c=limit,
         waited_s=round(max(0.0, _clock() - start), 3),
-        reached=reading is not None and reading.celsius < limit,
+        reached=first is not None and _cool(reading, first, limit),
         before_c=None if first is None else first.celsius,
         after_c=None if last is None else last.celsius,
         sensor=None if last is None else last.sensor,
@@ -2359,6 +2403,33 @@ def _cool_down(run: _Run, round_: int) -> None:
             f"round {round_} started without the cool-down wait",
             key=NOTE_COOLDOWN_NO_SENSOR,
         )
+
+
+def _whole(reading: Temperature, first: Temperature) -> bool:
+    """Whether a reading came from every sensor the first reading of the wait came from."""
+    return not Counter(first.read) - Counter(reading.read)
+
+
+def _cool(reading: Temperature | None, first: Temperature, limit: float) -> bool:
+    """Whether a reading of every sensor of the wait is below the limit."""
+    return reading is not None and _whole(reading, first) and reading.celsius < limit
+
+
+def _sensors_lost(run: _Run, round_: int, first: Temperature) -> None:
+    """Say once when a wait begins without a sensor the first wait of the run read."""
+    if run.cooldown_sensors is None:
+        run.cooldown_sensors = first.read
+        return
+    lost = sorted(Counter(run.cooldown_sensors) - Counter(first.read))
+    if not lost:
+        return
+    named = f"sensor {lost[0]}" if len(lost) == 1 else f"sensors {', '.join(lost)}"
+    run.notes.once(
+        NOTE_COOLDOWN_SENSOR_LOST,
+        f"the {named} could not be read when the cool-down wait of round {round_} began, so "
+        "that wait, and any later one without it, read only the other sensors",
+        key=NOTE_COOLDOWN_SENSOR_LOST,
+    )
 
 
 def _cooldown_note(run: _Run) -> None:
@@ -2615,7 +2686,7 @@ def _open(run: _Run) -> None:
         run.write(header)
     run.write(run.machine)
     if not any(s.kind == KIND_FILE for s in experiment.sides):
-        _record_state(run, "start")
+        _start_state(run)
     for entry in _recorded_sides(run):
         run.write(entry)
     if run.writers:

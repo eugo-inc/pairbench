@@ -231,16 +231,44 @@ SENSORS: dict[str, str] = {
 
 def test_the_highest_reading_of_every_sensor_counts(tmp_path: Path) -> None:
     found = _facts(_tree(tmp_path, SENSORS)).temperature()
-    assert found == Temperature(celsius=72.25, sensor="made_up_chip Package")
+    assert found == Temperature(
+        celsius=72.25,
+        sensor="made_up_chip Package",
+        read=(
+            "made_up_board",
+            "made_up_chip",
+            "made_up_chip Package",
+            "made_up_disk",
+            "made_up_package",
+        ),
+    )
 
 
 @pytest.mark.parametrize(
     ("sensors", "found"),
     [
-        (("made_up_package",), Temperature(celsius=61.5, sensor="made_up_package")),
-        (("made_up_board", "made_up_disk"), Temperature(celsius=45.0, sensor="made_up_board")),
-        (("made_up_chip",), Temperature(celsius=72.25, sensor="made_up_chip Package")),
-        (("made_up_disk",), Temperature(celsius=-5.0, sensor="made_up_disk")),
+        (
+            ("made_up_package",),
+            Temperature(celsius=61.5, sensor="made_up_package", read=("made_up_package",)),
+        ),
+        (
+            ("made_up_board", "made_up_disk"),
+            Temperature(
+                celsius=45.0, sensor="made_up_board", read=("made_up_board", "made_up_disk")
+            ),
+        ),
+        (
+            ("made_up_chip",),
+            Temperature(
+                celsius=72.25,
+                sensor="made_up_chip Package",
+                read=("made_up_chip", "made_up_chip Package"),
+            ),
+        ),
+        (
+            ("made_up_disk",),
+            Temperature(celsius=-5.0, sensor="made_up_disk", read=("made_up_disk",)),
+        ),
         (("made_up_broken",), None),
         (("no_such_sensor",), None),
     ],
@@ -249,6 +277,19 @@ def test_named_sensors_are_the_only_ones_read(
     tmp_path: Path, sensors: tuple[str, ...], found: Temperature | None
 ) -> None:
     assert _facts(_tree(tmp_path, SENSORS)).temperature(sensors) == found
+
+
+def test_two_sensors_of_one_name_are_each_named_once(tmp_path: Path) -> None:
+    tree = {
+        "sys/class/thermal/thermal_zone0/type": "made_up_acpi\n",
+        "sys/class/thermal/thermal_zone0/temp": "40000\n",
+        "sys/class/thermal/thermal_zone1/type": "made_up_acpi\n",
+        "sys/class/thermal/thermal_zone1/temp": "42000\n",
+    }
+    found = _facts(_tree(tmp_path, tree)).temperature()
+    assert found == Temperature(
+        celsius=42.0, sensor="made_up_acpi", read=("made_up_acpi", "made_up_acpi")
+    )
 
 
 def test_a_machine_without_sensors_has_no_temperature(tmp_path: Path) -> None:

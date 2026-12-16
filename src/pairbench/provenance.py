@@ -670,16 +670,21 @@ class MachineFacts:
         """Return the highest reading of the named sensors, of all when none is named.
 
         A sensor is named by its whole name or, for a hardware monitor, by the
-        monitor's name alone. ``None`` when no sensor can be read.
+        monitor's name alone. The reading names every sensor read. ``None``
+        when no sensor can be read.
         """
         wanted = {name.strip() for name in sensors}
-        best: Temperature | None = None
+        best: tuple[float, str] | None = None
+        read: list[str] = []
         for name, celsius in self._readings():
             if wanted and name not in wanted and name.split(" ", 1)[0] not in wanted:
                 continue
-            if best is None or celsius > best.celsius:
-                best = Temperature(celsius=celsius, sensor=name)
-        return best
+            read.append(name)
+            if best is None or celsius > best[0]:
+                best = (celsius, name)
+        if best is None:
+            return None
+        return Temperature(celsius=best[0], sensor=best[1], read=tuple(sorted(read)))
 
     def tool(self, name: str) -> ToolFact:
         """Say whether one external program is on ``PATH``, and its version."""

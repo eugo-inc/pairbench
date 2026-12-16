@@ -940,6 +940,9 @@ NOTE_RESOURCE_FIGURE_MISSING: Final = "resource_figure_missing"
 NOTE_MACHINE_STATE_CHANGED: Final = "machine_state_changed"
 NOTE_COOLDOWN_NOT_REACHED: Final = "cooldown_not_reached"
 NOTE_COOLDOWN_NO_SENSOR: Final = "cooldown_no_sensor"
+NOTE_COOLDOWN_SENSOR_LOST: Final = "cooldown_sensor_lost"
+# A step at the end of a run that failed: the run still ends with its end record.
+NOTE_END_CHECK_FAILED: Final = "end_check_failed"
 # The explain step, the charts and the report page.
 NOTE_INSTRUMENT_SKIPPED: Final = "instrument_skipped"
 NOTE_EXPLAIN_SKIPPED: Final = "explain_skipped"
@@ -14813,12 +14816,14 @@ class Cooldown(_Model):
 
     ``below_c`` is the limit, in degrees Celsius. ``waited_s`` is how long
     the run waited, in seconds. ``before_c`` is the temperature read when the
-    wait began and ``after_c`` the last one read during it; a reading that
-    fails during the wait keeps the wait going. Both are ``None`` when no
-    sensor could be read at the start. ``sensor`` is the name the kernel gives
-    the sensor of ``after_c``, or ``None`` likewise. ``reached`` is true when
-    the round started below the limit. The record holds no measured value and
-    is written before the round's first launch.
+    wait began and ``after_c`` the last one read during it from every sensor
+    the first reading came from; a reading that fails during the wait, or
+    that misses one of those sensors, keeps the wait going and is not
+    ``after_c``. Both are ``None`` when no sensor could be read at the start.
+    ``sensor`` is the name the kernel gives the sensor of ``after_c``, or
+    ``None`` likewise. ``reached`` is true when the round started below the
+    limit on every one of those sensors. The record holds no measured value
+    and is written before the round's first launch.
     """
 
     RECORD: ClassVar[str | None] = "cooldown"
