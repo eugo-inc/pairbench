@@ -203,7 +203,16 @@ def test_the_capture_holds_header_machine_sides_lineup_in_order(
 ) -> None:
     capture = _run(world, tmp_path)
     kinds = [r["t"] for r in _records(tmp_path)]
-    assert kinds[:7] == ["header", "machine", "side", "side", "side", "side", "launch"]
+    assert kinds[:8] == [
+        "header",
+        "machine",
+        "machine_state",
+        "side",
+        "side",
+        "side",
+        "side",
+        "launch",
+    ]
     assert kinds.index("lineup") < kinds.index("launch", kinds.index("lineup"))
     assert kinds[-1] == "end"
     assert [s.name for s in capture.sides] == ["new", "new~same", "old", "old~same", "old~twice"]

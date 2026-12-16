@@ -121,9 +121,12 @@ from pairbench.model import (
     NOTE_BESIDE_LEVEL_SHORT,
     NOTE_CONTROL_CANNOT_REPEAT,
     NOTE_CONTROL_CASE_MISSING,
+    NOTE_COOLDOWN_NO_SENSOR,
+    NOTE_COOLDOWN_NOT_REACHED,
     NOTE_DECLARED_IDENTICAL,
     NOTE_HIDDEN_DIFFERENCE,
     NOTE_LAUNCH_COST_NOT_MEASURED,
+    NOTE_MACHINE_STATE_CHANGED,
     NOTE_NEW_CASE,
     NOTE_RESOURCE_FIGURE_MISSING,
     NOTE_TOOL_ON_PINNED_CPUS,
@@ -144,6 +147,7 @@ from pairbench.model import (
     CaseKeyRecord,
     CaseNamesRecord,
     CasesRecord,
+    Cooldown,
     CpuGroup,
     End,
     EndStatus,
@@ -157,12 +161,14 @@ from pairbench.model import (
     Lineup,
     LoadSettings,
     MachineRecord,
+    MachineStateRecord,
     Note,
     Observation,
     Plan,
     PlanRow,
     RoundWitness,
     Side,
+    StateWhen,
     Witness,
     beside_folder,
     case_has_suffix,
@@ -180,6 +186,7 @@ from pairbench.model import (
     undecided,
 )
 from pairbench.plan import build_plan
+from pairbench.provenance import state_changes
 from pairbench.sides.base import OpenFolder, make_owner_only, open_private, working_folder_sha256
 from pairbench.stats.load import BESIDE_CORES_KEY, ESTIMATE_KEY, TEAM_KEY
 from pairbench.stats.outputs import launch_outputs
@@ -931,6 +938,11 @@ class _Run:
         # The CPUs the tool's thread had before it moved off the pinned sets, where the
         # platform says: the generated load runs on them.
         self.home_cpus: frozenset[int] | None = None
+        # The machine's state read at the start; ``None`` until it is recorded, and in a
+        # run whose sides are result files.
+        self.state_start: dict[str, str] | None = None
+        # The cool-down wait before each round, in round order.
+        self.cooldowns: list[Cooldown] = []
 
     def entry(self, name: str) -> Side:
         """The resolved side ``name`` as the capture records it, with its working folder."""
@@ -1988,6 +2000,7 @@ def _rounds(run: _Run, plan: Plan, control: Side | None) -> None:
         by_round.setdefault(row.round, []).append(row)
     stopped = False
     for round_, rows in by_round.items():
+        _cool_down(run, round_)
         # The notes of the round's launches, given once the round is complete.
         held: list[tuple[Side, LaunchNote]] = []
         for level in level_order(experiment.beside.levels, round_):
@@ -2250,6 +2263,12 @@ def _end(run: _Run, status: EndStatus) -> End | None:
     writer = run.writer
     if writer is None or not writer.open:
         return None
+    if status == "complete":
+        _before_end(run)
+    else:
+        # A run that failed or was interrupted still records what it can.
+        with contextlib.suppress(Exception):
+            _before_end(run)
     run.notes.flush()
     for level, other in run.writers.items():
         if other is writer or not other.open:
@@ -2266,6 +2285,91 @@ def _end(run: _Run, status: EndStatus) -> End | None:
         run.rounds_completed,
         discard_sha256=_discard_sha256(run),
         finished_at=_utc_now(),
+    )
+
+
+def _before_end(run: _Run) -> None:
+    """The note on rounds that started warm, and the machine's state at the end."""
+    _cooldown_note(run)
+    if run.state_start is not None:
+        _record_state(run, "end")
+
+
+def _record_state(run: _Run, when: StateWhen) -> None:
+    """Read the machine's state and record it; at the end, say loudly what changed."""
+    values = dict(run.services.facts.machine_state())
+    run.write(MachineStateRecord(when=when, values=values))
+    if when == "start":
+        run.state_start = values
+        return
+    changed = state_changes(run.state_start or {}, values)
+    if changed:
+        run.notes(
+            NOTE_MACHINE_STATE_CHANGED,
+            f"the machine's settings changed during the run: {'; '.join(changed)}; launches "
+            "before and after the change ran under different settings",
+        )
+
+
+# How the cool-down wait reads the time and waits; the tests replace them.
+_clock: Callable[[], float] = time.monotonic
+_sleep: Callable[[float], None] = time.sleep
+
+
+def _cool_down(run: _Run, round_: int) -> None:
+    """Wait before a round until the machine is cooler than the set limit, for at most the cap.
+
+    It reads only temperatures, never a measured value, and waits once per
+    round, so every launch of the round starts after the same wait. The wait
+    is recorded whether or not the limit was reached.
+    """
+    gates = run.experiment.gates
+    settings = gates.cooldown
+    limit = settings.below_c
+    if limit is None or gates.mode == "off":
+        return
+    start = _clock()
+    first = current = run.services.facts.temperature(settings.sensors)
+    while current is not None and current.celsius >= limit:
+        left = settings.max_wait_s - (_clock() - start)
+        if left <= 0:
+            break
+        _sleep(min(settings.interval_s, left))
+        current = run.services.facts.temperature(settings.sensors)
+    record = Cooldown(
+        round=round_,
+        below_c=limit,
+        waited_s=round(max(0.0, _clock() - start), 3),
+        reached=current is not None and current.celsius < limit,
+        before_c=None if first is None else first.celsius,
+        after_c=None if current is None else current.celsius,
+        sensor=None if current is None else current.sensor,
+    )
+    run.write(record)
+    run.cooldowns.append(record)
+    if current is None:
+        named = f" named in gates.cooldown.sensors ({', '.join(settings.sensors)})"
+        run.notes.once(
+            NOTE_COOLDOWN_NO_SENSOR,
+            f"no temperature sensor{named if settings.sensors else ''} could be read, so "
+            f"round {round_} started without the cool-down wait",
+            key=NOTE_COOLDOWN_NO_SENSOR,
+        )
+
+
+def _cooldown_note(run: _Run) -> None:
+    """Say how many rounds started at or above the cool-down limit once the wait ran out."""
+    missed = [c for c in run.cooldowns if c.after_c is not None and not c.reached]
+    if not missed:
+        return
+    settings = run.experiment.gates.cooldown
+    first = missed[0]
+    run.notes(
+        NOTE_COOLDOWN_NOT_REACHED,
+        f"{len(missed)} of {len(run.cooldowns)} rounds started at or above the cool-down limit "
+        f"of {first.below_c:g} C after the longest wait, {settings.max_wait_s:g} s; the first "
+        f"was round {first.round}, at {first.after_c:g} C on the sensor {first.sensor}; the "
+        "capture holds each round's wait",
     )
 
 
@@ -2506,6 +2610,8 @@ def _open(run: _Run) -> None:
     else:
         run.write(header)
     run.write(run.machine)
+    if not any(s.kind == KIND_FILE for s in experiment.sides):
+        _record_state(run, "start")
     for entry in _recorded_sides(run):
         run.write(entry)
     if run.writers:

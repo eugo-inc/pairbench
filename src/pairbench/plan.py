@@ -371,6 +371,12 @@ def _check_settings(experiment: Experiment) -> None:
             "--wait-quiet needs --gates warn or enforce: --gates off skips the checks before "
             "the run, the quiet wait among them",
         )
+    if experiment.gates.cooldown.below_c is not None and experiment.gates.mode == "off":
+        raise Refusal(
+            "E_USAGE",
+            "gates.cooldown.below_c needs --gates warn or enforce: --gates off skips the machine "
+            "checks, the cool-down wait before each round among them",
+        )
 
 
 def _budget_rounds(

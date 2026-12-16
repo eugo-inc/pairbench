@@ -31,6 +31,7 @@ from pairbench.api import (
     Sample,
     SideContext,
     SideLookup,
+    Temperature,
     ToolCpus,
     Window,
     run_folders,
@@ -385,6 +386,15 @@ class FakeFacts:
     def tools(self) -> Sequence[Any]:
         return ()
 
+    def machine_state(self) -> dict[str, str]:
+        states = self.world.machine_states
+        return dict(states.pop(0) if len(states) > 1 else states[0])
+
+    def temperature(self, sensors: Sequence[str] = ()) -> Temperature | None:
+        self.world.sensors_asked.append(tuple(sensors))
+        temps = self.world.temperatures
+        return temps.pop(0) if len(temps) > 1 else temps[0]
+
 
 class FakeProfiler:
     name: str = "nsys"
@@ -431,6 +441,15 @@ class World:
     idle_power: dict[str, float] = dataclasses.field(default_factory=dict)
     # The GPUs the machine has; ``None`` when the probe cannot tell.
     gpus_present: tuple[int, ...] | None = None
+    # The machine's state each reading gives, in turn; the last one is given from then on.
+    machine_states: list[dict[str, str]] = dataclasses.field(
+        default_factory=lambda: [{"cpufreq_governor": "performance", "boost": "off"}]
+    )
+    # The temperature each reading gives, in turn; the last one is given from then on.
+    temperatures: list[Temperature | None] = dataclasses.field(
+        default_factory=lambda: [Temperature(celsius=40.0, sensor="made_up_zone")]
+    )
+    sensors_asked: list[tuple[str, ...]] = dataclasses.field(default_factory=list)
 
     def services(self) -> RunServices:
         return RunServices(

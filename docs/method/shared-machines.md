@@ -176,6 +176,35 @@ The thresholds are written into the capture before round 1, and the function tha
 
 The verdict is computed from all rounds. The analysis is then repeated without the disturbed rounds and printed beside it. If the outcome differs, the verdict is downgraded to `UNRESOLVED (sensitive_to_disturbed_rounds)`. Setting rounds aside never produces or upgrades a verdict. The repeat is not computed, and the report says why, when fewer than the fewest rounds that can give a verdict would remain, or when more than half of the rounds are disturbed; in the second case the machine state is `busy`, and when a primary case still has a direction the results carry the note `most_rounds_disturbed`, which every report repeats: the verdict stands as measured beside that load, and holds at that load only.
 
+## Settings that change timing
+
+A run reads the machine's settings that change timing twice: once the capture is open, before the checks and the first launch, and again after the last launch, before the end record. Each reading is a `machine_state` record of the capture, with `when` set to `start` or `end`:
+
+| Name | Read from (Linux) |
+|---|---|
+| `cpufreq_driver`, `cpufreq_governor` | `scaling_driver` and `scaling_governor` of each policy under `/sys/devices/system/cpu/cpufreq`, each value once |
+| `boost` | `on` or `off`: `cpufreq/boost`, else `intel_pstate/no_turbo`, else each policy's `boost` |
+| `smt` | `/sys/devices/system/cpu/smt/control` |
+| `microcode` | the `microcode` lines of `/proc/cpuinfo`, each value once |
+| `kernel_release` | `/proc/sys/kernel/osrelease` |
+| `kernel_cmdline` | only the parameters of `/proc/cmdline` that change scheduling, interrupts, frequency, idle states, memory, timers or speculation mitigations, such as `isolcpus`, `nohz_full`, `mitigations` and `intel_pstate`; empty when it holds none |
+| `thp_enabled`, `thp_defrag` | the chosen value of transparent huge pages |
+| `numa_nodes` | how many NUMA nodes are online |
+| `platform_profile` | `/sys/firmware/acpi/platform_profile` |
+| `vulnerability.NAME` | each line under `/sys/devices/system/cpu/vulnerabilities` |
+
+A file that cannot be read gives `unknown`; it never stops the run. The kernel command line is kept only through that list of parameters, so the root device, addresses and paths it may hold stay out of the capture, and no reading holds a host name or a user name. On a platform other than Linux every value is `unknown` but the kernel release. A run whose sides are result files launches nothing and reads neither.
+
+When a value differs between the start and the end, the run gives the note `machine_state_changed`, naming each setting with its two values, such as `cpufreq_governor powersave -> performance`: launches before and after the change ran under different settings.
+
+## Cool-down before each round
+
+A long run can heat the machine, and a hot processor may run slower. With `gates.cooldown.below_c` set, the run waits before each measured round until the temperature is below that many degrees Celsius, reading it every `gates.cooldown.interval_s` seconds (2 by default), for at most `gates.cooldown.max_wait_s` seconds (600 by default). It is off by default, needs `--gates warn` or `enforce`, and has no flag: set it in the config file, with `--set gates.cooldown.below_c=60` or with `PAIRBENCH__GATES__COOLDOWN__BELOW_C`.
+
+The temperature is the highest reading of the thermal zones under `/sys/class/thermal` and the temperature inputs under `/sys/class/hwmon`; a reading below -40 or above 150 degrees counts as none. A disk or a board sensor can be the hottest one, so `gates.cooldown.sensors` can name the sensors to read, by a thermal zone's type or a hardware monitor's name, as the record shows them.
+
+The wait comes once per round, before its first launch, so every side of a round starts after the same wait, and it reads no measured value. Each wait is a `cooldown` record of the capture: the round, the limit, the seconds waited, the temperature before and after, the sensor that read highest and whether the limit was reached. When the wait runs out, the round starts anyway and the run gives the note `cooldown_not_reached`, with how many rounds started warm. When no sensor can be read, the rounds start without waiting, with the note `cooldown_no_sensor`. The wait is outside every timed window and outside the time budget's estimate.
+
 ## By platform
 
 | Check | Linux host | Inside a container | macOS | Automated pipelines |

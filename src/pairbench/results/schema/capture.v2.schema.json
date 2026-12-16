@@ -19,7 +19,9 @@
         "obs",
         "launch_cost",
         "note",
-        "end"
+        "end",
+        "machine_state",
+        "cooldown"
       ]
     }
   },
@@ -221,6 +223,36 @@
       "then": {
         "$ref": "#/$defs/End"
       }
+    },
+    {
+      "if": {
+        "properties": {
+          "t": {
+            "const": "machine_state"
+          }
+        },
+        "required": [
+          "t"
+        ]
+      },
+      "then": {
+        "$ref": "#/$defs/MachineStateRecord"
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "t": {
+            "const": "cooldown"
+          }
+        },
+        "required": [
+          "t"
+        ]
+      },
+      "then": {
+        "$ref": "#/$defs/Cooldown"
+      }
     }
   ],
   "$defs": {
@@ -383,6 +415,59 @@
       "required": [
         "t",
         "cases"
+      ],
+      "additionalProperties": false
+    },
+    "Cooldown": {
+      "type": "object",
+      "description": "The cool-down wait before one measured round (``CooldownSettings``).",
+      "properties": {
+        "t": {
+          "const": "cooldown"
+        },
+        "round": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "below_c": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "waited_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "reached": {
+          "type": "boolean"
+        },
+        "before_c": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "after_c": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "sensor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "t",
+        "round",
+        "below_c",
+        "waited_s",
+        "reached",
+        "before_c",
+        "after_c",
+        "sensor"
       ],
       "additionalProperties": false
     },
@@ -896,6 +981,33 @@
         "in_container",
         "ci",
         "node_type"
+      ],
+      "additionalProperties": false
+    },
+    "MachineStateRecord": {
+      "type": "object",
+      "description": "The settings of the machine that change timing, read at the start or the end of a run.",
+      "properties": {
+        "t": {
+          "const": "machine_state"
+        },
+        "when": {
+          "enum": [
+            "start",
+            "end"
+          ]
+        },
+        "values": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "t",
+        "when",
+        "values"
       ],
       "additionalProperties": false
     },

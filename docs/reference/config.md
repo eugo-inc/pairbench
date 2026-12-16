@@ -357,8 +357,12 @@ ready = { http = "/health", timeout = "15m" }
 | `gates.quiet.max_wait_s` | 1800 | the longest wait, then the check fails; the time is looked at after each sample, so a slow read can end the wait later |
 | `gates.census.max_busy_cores` | 0.5 | busy cores above which another container fails the census |
 | `gates.discard.max_busy_cores` | 2.0 | busy cores of others above which a launch is disturbed |
+| `gates.cooldown.below_c` | none | a number above 0: before each measured round, wait until the temperature is below this many degrees Celsius ([cool-down](../method/shared-machines.md#cool-down-before-each-round)); refused with `gates.mode = "off"` |
+| `gates.cooldown.max_wait_s` | 600 | the longest wait before one round, then the round starts with the note `cooldown_not_reached` |
+| `gates.cooldown.interval_s` | 2 | a number above 0: seconds between readings |
+| `gates.cooldown.sensors` | `[]` | the sensors to read, by a thermal zone's type or a hardware monitor's name; empty reads every one and the highest reading counts |
 
-The three [readiness checks](../method/shared-machines.md#readiness-checks) are off until their key is set, and a key that is not set is left out of the recorded config, so it does not change the config hash. None has a flag; each has its `PAIRBENCH__GATES__...` variable and its `--set` path.
+The three [readiness checks](../method/shared-machines.md#readiness-checks) are off until their key is set, and a key that is not set is left out of the recorded config, so it does not change the config hash. The `gates.cooldown` table is recorded only when one of its keys differs from its default, for the same reason. None has a flag; each has its `PAIRBENCH__GATES__...` variable and its `--set` path.
 
 ### `[rule]` and `[cases]`
 

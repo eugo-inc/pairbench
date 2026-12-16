@@ -62,3 +62,9 @@ the run says so in a note. Use `lines` to time the work alone.
   run (exit 4), and `--gates off` skips them. `pairbench gate check` runs them on their own.
 - Rounds a witness marks as disturbed are set aside in a second analysis; a verdict that
   changes is downgraded to UNRESOLVED.
+- `--set gates.cooldown.below_c=60` waits before each round until the machine reads below
+  60 degrees Celsius, for at most `gates.cooldown.max_wait_s` (600 s); each wait is in the
+  capture, and a round that starts warm gives the note `cooldown_not_reached`.
+- The capture records the settings that change timing (governor, boost, SMT, microcode,
+  kernel, mitigations, huge pages) at the start and the end; a change gives the note
+  `machine_state_changed`.

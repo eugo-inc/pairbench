@@ -337,6 +337,8 @@ class Capture:
     launch_cost: LaunchCost | None = None
     case_key: str | None = None
     case_names: tuple[CaseName, ...] = ()
+    machine_states: tuple[MachineStateRecord, ...] = ()
+    cooldowns: tuple[Cooldown, ...] = ()
 ```
 
 The raw record of one run.
@@ -348,7 +350,9 @@ says where the capture was read from and is not part of its records.
 `case_key` is the run's own key for the marks it adds to case names
 (`CaseKeyRecord`), or `None` when no name needed one; `case_names`
 holds the names the run gave to ids it cut or hid, from every
-`case_names` record, in order.
+`case_names` record, in order. `machine_states` holds the
+`machine_state` records, the start first, and `cooldowns` the wait
+before each round that waited, in round order.
 
 The positive-control entry has a side record with the role `control`
 and one launch per round at the position one past the lineup's length.
@@ -588,10 +592,12 @@ def to_records(self) -> list[dict[str, Any]]
 
 Return the records of the capture, one plain dict per line of `capture.jsonl`.
 
-The order is: header, machine, sides, gates, lineup, later cases, the
-key for the marks of case names and the names that carry one, each
-launch followed by its observations, notes, end. The cost of a launch, when one was
-measured, follows the warm-up launches.
+The order is: header, machine, the machine's state at the start, sides,
+gates, lineup, later cases, the key for the marks of case names and the
+names that carry one, each launch followed by its observations, notes,
+the machine's state at the end, end. The cost of a launch, when one was
+measured, follows the warm-up launches, and the cool-down wait of a
+round comes before the round's first launch.
 
 The end record carries, in `sha256_of_preceding`, the SHA-256 of the
 records before it written as a run writes them: each as
@@ -1117,6 +1123,7 @@ class GateSettings:
     stop_file: str | None = None
     min_gpu_free_mib: float | None = None
     check_locks: tuple[str, ...] = ()
+    cooldown: CooldownSettings = field(default_factory=CooldownSettings)
 ```
 
 Machine-check settings.
@@ -1128,7 +1135,8 @@ character, an empty entry of `check_locks` and a path that both
 `locks` itself in the re-check. Two paths name the same lock when they
 are the same text once repeated slashes and `.` parts are folded; no
 file is read, and a `..` part is kept, as a link before it changes the
-file the path names.
+file the path names. `cooldown` is the wait before each round
+(`CooldownSettings`), off by default.
 
 #### <span id="pairbench.GateSettings.readiness"></span>`GateSettings.readiness`
 

@@ -332,6 +332,31 @@
             "type": "string",
             "minLength": 1
           }
+        },
+        "cooldown": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "below_c": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "max_wait_s": {
+              "type": "number",
+              "minimum": 0
+            },
+            "interval_s": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "sensors": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
         }
       }
     },

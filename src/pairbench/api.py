@@ -1508,6 +1508,19 @@ class ToolFact:
     note: str = ""
 
 
+@dataclass(frozen=True)
+class Temperature:
+    """The highest temperature the machine's sensors read, in degrees Celsius.
+
+    ``sensor`` is the kernel's name of the sensor that read it: the type of a
+    thermal zone, or the name of a hardware monitor and the label of the
+    input when it has one. It names a driver, never the machine.
+    """
+
+    celsius: float
+    sensor: str
+
+
 # ---------------------------------------------------------------------------
 # Plug-in group: pairbench.side_kinds
 # ---------------------------------------------------------------------------
@@ -2125,6 +2138,12 @@ class Facts(Protocol):
     a capture may keep; the CPU identity and cache domains are added by the
     runner from ``CpuFacts``. ``ci`` in the record is ``is_ci(environ)``.
     ``tools`` lists the external programs looked for and which were found.
+
+    ``machine_state`` reads the settings of the machine that change timing,
+    each name mapped to the text read or to ``unknown``; it never raises for
+    a file it cannot read. ``temperature`` reads the highest temperature of
+    the sensors ``sensors`` names, of every sensor when it names none, and
+    returns ``None`` when none can be read.
     """
 
     def machine_record(
@@ -2132,6 +2151,10 @@ class Facts(Protocol):
     ) -> MachineRecord: ...
 
     def tools(self) -> Sequence[ToolFact]: ...
+
+    def machine_state(self) -> dict[str, str]: ...
+
+    def temperature(self, sensors: Sequence[str] = ()) -> Temperature | None: ...
 
 
 class Profiler(Protocol):

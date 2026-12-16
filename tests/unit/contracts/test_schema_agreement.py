@@ -383,6 +383,8 @@ def test_the_record_types_of_a_capture() -> None:
         "launch_cost": "LaunchCost",
         "note": "Note",
         "end": "End",
+        "machine_state": "MachineStateRecord",
+        "cooldown": "Cooldown",
     }
     for tag, cls in model.RECORD_TYPES.items():
         assert tag == cls.RECORD
@@ -665,6 +667,7 @@ ENUMS: dict[tuple[str, str, str], list[Any]] = {
     ("capture", "GateRecord", "status"): ["pass", "fail", "degraded", "unavailable"],
     ("capture", "Launch", "phase"): ["warmup", "round"],
     ("capture", "End", "status"): ["complete", "failed", "interrupted"],
+    ("capture", "MachineStateRecord", "when"): ["start", "end"],
     ("capture", "Case", "better"): ["lower", "higher", "none"],
     ("capture", "Case", "kind"): ["time", "rate", "efficiency", "count", "other"],
     ("results", "BesideCell", "outcome"): [
@@ -732,6 +735,9 @@ LIMITS: dict[tuple[str, str, str], dict[str, Any]] = {
     ("capture", "LaunchCost", "p25_s"): {"minimum": 0},
     ("capture", "LaunchCost", "p75_s"): {"minimum": 0},
     ("capture", "LaunchCost", "min_s"): {"minimum": 0},
+    ("capture", "Cooldown", "round"): {"minimum": 1},
+    ("capture", "Cooldown", "below_c"): {"exclusiveMinimum": 0},
+    ("capture", "Cooldown", "waited_s"): {"minimum": 0},
     ("results", "LaunchCost", "command"): {"pattern": "^[^/\\\\]+$"},
     ("results", "LaunchCost", "n"): {"minimum": 1},
     ("results", "LaunchCost", "median_s"): {"minimum": 0},

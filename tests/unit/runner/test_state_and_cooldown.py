@@ -1,0 +1,324 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026, Eugo, Inc.
+"""The machine's state at the start and the end of a run, and the cool-down wait before rounds."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from pairbench import registry, runner
+from pairbench.api import API_VERSION, GROUP_GATES, GateContext, Temperature
+from pairbench.errors import EXIT_USAGE, Refusal
+from pairbench.model import (
+    FILE_CAPTURE,
+    NOTE_COOLDOWN_NO_SENSOR,
+    NOTE_COOLDOWN_NOT_REACHED,
+    NOTE_MACHINE_STATE_CHANGED,
+    Capture,
+    Cooldown,
+    CooldownSettings,
+    Experiment,
+    GateMode,
+    GateRecord,
+    GateSettings,
+    MachineStateRecord,
+    RunSettings,
+    Side,
+)
+from pairbench.plan import build_plan
+from pairbench.runner import run_experiment
+
+World = Any
+
+SIDES = (
+    Side(name="new", kind="fake", spec={"argv": ["./new"]}),
+    Side(name="old", kind="fake", spec={"argv": ["./old"]}),
+)
+# The rounds of a quick plan of two sides.
+ROUNDS = 8
+SENSOR = "made_up_zone"
+STATE = {"cpufreq_governor": "performance", "boost": "off"}
+
+
+class _PassingGate:
+    api_version: int = API_VERSION
+
+    def __init__(self, name: str) -> None:
+        self.name = name
+
+    def check(self, ctx: GateContext) -> GateRecord:
+        return GateRecord(name=self.name, mode=ctx.mode, status="pass")
+
+
+class _Clock:
+    """A made-up clock that moves only when the run sleeps."""
+
+    def __init__(self) -> None:
+        self.now = 0.0
+        self.slept: list[float] = []
+
+    def clock(self) -> float:
+        return self.now
+
+    def sleep(self, seconds: float) -> None:
+        self.slept.append(seconds)
+        self.now += seconds
+
+
+@pytest.fixture
+def clock(monkeypatch: pytest.MonkeyPatch) -> _Clock:
+    made = _Clock()
+    monkeypatch.setattr(runner, "_clock", made.clock)
+    monkeypatch.setattr(runner, "_sleep", made.sleep)
+    for name in ("cpus", "quiet", "census"):
+        monkeypatch.setitem(registry._state.builtins, (GROUP_GATES, name), _PassingGate(name))
+    return made
+
+
+def _experiment(*, mode: GateMode = "warn", **cooldown: Any) -> Experiment:
+    return Experiment(
+        sides=SIDES,
+        driver="fakedriver",
+        run=RunSettings(quick=True),
+        gates=GateSettings(mode=mode, cooldown=CooldownSettings(**cooldown)),
+    )
+
+
+def _run(world: World, tmp_path: Path, experiment: Experiment) -> Capture:
+    return run_experiment(experiment, out=tmp_path / "run", services=world.services())
+
+
+def _records(tmp_path: Path) -> list[dict[str, Any]]:
+    text = (tmp_path / "run" / FILE_CAPTURE).read_text(encoding="utf-8")
+    return [json.loads(line) for line in text.splitlines()]
+
+
+def _notes(capture: Capture, code: str) -> list[str]:
+    return [n.message for n in capture.notes if n.code == code]
+
+
+def _hot(celsius: float) -> Temperature:
+    return Temperature(celsius=celsius, sensor=SENSOR)
+
+
+# ---------------------------------------------------------------------------
+# The machine's state
+# ---------------------------------------------------------------------------
+
+
+def test_the_state_is_recorded_at_the_start_and_the_end(
+    world: World, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    capture = _run(world, tmp_path, _experiment(mode="off"))
+    assert capture.machine_states == (
+        MachineStateRecord(when="start", values=STATE),
+        MachineStateRecord(when="end", values=STATE),
+    )
+    kinds = [r["t"] for r in _records(tmp_path)]
+    assert kinds[2] == "machine_state"
+    assert kinds[-2:] == ["machine_state", "end"]
+    assert _notes(capture, NOTE_MACHINE_STATE_CHANGED) == []
+    assert NOTE_MACHINE_STATE_CHANGED not in capsys.readouterr().err
+
+
+def test_a_setting_that_changed_during_the_run_gives_a_loud_note(
+    world: World, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    world.machine_states = [
+        {"cpufreq_governor": "powersave", "boost": "on"},
+        {"cpufreq_governor": "performance", "boost": "on", "smt": "off"},
+    ]
+    capture = _run(world, tmp_path, _experiment(mode="off"))
+    message = (
+        "the machine's settings changed during the run: cpufreq_governor powersave -> "
+        "performance; smt absent -> off; launches before and after the change ran under "
+        "different settings"
+    )
+    assert _notes(capture, NOTE_MACHINE_STATE_CHANGED) == [message]
+    assert f"pairbench: note: {NOTE_MACHINE_STATE_CHANGED}: {message}" in capsys.readouterr().err
+    assert [s.when for s in capture.machine_states] == ["start", "end"]
+    assert capture.complete
+
+
+def test_a_failed_run_still_records_the_state_at_its_end(world: World, tmp_path: Path) -> None:
+    world.lock_refused = True
+    experiment = Experiment(
+        sides=SIDES,
+        driver="fakedriver",
+        run=RunSettings(quick=True),
+        gates=GateSettings(mode="off", locks=("made-up.lock",)),
+    )
+    with pytest.raises(Refusal):
+        _run(world, tmp_path, experiment)
+    records = [r for r in _records(tmp_path) if r["t"] in ("machine_state", "end")]
+    assert [(r["t"], r.get("when"), r.get("status")) for r in records] == [
+        ("machine_state", "start", None),
+        ("machine_state", "end", None),
+        ("end", None, "failed"),
+    ]
+
+
+def test_the_records_read_back_and_write_out_in_the_same_order(
+    world: World, tmp_path: Path, clock: _Clock
+) -> None:
+    world.temperatures = [_hot(70.0), _hot(50.0)]
+    capture = _run(world, tmp_path, _experiment(below_c=60.0))
+    again = Capture.from_records(capture.to_records())
+    assert again.machine_states == capture.machine_states
+    assert again.cooldowns == capture.cooldowns
+    kinds = [r["t"] for r in capture.to_records()]
+    assert kinds[2] == "machine_state"
+    assert kinds[-2:] == ["machine_state", "end"]
+
+
+def test_two_start_states_in_one_capture_are_refused(world: World, tmp_path: Path) -> None:
+    capture = _run(world, tmp_path, _experiment(mode="off"))
+    records = capture.to_records()
+    with pytest.raises(Refusal) as caught:
+        Capture.from_records([*records[:3], records[2], *records[3:]])
+    assert caught.value.code == "E_USAGE"
+    assert caught.value.message == "a capture has two machine_state records of the start"
+
+
+# ---------------------------------------------------------------------------
+# The cool-down wait
+# ---------------------------------------------------------------------------
+
+
+def test_the_wait_is_off_by_default_and_reads_no_sensor(
+    world: World, tmp_path: Path, clock: _Clock
+) -> None:
+    capture = _run(world, tmp_path, _experiment())
+    assert capture.cooldowns == ()
+    assert world.sensors_asked == []
+    assert "cooldown" not in [r["t"] for r in _records(tmp_path)]
+    assert "cooldown" not in capture.header.config["gates"]
+
+
+def test_each_round_waits_until_the_machine_is_below_the_limit(
+    world: World, tmp_path: Path, clock: _Clock
+) -> None:
+    world.temperatures = [_hot(70.0), _hot(65.0), _hot(55.0)]
+    capture = _run(world, tmp_path, _experiment(below_c=60.0, interval_s=2.0, sensors=(SENSOR,)))
+    assert clock.slept == [2.0, 2.0]
+    first = Cooldown(
+        round=1,
+        below_c=60.0,
+        waited_s=4.0,
+        reached=True,
+        before_c=70.0,
+        after_c=55.0,
+        sensor=SENSOR,
+    )
+    later = [
+        Cooldown(
+            round=n,
+            below_c=60.0,
+            waited_s=0.0,
+            reached=True,
+            before_c=55.0,
+            after_c=55.0,
+            sensor=SENSOR,
+        )
+        for n in range(2, ROUNDS + 1)
+    ]
+    assert capture.cooldowns == (first, *later)
+    assert set(world.sensors_asked) == {(SENSOR,)}
+    assert capture.header.config["gates"]["cooldown"] == {
+        "below_c": 60.0,
+        "max_wait_s": 600.0,
+        "interval_s": 2.0,
+        "sensors": (SENSOR,),
+    }
+    assert _notes(capture, NOTE_COOLDOWN_NOT_REACHED) == []
+
+
+def test_each_wait_comes_just_before_the_first_launch_of_its_round(
+    world: World, tmp_path: Path, clock: _Clock
+) -> None:
+    capture = _run(world, tmp_path, _experiment(below_c=60.0))
+    records = _records(tmp_path)
+    places = [i for i, r in enumerate(records) if r["t"] == "cooldown"]
+    assert [records[i]["round"] for i in places] == list(range(1, ROUNDS + 1))
+    for i in places:
+        launch = records[i + 1]
+        assert (launch["t"], launch["phase"], launch["round"], launch["pos"]) == (
+            "launch",
+            "round",
+            records[i]["round"],
+            1,
+        )
+    warmups = [r for r in records if r["t"] == "launch" and r["phase"] == "warmup"]
+    assert warmups
+    assert places[0] > records.index(warmups[-1])
+    assert len(capture.cooldowns) == ROUNDS
+
+
+def test_a_round_starts_at_the_cap_with_a_loud_note(
+    world: World, tmp_path: Path, clock: _Clock, capsys: pytest.CaptureFixture[str]
+) -> None:
+    world.temperatures = [_hot(80.0)]
+    capture = _run(world, tmp_path, _experiment(below_c=60.0, interval_s=2.0, max_wait_s=5.0))
+    assert clock.slept == [2.0, 2.0, 1.0] * ROUNDS
+    assert {(c.waited_s, c.reached, c.after_c) for c in capture.cooldowns} == {(5.0, False, 80.0)}
+    message = (
+        f"{ROUNDS} of {ROUNDS} rounds started at or above the cool-down limit of 60 C after the "
+        "longest wait, 5 s; the first was round 1, at 80 C on the sensor made_up_zone; the "
+        "capture holds each round's wait"
+    )
+    assert _notes(capture, NOTE_COOLDOWN_NOT_REACHED) == [message]
+    assert f"pairbench: note: {NOTE_COOLDOWN_NOT_REACHED}: {message}" in capsys.readouterr().err
+    assert capture.complete
+
+
+def test_a_limit_the_reading_equals_is_not_reached(
+    world: World, tmp_path: Path, clock: _Clock
+) -> None:
+    world.temperatures = [_hot(60.0)]
+    capture = _run(world, tmp_path, _experiment(below_c=60.0, max_wait_s=0.0))
+    assert clock.slept == []
+    assert {(c.waited_s, c.reached) for c in capture.cooldowns} == {(0.0, False)}
+
+
+@pytest.mark.parametrize(
+    ("sensors", "named"),
+    [
+        ((), ""),
+        (("cpu_zone", "other_zone"), " named in gates.cooldown.sensors (cpu_zone, other_zone)"),
+    ],
+)
+def test_without_a_sensor_the_rounds_start_with_one_loud_note(
+    world: World,
+    tmp_path: Path,
+    clock: _Clock,
+    capsys: pytest.CaptureFixture[str],
+    sensors: tuple[str, ...],
+    named: str,
+) -> None:
+    world.temperatures = [None]
+    capture = _run(world, tmp_path, _experiment(below_c=60.0, sensors=sensors))
+    assert clock.slept == []
+    assert capture.cooldowns == tuple(
+        Cooldown(round=n, below_c=60.0, waited_s=0.0, reached=False) for n in range(1, ROUNDS + 1)
+    )
+    message = (
+        f"no temperature sensor{named} could be read, so round 1 started without the cool-down wait"
+    )
+    assert _notes(capture, NOTE_COOLDOWN_NO_SENSOR) == [message]
+    assert _notes(capture, NOTE_COOLDOWN_NOT_REACHED) == []
+    assert capsys.readouterr().err.count(f"pairbench: note: {NOTE_COOLDOWN_NO_SENSOR}:") == 1
+
+
+def test_the_wait_needs_the_machine_checks_on() -> None:
+    with pytest.raises(Refusal) as caught:
+        build_plan(_experiment(mode="off", below_c=60.0))
+    assert caught.value.code == "E_USAGE"
+    assert caught.value.exit_code == EXIT_USAGE
+    assert caught.value.message == (
+        "gates.cooldown.below_c needs --gates warn or enforce: --gates off skips the machine "
+        "checks, the cool-down wait before each round among them"
+    )

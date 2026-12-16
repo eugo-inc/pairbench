@@ -412,6 +412,8 @@ Better = Literal["lower", "higher", "none"]
 Direction = Literal["lower", "higher"]
 CaseKind = Literal["time", "rate", "efficiency", "count", "other"]
 Phase = Literal["warmup", "round"]
+# When the machine's state was read: before the first launch or after the last.
+StateWhen = Literal["start", "end"]
 GateMode = Literal["off", "warn", "enforce"]
 GateStatus = Literal["pass", "fail", "degraded", "unavailable"]
 EndStatus = Literal["complete", "failed", "interrupted"]
@@ -934,6 +936,10 @@ NOTE_LAUNCH_COST_SHARE: Final = "launch_cost_share"
 NOTE_LAUNCH_COST_NOT_MEASURED: Final = "launch_cost_not_measured"
 NOTE_TOOL_ON_PINNED_CPUS: Final = "tool_on_pinned_cpus"
 NOTE_RESOURCE_FIGURE_MISSING: Final = "resource_figure_missing"
+# The machine's state and the cool-down wait before each round.
+NOTE_MACHINE_STATE_CHANGED: Final = "machine_state_changed"
+NOTE_COOLDOWN_NOT_REACHED: Final = "cooldown_not_reached"
+NOTE_COOLDOWN_NO_SENSOR: Final = "cooldown_no_sensor"
 # The explain step, the charts and the report page.
 NOTE_INSTRUMENT_SKIPPED: Final = "instrument_skipped"
 NOTE_EXPLAIN_SKIPPED: Final = "explain_skipped"
@@ -3019,6 +3025,37 @@ class CensusSettings(_Model):
 
 
 @dataclass(frozen=True)
+class CooldownSettings(_Model):
+    """The cool-down wait before each measured round. It is off while ``below_c`` is unset.
+
+    With ``below_c`` set, the run waits before each round until the
+    temperature the machine reports is below ``below_c`` degrees Celsius,
+    reading it every ``interval_s`` seconds, for at most ``max_wait_s``
+    seconds; then the round starts. ``sensors`` names the sensors to read by
+    the name the kernel gives them: the type of a thermal zone or the name of
+    a hardware monitor. Empty reads every one, and the highest reading counts.
+    """
+
+    LIMITS: ClassVar[Mapping[str, Mapping[str, Any]]] = {
+        "below_c": {"exclusiveMinimum": 0},
+        "max_wait_s": {"minimum": 0},
+        "interval_s": {"exclusiveMinimum": 0},
+    }
+
+    below_c: float | None = None
+    max_wait_s: float = 600.0
+    interval_s: float = 2.0
+    sensors: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        super().__post_init__()
+        if not all(name.strip() for name in self.sensors):
+            raise ValueError("gates.cooldown.sensors must be a list of texts that are not empty")
+        if any("\0" in name for name in self.sensors):
+            raise ValueError("gates.cooldown.sensors must not hold a NUL character")
+
+
+@dataclass(frozen=True)
 class Witness(_Model):
     """What was seen of the machine during one launch. It holds no measurement.
 
@@ -3188,7 +3225,8 @@ class GateSettings(_Model):
     ``locks`` itself in the re-check. Two paths name the same lock when they
     are the same text once repeated slashes and ``.`` parts are folded; no
     file is read, and a ``..`` part is kept, as a link before it changes the
-    file the path names.
+    file the path names. ``cooldown`` is the wait before each round
+    (``CooldownSettings``), off by default.
     """
 
     LIMITS: ClassVar[Mapping[str, Mapping[str, Any]]] = {
@@ -3208,6 +3246,7 @@ class GateSettings(_Model):
     stop_file: str | None = None
     min_gpu_free_mib: float | None = None
     check_locks: tuple[str, ...] = ()
+    cooldown: CooldownSettings = field(default_factory=CooldownSettings)
 
     def __post_init__(self) -> None:
         super().__post_init__()
@@ -4210,6 +4249,20 @@ def _read_config(data: Mapping[str, Any]) -> Experiment:
     quiet_t = gates_t.table("quiet")
     census_t = gates_t.table("census")
     discard_t = gates_t.table("discard")
+    cooldown_t = gates_t.table("cooldown")
+    cooldown = _settings(
+        CooldownSettings,
+        below_c=cooldown_t.take(
+            "below_c", _c_limited(_c_number, CooldownSettings, "below_c"), None
+        ),
+        max_wait_s=cooldown_t.take(
+            "max_wait_s", _c_limited(_c_number, CooldownSettings, "max_wait_s"), 600.0
+        ),
+        interval_s=cooldown_t.take(
+            "interval_s", _c_limited(_c_number, CooldownSettings, "interval_s"), 2.0
+        ),
+        sensors=cooldown_t.take("sensors", _c_strs, ()),
+    )
     gates = _settings(
         GateSettings,
         mode=gates_t.take("mode", _c_enum(*GATE_MODES), "warn"),
@@ -4245,8 +4298,9 @@ def _read_config(data: Mapping[str, Any]) -> Experiment:
                 "max_busy_cores", _c_limited(_c_number, DiscardThresholds, "max_busy_cores"), 2.0
             )
         ),
+        cooldown=cooldown,
     )
-    for t in (quiet_t, census_t, discard_t, gates_t):
+    for t in (quiet_t, census_t, discard_t, cooldown_t, gates_t):
         t.done()
 
     rule_t = top.table("rule")
@@ -4461,6 +4515,20 @@ def _side_to_config(side: Side, overrides: Mapping[str, Any], redact: bool) -> d
     return _drop_unset(out)
 
 
+def _cooldown_to_config(cooldown: CooldownSettings) -> dict[str, Any] | None:
+    """The ``gates.cooldown`` table, or ``None`` when every key of it has its default."""
+    if cooldown == CooldownSettings():
+        return None
+    return _drop_unset(
+        {
+            "below_c": cooldown.below_c,
+            "max_wait_s": cooldown.max_wait_s,
+            "interval_s": cooldown.interval_s,
+            "sensors": list(cooldown.sensors),
+        }
+    )
+
+
 def _experiment_to_config(exp: Experiment, *, redact: bool) -> dict[str, Any]:
     run = exp.run
     same = run.same_vs_same
@@ -4525,6 +4593,8 @@ def _experiment_to_config(exp: Experiment, *, redact: bool) -> dict[str, Any]:
                     "stop_file": exp.gates.stop_file,
                     "min_gpu_free_mib": exp.gates.min_gpu_free_mib,
                     "check_locks": list(exp.gates.check_locks) or None,
+                    # Recorded only when it differs from its default, for the same reason.
+                    "cooldown": _cooldown_to_config(exp.gates.cooldown),
                 }
             ),
         },
@@ -4668,6 +4738,10 @@ CONFIG_KEYS: Final[tuple[str, ...]] = (
     "gates.stop_file",
     "gates.min_gpu_free_mib",
     "gates.check_locks",
+    "gates.cooldown.below_c",
+    "gates.cooldown.max_wait_s",
+    "gates.cooldown.interval_s",
+    "gates.cooldown.sensors",
     "rule.name",
     "rule.fail_on",
     "cases.primary",
@@ -14713,6 +14787,56 @@ class Launch(_Model):
 
 
 @dataclass(frozen=True)
+class MachineStateRecord(_Model):
+    """The settings of the machine that change timing, read at the start or the end of a run.
+
+    ``when`` is ``start`` for the reading before the machine checks and the
+    first launch, and ``end`` for the one after the last launch, before the
+    end record. ``values`` maps each name the machine facts read
+    (``pairbench.provenance.STATE_KEYS``, and one ``vulnerability.NAME`` per
+    CPU vulnerability the kernel lists) to the text read, or to ``unknown``
+    when it could not be read. It holds no host name, user name, device id or
+    path. A run whose sides are result files reads neither.
+    """
+
+    RECORD: ClassVar[str | None] = "machine_state"
+    OPTIONAL: ClassVar[frozenset[str] | None] = frozenset()
+
+    when: StateWhen
+    values: Mapping[str, str] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class Cooldown(_Model):
+    """The cool-down wait before one measured round (``CooldownSettings``).
+
+    ``below_c`` is the limit, in degrees Celsius. ``waited_s`` is how long
+    the run waited, in seconds. ``before_c`` is the temperature read when the
+    wait began and ``after_c`` the one read when it ended; both are ``None``
+    when no sensor could be read. ``sensor`` is the kernel's name of the
+    sensor that read highest at the end, or ``None`` likewise. ``reached`` is
+    true when the round started below the limit. The record holds no
+    measured value and is written before the round's first launch.
+    """
+
+    RECORD: ClassVar[str | None] = "cooldown"
+    OPTIONAL: ClassVar[frozenset[str] | None] = frozenset()
+    LIMITS: ClassVar[Mapping[str, Mapping[str, Any]]] = {
+        "round": {"minimum": 1},
+        "below_c": {"exclusiveMinimum": 0},
+        "waited_s": {"minimum": 0},
+    }
+
+    round: int
+    below_c: float
+    waited_s: float
+    reached: bool
+    before_c: float | None = None
+    after_c: float | None = None
+    sensor: str | None = None
+
+
+@dataclass(frozen=True)
 class LaunchCost(_Model):
     """What a launch costs before the workload does anything.
 
@@ -14911,6 +15035,8 @@ RECORD_TYPES: Final[Mapping[str, type[_Model]]] = {
     "launch_cost": LaunchCost,
     "note": Note,
     "end": End,
+    "machine_state": MachineStateRecord,
+    "cooldown": Cooldown,
 }
 
 Record = (
@@ -14927,6 +15053,8 @@ Record = (
     | LaunchCost
     | Note
     | End
+    | MachineStateRecord
+    | Cooldown
 )
 
 
@@ -15010,7 +15138,9 @@ class Capture(_Coerced):
     ``case_key`` is the run's own key for the marks it adds to case names
     (``CaseKeyRecord``), or ``None`` when no name needed one; ``case_names``
     holds the names the run gave to ids it cut or hid, from every
-    ``case_names`` record, in order.
+    ``case_names`` record, in order. ``machine_states`` holds the
+    ``machine_state`` records, the start first, and ``cooldowns`` the wait
+    before each round that waited, in round order.
 
     The positive-control entry has a side record with the role ``control``
     and one launch per round at the position one past the lineup's length.
@@ -15032,6 +15162,8 @@ class Capture(_Coerced):
     launch_cost: LaunchCost | None = None
     case_key: str | None = None
     case_names: tuple[CaseName, ...] = ()
+    machine_states: tuple[MachineStateRecord, ...] = ()
+    cooldowns: tuple[Cooldown, ...] = ()
 
     @property
     def complete(self) -> bool:
@@ -15292,10 +15424,12 @@ class Capture(_Coerced):
     def to_records(self) -> list[dict[str, Any]]:
         """Return the records of the capture, one plain dict per line of ``capture.jsonl``.
 
-        The order is: header, machine, sides, gates, lineup, later cases, the
-        key for the marks of case names and the names that carry one, each
-        launch followed by its observations, notes, end. The cost of a launch, when one was
-        measured, follows the warm-up launches.
+        The order is: header, machine, the machine's state at the start, sides,
+        gates, lineup, later cases, the key for the marks of case names and the
+        names that carry one, each launch followed by its observations, notes,
+        the machine's state at the end, end. The cost of a launch, when one was
+        measured, follows the warm-up launches, and the cool-down wait of a
+        round comes before the round's first launch.
 
         The end record carries, in ``sha256_of_preceding``, the SHA-256 of the
         records before it written as a run writes them: each as
@@ -15309,6 +15443,7 @@ class Capture(_Coerced):
         out: list[dict[str, Any]] = [self.header.to_json()]
         if self.machine is not None:
             out.append(self.machine.to_json())
+        out += [m.to_json() for m in self.machine_states if m.when == "start"]
         out += [s.to_json() for s in self.sides]
         out += [g.to_json() for g in self.gates]
         known: set[str] = set()
@@ -15326,17 +15461,22 @@ class Capture(_Coerced):
         for obs in self.observations:
             by_seq.setdefault(obs.seq, []).append(obs)
         cost = self.launch_cost
+        waits = {c.round: c for c in self.cooldowns}
         for launch in self.launches:
             if cost is not None and launch.phase != "warmup":
                 out.append(cost.to_json())
                 cost = None
+            if launch.phase == "round" and launch.round in waits:
+                out.append(waits.pop(launch.round).to_json())
             out.append(launch.to_json())
             out += [o.to_json() for o in by_seq.pop(launch.seq, [])]
         for rest in by_seq.values():
             out += [o.to_json() for o in rest]
         if cost is not None:
             out.append(cost.to_json())
+        out += [c.to_json() for c in waits.values()]
         out += [n.to_json() for n in self.notes]
+        out += [m.to_json() for m in self.machine_states if m.when == "end"]
         if self.end is not None:
             digest = hashlib.sha256()
             for record in out:
@@ -15372,6 +15512,8 @@ class Capture(_Coerced):
         launches: list[Launch] = []
         observations: list[Observation] = []
         notes: list[Note] = []
+        states: list[MachineStateRecord] = []
+        cooldowns: list[Cooldown] = []
         for data in records:
             record = record_from_json(data)
             if isinstance(record, Observation):
@@ -15408,6 +15550,14 @@ class Capture(_Coerced):
                 if cost is not None:
                     raise Refusal("E_USAGE", "a capture has two launch_cost records")
                 cost = record
+            elif isinstance(record, MachineStateRecord):
+                if any(state.when == record.when for state in states):
+                    raise Refusal(
+                        "E_USAGE", f"a capture has two machine_state records of the {record.when}"
+                    )
+                states.append(record)
+            elif isinstance(record, Cooldown):
+                cooldowns.append(record)
         if header is None:
             raise Refusal("E_USAGE", "a capture needs a header record")
         return cls(
@@ -15426,6 +15576,8 @@ class Capture(_Coerced):
             launch_cost=cost,
             case_key=key,
             case_names=tuple(names),
+            machine_states=tuple(sorted(states, key=lambda state: state.when != "start")),
+            cooldowns=tuple(sorted(cooldowns, key=lambda wait: wait.round)),
         )
 
     @classmethod
@@ -17365,6 +17517,8 @@ __all__ = [
     "ControlCase",
     "ControlSettings",
     "Controls",
+    "Cooldown",
+    "CooldownSettings",
     "CounterRow",
     "CpuGroup",
     "CpuRecord",
@@ -17402,6 +17556,7 @@ __all__ = [
     "MachineLoad",
     "MachineRecord",
     "MachineState",
+    "MachineStateRecord",
     "MachineSummary",
     "MatchingInfo",
     "Note",
