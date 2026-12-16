@@ -10,6 +10,8 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 from pairbench.gates.team import (
     TeamSampler,
     cgroup_path,
@@ -166,3 +168,97 @@ def _wait(team: TeamSampler, done: Callable[[], bool]) -> dict[str, Any]:
     while not done() and time.monotonic() < deadline:
         time.sleep(0.01)
     return team.stop()
+
+
+# The container's own group under each engine and cgroup manager, and the processes beside it
+# whose group names the container too: podman's monitor, conmon, in a group of its own.
+IDENT = "cd" * 32
+# The slice a rootless engine runs its containers in.
+USER_SLICE = "/user.slice/user-1.slice/user@1.service/user.slice"
+
+
+def _container_tree(tmp_path: Path, groups: dict[int, str], own: str) -> tuple[Tree, Path]:
+    """A tree whose processes ``groups`` sit in those control groups, with the container's
+    threads 1201 and 1202 listed in the group ``own``."""
+    tree = Tree(tmp_path / "root")
+    tree.write("proc/1/cgroup", "0::/init.scope\n")
+    for pid, group in groups.items():
+        tree.write(f"proc/{pid}/cgroup", f"0::{group}\n")
+        thread(tree, pid, "0-7", 0, 0)
+    tree.write(f"sys/fs/cgroup{own}/cgroup.threads", "1201\n1202\n")
+    tree.write(f"sys/fs/cgroup{own}/cpu.stat", "usage_usec 4000000\n")
+    thread(tree, 1202, "0-7", 0, 0)
+    id_file = tmp_path / "container.id"
+    id_file.write_text(IDENT)
+    return tree, id_file
+
+
+@pytest.mark.parametrize(
+    ("groups", "own"),
+    [
+        pytest.param(
+            {1201: f"/system.slice/docker-{IDENT}.scope"},
+            f"/system.slice/docker-{IDENT}.scope",
+            id="docker-systemd",
+        ),
+        pytest.param(
+            {1201: f"/system.slice/docker-{IDENT}.scope/init"},
+            f"/system.slice/docker-{IDENT}.scope/init",
+            id="docker-systemd-subgroup",
+        ),
+        pytest.param(
+            {
+                1200: f"/machine.slice/libpod-conmon-{IDENT}.scope",
+                1201: f"/machine.slice/libpod-{IDENT}.scope",
+            },
+            f"/machine.slice/libpod-{IDENT}.scope",
+            id="podman-systemd-conmon-first",
+        ),
+        pytest.param(
+            {
+                1200: f"{USER_SLICE}/libpod-conmon-{IDENT}.scope",
+                1201: f"{USER_SLICE}/libpod-{IDENT}.scope/container",
+            },
+            f"{USER_SLICE}/libpod-{IDENT}.scope/container",
+            id="podman-systemd-rootless-subgroup",
+        ),
+        pytest.param(
+            {1201: f"/docker/{IDENT}"},
+            f"/docker/{IDENT}",
+            id="docker-cgroupfs",
+        ),
+        pytest.param(
+            {1200: f"/libpod_parent/libpod-{IDENT}/conmon", 1201: f"/libpod_parent/libpod-{IDENT}"},
+            f"/libpod_parent/libpod-{IDENT}",
+            id="podman-cgroupfs-conmon-first",
+        ),
+    ],
+)
+def test_the_container_s_own_group_is_found_never_its_monitor_s(
+    tmp_path: Path, groups: dict[int, str], own: str
+) -> None:
+    tree, id_file = _container_tree(tmp_path, groups, own)
+    team = sampler(tree, Clock(), cpus_set="0-7")
+    team.container_id_file(id_file)
+    team.sample()
+    record = team.stop()
+    assert team._cgroup == own
+    assert (record["samples"], record["threads"], record["cpu_s"]) == (1, 2, 4.0)
+
+
+def test_a_group_that_only_holds_the_id_inside_a_longer_name_is_not_the_container(
+    tmp_path: Path,
+) -> None:
+    tree, id_file = _container_tree(
+        tmp_path,
+        {
+            1200: f"/machine.slice/libpod-conmon-{IDENT}.scope",
+            1201: f"/system.slice/other-{IDENT}-copy.scope",
+        },
+        "/unused",
+    )
+    team = sampler(tree, Clock(), cpus_set="0-7")
+    team.container_id_file(id_file)
+    team.sample()
+    assert team._cgroup is None
+    assert team.stop()["samples"] == 0

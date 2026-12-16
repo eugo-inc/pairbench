@@ -104,6 +104,24 @@ def cgroup_path(text: str | None) -> str | None:
     return None
 
 
+def in_container(path: str | None, ident: str) -> bool:
+    """Whether the control group ``path`` is the container ``ident``'s own, or one inside it.
+
+    The container's own group is a part of the path named exactly ``docker-ID.scope`` or
+    ``libpod-ID.scope``, as the engines name it under systemd, or ``libpod-ID`` or ``ID``,
+    as they name it in a tree of their own (cgroupfs). A group of the engine's monitor,
+    which podman names after the container too (``libpod-conmon-ID.scope``, or a group
+    ``conmon``), never is.
+    """
+    if not path or not ident:
+        return False
+    parts = path.split("/")
+    if any("conmon" in part for part in parts):
+        return False
+    own = {f"docker-{ident}.scope", f"libpod-{ident}.scope", f"libpod-{ident}", ident}
+    return any(part in own for part in parts)
+
+
 class TeamSampler:
     """Samples the thread team of one launch (``api.LaunchWatch``).
 
@@ -243,7 +261,8 @@ class TeamSampler:
         return tids[:MAX_THREADS]
 
     def _find_container(self) -> None:
-        """Find the control group of the launch's container once its id is written."""
+        """Find the control group of the launch's container once its id is written: that of
+        the first process in the container's own group (``in_container``)."""
         with self._guard:
             id_file = self._id_file
         if id_file is None or self._cgroup is not None:
@@ -260,7 +279,7 @@ class TeamSampler:
             if not name.isdigit():
                 continue
             path = cgroup_path(self._root.text(f"proc/{name}/cgroup"))
-            if path is not None and self._container_id in path:
+            if path is not None and in_container(path, self._container_id):
                 self._cgroup = path
                 with self._guard:
                     self._roots.append(int(name))
@@ -380,6 +399,7 @@ __all__ = [
     "TEAM_POLL_S",
     "TeamSampler",
     "cgroup_path",
+    "in_container",
     "read_allowed",
     "read_environ",
     "read_schedstat",
