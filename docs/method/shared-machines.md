@@ -129,7 +129,7 @@ The results hold each side's team under `teams`. They name the thread-shaping va
 
 Two notes warn about teams that load makes fragile. Neither changes a verdict.
 
-- `team_full_width`: a side ran as many threads at once as the CPUs it may use, or more. Any other work on those CPUs then slows the whole team, so its figures depend on the load beside it. Give the team fewer threads than CPUs, or report the load with the result.
+- `team_full_width`: a side ran two threads or more at once, as many as the CPUs it may use, or more. Any other work on those CPUs then slows the whole team, so its figures depend on the load beside it. Give the team fewer threads than CPUs, or report the load with the result.
 - `team_pinned_under_load`: such a team was pinned one thread to each CPU while other work kept the machine above the quiet threshold. A pinned thread cannot move off a busy CPU, and the team waits for it. This note is louder: the side's figures hold only at this load.
 
 ## What the twins cannot see
@@ -149,11 +149,11 @@ $ pairbench run --side new=cmd:./new --side old=cmd:./old --beside cpu:25,cache:
 | `cpu:P` | P percent of the machine's CPUs as processes that always run: `cpu:25` on 16 CPUs is 4 processes, `cpu:100` is 16, at least 1 |
 | `cache:P` | as many processes, each sweeping a buffer of its own of `beside.buffer_mib` MiB (64 by default), one read and one write per cache line, so they load the caches and the memory as well as the CPUs |
 
-The processes are the Python interpreter that runs pairbench, each running a short program of the standard library; nothing is installed. They start before a level's launches, run in a process group of their own, and stop when the level's launches end. They never outlive the run: they are stopped however the run ends, and each exits by itself when pairbench exits, also when pairbench is killed. Each caps its own memory at its buffer and a margin, and a `cache` level whose buffers would take more than half of the memory the machine has available is refused before it starts. A level whose processes cannot start fails the run with `E_BESIDE_FAILED`. The processes are not pinned, as other users' work is not. The cores they use are left out of the load of other work that the witnesses record, and the results give them apart. In a pinned run the witness counts the CPUs outside the pinned set only, so the share of those cores left out is the share of the machine's CPUs that lie outside the set, as an even spread of the processes over the machine gives it.
+The processes are the Python interpreter that runs pairbench, each running a short program of the standard library; nothing is installed. They start before a level's launches, run in a process group of their own, and stop when the level's launches end. They never outlive the run: they are stopped however the run ends, and each exits by itself when pairbench exits, also when pairbench is killed. On Linux, each caps its own memory at its buffer and a margin, and a `cache` level whose buffers would take more than half of the memory the machine has available is refused before it starts. On macOS neither is done: give a `cache` level buffers that fit in the memory the machine has free. A level whose processes cannot start fails the run with `E_BESIDE_FAILED`.
+
+The processes are not pinned, as other users' work is not: they may run on every CPU pairbench could use when the run started, the pinned set included, although pairbench moves its own threads off that set. The cores they use are left out of the load of other work that the witnesses record, and the results give them apart. In a pinned run the busy-core witness counts the CPUs outside the pinned set only, and all of the generated load's cores are left out of it all the same: the kernel puts the processes mostly on the CPUs the launch leaves idle, outside the set, and what they ran on the pinned CPUs is left out with the rest, so the load of other work can read low by that much, never high. The witness of the CPUs that share a cache with the pinned set leaves out a share of those cores: the share of the CPUs the processes may use that lie in those caches, as an even spread of the processes over their CPUs gives it.
 
 Each level has a capture and results of its own, under `beside/LEVEL/` in the run folder, such as `beside/cpu-25/results.json`. Each level is analyzed on its own, as a run of its own is: its own twins, floors and correction over its primary cases; the correction does not span the levels. The run's own `capture.jsonl` and `results.json` hold the rounds without generated load: only they set the verdicts of `comparisons` and the exit code. The results hold under `beside` every primary case of every pair at every level, and the reports show them side by side; a made-up example:
-
-A made-up example:
 
 ```text
 Beside generated load
@@ -163,6 +163,8 @@ matmul  new vs old  1.30x faster FASTER  1.10x slower SLOWER (FLIPPED)  1.02x sl
 ```
 
 A level is `FLIPPED` when the verdict without load and the verdict at the level both have a direction and the two are opposite; the note `beside_sign_flipped` names each such case and level. `direction lost` and `direction appeared` say when only one of the two has a direction. A ratio that crosses 1 with no verdict on either side is not a flip.
+
+The note `beside_level_short` says a level fell short: some of its processes stopped during a round, so the level ran with less load than it asks for; or its rounds could not be analyzed, and the summary shows no figure for it. It changes no verdict.
 
 A run with two levels takes about three times as long as the same run without them, and one with N levels about N + 1 times; `pairbench plan` says how many more launches it makes. `pairbench compare` refuses to pool captures of different levels (`E_POOL_BESIDE`), since a pool would mix rounds with and without load into one verdict.
 
@@ -188,6 +190,6 @@ The verdict is computed from all rounds. The analysis is then repeated without t
 | Disturbed rounds | full | full | off: no independent witness | full |
 | Load beside the verdicts | full | machine-wide view, labeled | `not known`: no independent witness | full |
 | Thread teams | full | the container's own processes | not recorded | full |
-| Generated load | full | full | full, its cores not left out | full |
+| Generated load | full | full | runs; no memory cap or check, its cores not left out | full |
 
 "Full" means the check works there; it does not mean the run waits. An automated pipeline is detected by the `CI` environment variable holding a true value.

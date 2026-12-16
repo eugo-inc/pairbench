@@ -301,7 +301,7 @@ Exit code 5.
 
 Exit code 5.
 
-**Cause.** A process of the [generated load](../method/shared-machines.md#generated-load-beside-the-sides) of a level of `beside.levels` could not start, or stopped before it said it was ready, or was not ready within a minute; or the buffers of a `cache` level, `beside.buffer_mib` for each of its processes, would take more than half of the memory the machine has available, which is refused before any starts. A `cache` process stops when it cannot get the memory of its buffer. The processes already started are stopped, and the capture is marked failed.
+**Cause.** A process of the [generated load](../method/shared-machines.md#generated-load-beside-the-sides) of a level of `beside.levels` could not start, or stopped before it said it was ready, or was not ready within a minute; or, on Linux, the buffers of a `cache` level, `beside.buffer_mib` for each of its processes, would take more than half of the memory the machine has available, which is refused before any starts. A `cache` process stops when it cannot get the memory of its buffer. The processes already started are stopped, and the capture is marked failed.
 
 **Fix.** Give a `cache` level a smaller `beside.buffer_mib`, ask for a smaller share of the CPUs, or free memory on the machine.
 
