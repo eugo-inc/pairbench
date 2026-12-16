@@ -1512,9 +1512,10 @@ class ToolFact:
 class Temperature:
     """The highest temperature the machine's sensors read, in degrees Celsius.
 
-    ``sensor`` is the kernel's name of the sensor that read it: the type of a
-    thermal zone, or the name of a hardware monitor and the label of the
-    input when it has one. It names a driver, never the machine.
+    ``sensor`` is the name the kernel gives the sensor that read it: the type
+    of a thermal zone, or the name of a hardware monitor and the label of the
+    input when it has one, cut to 64 characters. These are names of drivers
+    and devices; the host name and user names are not among them.
     """
 
     celsius: float

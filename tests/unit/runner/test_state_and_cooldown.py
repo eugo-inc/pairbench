@@ -12,6 +12,7 @@ import pytest
 
 from pairbench import registry, runner
 from pairbench.api import API_VERSION, GROUP_GATES, GateContext, Temperature
+from pairbench.capture.reader import JsonlReader
 from pairbench.errors import EXIT_USAGE, Refusal
 from pairbench.model import (
     FILE_CAPTURE,
@@ -322,3 +323,64 @@ def test_the_wait_needs_the_machine_checks_on() -> None:
         "gates.cooldown.below_c needs --gates warn or enforce: --gates off skips the machine "
         "checks, the cool-down wait before each round among them"
     )
+
+
+def test_a_sensor_lost_during_a_wait_keeps_the_wait_going_to_the_cap(
+    world: World, tmp_path: Path, clock: _Clock
+) -> None:
+    world.temperatures = [_hot(85.0), None]
+    capture = _run(world, tmp_path, _experiment(below_c=60.0, interval_s=2.0, max_wait_s=5.0))
+    assert clock.slept == [2.0, 2.0, 1.0]
+    assert capture.cooldowns[0] == Cooldown(
+        round=1,
+        below_c=60.0,
+        waited_s=5.0,
+        reached=False,
+        before_c=85.0,
+        after_c=85.0,
+        sensor=SENSOR,
+    )
+    assert capture.cooldowns[1:] == tuple(
+        Cooldown(round=n, below_c=60.0, waited_s=0.0, reached=False) for n in range(2, ROUNDS + 1)
+    )
+    assert _notes(capture, NOTE_COOLDOWN_NOT_REACHED) == [
+        f"1 of {ROUNDS} rounds started at or above the cool-down limit of 60 C after the longest "
+        "wait, 5 s; the first was round 1, at 85 C on the sensor made_up_zone; the capture holds "
+        "each round's wait"
+    ]
+    assert _notes(capture, NOTE_COOLDOWN_NO_SENSOR) == [
+        "no temperature sensor could be read, so round 2 started without the cool-down wait"
+    ]
+
+
+def test_an_interrupt_while_the_end_state_is_written_records_it_once(
+    world: World, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def interrupted(start: Any, end: Any) -> list[str]:
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(runner, "state_changes", interrupted)
+    with pytest.raises(Refusal) as caught:
+        _run(world, tmp_path, _experiment(mode="off"))
+    assert caught.value.code == "E_INTERRUPTED"
+    records = [r for r in _records(tmp_path) if r["t"] in ("machine_state", "end")]
+    assert [(r["t"], r.get("when"), r.get("status")) for r in records] == [
+        ("machine_state", "start", None),
+        ("machine_state", "end", None),
+        ("end", None, "interrupted"),
+    ]
+    (capture,) = JsonlReader().read(tmp_path / "run" / FILE_CAPTURE)
+    assert [s.when for s in capture.machine_states] == ["start", "end"]
+
+
+def test_an_error_while_the_end_state_is_written_leaves_a_complete_run_complete(
+    world: World, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def broken(start: Any, end: Any) -> list[str]:
+        raise RuntimeError("made-up failure")
+
+    monkeypatch.setattr(runner, "state_changes", broken)
+    capture = _run(world, tmp_path, _experiment(mode="off"))
+    assert capture.complete
+    assert [s.when for s in capture.machine_states] == ["start", "end"]
+    assert _notes(capture, NOTE_MACHINE_STATE_CHANGED) == []

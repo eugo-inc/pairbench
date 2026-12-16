@@ -943,6 +943,8 @@ class _Run:
         self.state_start: dict[str, str] | None = None
         # The cool-down wait before each round, in round order.
         self.cooldowns: list[Cooldown] = []
+        # Whether the records before the end record were written; they are written once.
+        self.closing = False
 
     def entry(self, name: str) -> Side:
         """The resolved side ``name`` as the capture records it, with its working folder."""
@@ -2263,10 +2265,9 @@ def _end(run: _Run, status: EndStatus) -> End | None:
     writer = run.writer
     if writer is None or not writer.open:
         return None
-    if status == "complete":
-        _before_end(run)
-    else:
-        # A run that failed or was interrupted still records what it can.
+    if not run.closing:
+        # Once only: an interrupt or an error while they are written ends the run again here.
+        run.closing = True
         with contextlib.suppress(Exception):
             _before_end(run)
     run.notes.flush()
@@ -2329,25 +2330,28 @@ def _cool_down(run: _Run, round_: int) -> None:
     if limit is None or gates.mode == "off":
         return
     start = _clock()
-    first = current = run.services.facts.temperature(settings.sensors)
-    while current is not None and current.celsius >= limit:
+    first = last = reading = run.services.facts.temperature(settings.sensors)
+    # A reading that fails during the wait counts as not cool enough: the wait goes on.
+    while first is not None and (reading is None or reading.celsius >= limit):
         left = settings.max_wait_s - (_clock() - start)
         if left <= 0:
             break
         _sleep(min(settings.interval_s, left))
-        current = run.services.facts.temperature(settings.sensors)
+        reading = run.services.facts.temperature(settings.sensors)
+        if reading is not None:
+            last = reading
     record = Cooldown(
         round=round_,
         below_c=limit,
         waited_s=round(max(0.0, _clock() - start), 3),
-        reached=current is not None and current.celsius < limit,
+        reached=reading is not None and reading.celsius < limit,
         before_c=None if first is None else first.celsius,
-        after_c=None if current is None else current.celsius,
-        sensor=None if current is None else current.sensor,
+        after_c=None if last is None else last.celsius,
+        sensor=None if last is None else last.sensor,
     )
     run.write(record)
     run.cooldowns.append(record)
-    if current is None:
+    if first is None:
         named = f" named in gates.cooldown.sensors ({', '.join(settings.sensors)})"
         run.notes.once(
             NOTE_COOLDOWN_NO_SENSOR,

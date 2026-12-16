@@ -14812,11 +14812,12 @@ class Cooldown(_Model):
 
     ``below_c`` is the limit, in degrees Celsius. ``waited_s`` is how long
     the run waited, in seconds. ``before_c`` is the temperature read when the
-    wait began and ``after_c`` the one read when it ended; both are ``None``
-    when no sensor could be read. ``sensor`` is the kernel's name of the
-    sensor that read highest at the end, or ``None`` likewise. ``reached`` is
-    true when the round started below the limit. The record holds no
-    measured value and is written before the round's first launch.
+    wait began and ``after_c`` the last one read during it; a reading that
+    fails during the wait keeps the wait going. Both are ``None`` when no
+    sensor could be read at the start. ``sensor`` is the name the kernel gives
+    the sensor of ``after_c``, or ``None`` likewise. ``reached`` is true when
+    the round started below the limit. The record holds no measured value and
+    is written before the round's first launch.
     """
 
     RECORD: ClassVar[str | None] = "cooldown"
