@@ -264,6 +264,20 @@ def test_a_pinned_full_width_team_on_a_quiet_machine_gets_the_plain_note() -> No
     assert [n.code for n in got.notes] == [NOTE_TEAM_FULL_WIDTH]
 
 
+def test_a_single_thread_on_the_one_cpu_it_is_pinned_to_gets_no_note() -> None:
+    # A side of one thread pinned to one CPU runs as many threads as its CPUs, but a team of
+    # one cannot slow itself down: no note.
+    single = team(threads=1, busy_threads=1, cpus=1, cpus_set="3", env={})
+    got = analyze(capture(teams(single, team(threads=2, busy_threads=1, env={}))))
+    assert got.teams is not None and team_width(got.teams[0]) == 1
+    assert got.teams[0].cpus == 1
+    assert NOTE_TEAM_FULL_WIDTH not in [n.code for n in got.notes]
+    # Two threads on two CPUs still get it.
+    pair = team(threads=2, busy_threads=2, cpus=2, cpus_set="2-3", env={})
+    got = analyze(capture(teams(pair, team(threads=2, busy_threads=1, env={}))))
+    assert [n.code for n in got.notes] == [NOTE_TEAM_FULL_WIDTH]
+
+
 def test_a_team_unseen_in_every_launch_is_read_from_its_variables() -> None:
     unseen = {"samples": 0, "cpus_set": "0-3", "env": {"OMP_NUM_THREADS": "4"}}
     got = analyze(capture(teams(dict(unseen, env_source="settings"), team(busy_threads=1))))

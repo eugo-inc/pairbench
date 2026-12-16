@@ -284,7 +284,8 @@ def team_notes(teams: Sequence[TeamSummary] | None, load: MachineLoad | None) ->
     threads may use (or, unknown, the machine's CPUs); a team pinned one thread to each
     CPU may use only the CPUs it is pinned to, whatever its unbound helper threads may
     use. Such a pinned team, while the median of other work was above the quiet
-    threshold, gets the louder note instead.
+    threshold, gets the louder note instead. A side that ran one thread at a time never
+    gets the plain note: as wide as one CPU, it has no thread of its own to wait for.
     """
     notes: list[Note] = []
     loaded = load is not None and load.median is not None and load.median > load.quiet_cores
@@ -306,6 +307,9 @@ def team_notes(teams: Sequence[TeamSummary] | None, load: MachineLoad | None) ->
                     "figures hold only at this load; leave CPUs free, or do not pin the team",
                 )
             )
+            continue
+        if width < 2:
+            # One thread at a time is no team: it cannot wait for a thread of its own.
             continue
         notes.append(
             Note(
