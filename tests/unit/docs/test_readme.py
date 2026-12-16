@@ -607,6 +607,7 @@ def test_a_mistyped_link_names_no_file(repo_root: Path, kit: Any, target: str) -
 @pytest.mark.parametrize(
     ("target", "path"),
     [
+        ("https://eugo.io/docs/pairbench/", "docs/index.md"),
         ("https://eugo.io/docs/pairbench/latest/", "docs/index.md"),
         ("https://eugo.io/docs/pairbench/latest/method/", "docs/method/index.md"),
         ("https://eugo.io/docs/pairbench/latest/method/sign-test/", "docs/method/sign-test.md"),

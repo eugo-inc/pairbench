@@ -128,6 +128,14 @@ def page_sources(repo_root: Path) -> dict[str, Path]:
     }
 
 
+def site_root(repo_root: Path) -> str:
+    """The base address of the documentation site, whose page sends the reader to the
+    latest version, so a link to it names the home page of the documentation."""
+    tool = load_tool(repo_root, "docs_site")
+    address = tool.read_address(repo_root)
+    return address.site + address.base
+
+
 def linked_file(repo_root: Path, target: str) -> Path | None:
     """The file of the repository a link written from the root names, or ``None``.
 
@@ -141,6 +149,8 @@ def linked_file(repo_root: Path, target: str) -> Path | None:
     sources = page_sources(repo_root)
     if path in sources:
         return sources[path]
+    if path == site_root(repo_root):
+        return repo_root / "docs" / "index.md"
     for start in REPOSITORY_FILES:
         if path.startswith(start):
             return repo_root / path[len(start) :]

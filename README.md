@@ -414,7 +414,8 @@ Listed on MCPRush:
 
 The full documentation is at [https://eugo.io/docs/pairbench/latest/](https://eugo.io/docs/pairbench/latest/). Its pages are written in Markdown in the
 [docs folder](https://github.com/eugo-inc/pairbench/tree/main/docs) of this repository, and the site is
-built from them.
+built from them. The address [https://eugo.io/docs/pairbench/](https://eugo.io/docs/pairbench/) always leads to the
+latest version.
 
 | Page | What it holds |
 |---|---|
