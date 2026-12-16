@@ -14795,8 +14795,9 @@ class MachineStateRecord(_Model):
     end record. ``values`` maps each name the machine facts read
     (``pairbench.provenance.STATE_KEYS``, and one ``vulnerability.NAME`` per
     CPU vulnerability the kernel lists) to the text read, or to ``unknown``
-    when it could not be read. It holds no host name, user name, device id or
-    path. A run whose sides are result files reads neither.
+    when it could not be read. The kernel command line enters only through
+    the allow-list ``pairbench.provenance.KERNEL_PARAMETERS``. A run whose
+    sides are result files reads neither.
     """
 
     RECORD: ClassVar[str | None] = "machine_state"
