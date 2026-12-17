@@ -17,8 +17,15 @@ from typing import Any, ClassVar
 
 import pytest
 
-from pairbench import runner
-from pairbench.api import CpuFacts, LaunchRequest
+from pairbench import registry, runner
+from pairbench.api import (
+    API_VERSION,
+    GROUP_GATES,
+    CpuFacts,
+    GateContext,
+    LaunchRequest,
+    Temperature,
+)
 from pairbench.capture.reader import JsonlReader
 from pairbench.capture.writer import CaptureWriter
 from pairbench.errors import Refusal
@@ -28,7 +35,9 @@ from pairbench.model import (
     DIR_BESIDE,
     FILE_CAPTURE,
     BesideSettings,
+    CooldownSettings,
     Experiment,
+    GateRecord,
     GateSettings,
     LaunchCostSettings,
     LaunchSettings,
@@ -351,3 +360,55 @@ def test_on_linux_every_round_launch_records_its_team(
     rounds = [x for x in launches if x["phase"] == "round"]
     assert rounds and all(x["witness"]["team"]["samples"] == 0 for x in rounds)
     assert all("team" not in x["witness"] for x in launches if x["phase"] == "warmup")
+
+
+class _PassingGate:
+    api_version: int = API_VERSION
+
+    def __init__(self, name: str) -> None:
+        self.name = name
+
+    def check(self, ctx: GateContext) -> GateRecord:
+        return GateRecord(name=self.name, mode=ctx.mode, status="pass")
+
+
+def test_the_cool_down_wait_comes_once_per_round_before_its_first_level(
+    world: World, stand_in: type[StandIn], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The wait runs once before a round's first level; the later levels of the round start
+    # after the launches and the generated load of the level before them, with no wait.
+    for name in ("cpus", "quiet", "census"):
+        monkeypatch.setitem(registry._state.builtins, (GROUP_GATES, name), _PassingGate(name))
+    events: list[tuple[str, int, str | None]] = []
+    made = runner._cool_down
+
+    def cool_down(run: Any, round_: int) -> None:
+        events.append(("wait", round_, None))
+        made(run, round_)
+
+    def during(request: LaunchRequest) -> None:
+        running = [m.level for m in stand_in.made if m.running]
+        events.append(("launch", request.round, running[0] if running else None))
+
+    monkeypatch.setattr(runner, "_cool_down", cool_down)
+    world.behaviour.during = during
+    world.temperatures = [Temperature(celsius=40.0, sensor="made_up_zone")]
+    experiment = dataclasses.replace(
+        _experiment("cpu:25"),
+        gates=GateSettings(mode="warn", cooldown=CooldownSettings(below_c=60.0)),
+    )
+    run_experiment(experiment, out=tmp_path / "run", services=world.services())
+    rounds = [e for e in events if e[1] in (1, 2)]
+    assert rounds == [
+        ("wait", 1, None),
+        *[("launch", 1, None)] * 5,
+        *[("launch", 1, "cpu:25")] * 5,
+        ("wait", 2, None),
+        *[("launch", 2, "cpu:25")] * 5,
+        *[("launch", 2, None)] * 5,
+    ]
+    assert [e[1] for e in events if e[0] == "wait"] == [1, 2, 3, 4, 5, 6]
+    run = tmp_path / "run"
+    for path in (run / FILE_CAPTURE, run / DIR_BESIDE / "cpu-25" / FILE_CAPTURE):
+        waits = [r["round"] for r in _records(path) if r["t"] == "cooldown"]
+        assert waits == [1, 2, 3, 4, 5, 6]

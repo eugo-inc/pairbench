@@ -130,6 +130,7 @@ from pairbench.model import (
     NOTE_HIDDEN_DIFFERENCE,
     NOTE_LAUNCH_COST_NOT_MEASURED,
     NOTE_MACHINE_STATE_CHANGED,
+    NOTE_MACHINE_STATE_UNREAD,
     NOTE_NEW_CASE,
     NOTE_RESOURCE_FIGURE_MISSING,
     NOTE_TOOL_ON_PINNED_CPUS,
@@ -292,7 +293,9 @@ class _Notes:
 
     Notes given before the capture is open are printed at once and written
     when it opens. While a launch runs they are held, and printed and written
-    after it. ``once`` gives a note a single time per run for its key.
+    after it. ``once`` gives a note a single time per run for its key. A note is
+    written once into its capture, even when an interrupt stops its write after
+    the line is out: the flush that follows sees the line and goes on.
     """
 
     def __init__(self) -> None:
@@ -302,6 +305,8 @@ class _Notes:
         self._unwritten: list[Note] = []
         self._holding = 0
         self._given: set[tuple[str, str]] = set()
+        # The note being written, its capture and the length of the file before its write.
+        self._at: tuple[Note, CaptureWriter, int] | None = None
         self.notes: list[Note] = []
 
     def __call__(self, code: str, message: str) -> None:
@@ -341,9 +346,18 @@ class _Notes:
         self._unprinted.clear()
         writer = self._writer if self._route is None else (self._route() or self._writer)
         if writer is not None and writer.open:
-            for note in self._unwritten:
-                writer.write(note)
-            self._unwritten.clear()
+            while self._unwritten:
+                self._write_once(writer, self._unwritten[0])
+                del self._unwritten[0]
+
+    def _write_once(self, writer: CaptureWriter, note: Note) -> None:
+        """Write a note, unless an earlier write of it that an interrupt stopped wrote its line."""
+        at = self._at
+        line = capture_line(note.to_json())
+        if at is not None and at[0] is note and _holds(at[1].path, at[2], line):
+            return
+        self._at = (note, writer, writer.path.stat().st_size)
+        writer.write(note)
 
     @contextlib.contextmanager
     def hold(self) -> Iterator[None]:
@@ -988,6 +1002,11 @@ class _Run:
                 at[writer] = writer.path.stat().st_size
             if not _holds(writer.path, at[writer], line):
                 writer.write(record)
+
+    def holds(self, record: Any, at: Mapping[CaptureWriter, int]) -> bool:
+        """Whether each capture of a record holds it where ``write_once`` began its write."""
+        line = capture_line(record.to_json())
+        return all(w in at and _holds(w.path, at[w], line) for w in self._captures(record))
 
     def _captures(self, record: Any) -> list[CaptureWriter]:
         if self.writers and not isinstance(record, Launch | Observation):
@@ -2298,10 +2317,16 @@ def _end(run: _Run, status: EndStatus) -> End | None:
     if status == "complete":
         _before_end(run)
     else:
-        # The run ends here after an interrupt or a failure; a second interrupt during the
-        # steps before the end record leaves them, so the end record is still written.
-        with contextlib.suppress(KeyboardInterrupt):
-            _before_end(run)
+        # The run ends here after an interrupt or a failure, and its own refusal follows. A
+        # second interrupt during the steps before the end record leaves them, with a note
+        # when the end state is not yet recorded and compared, and an error in a step's own
+        # note is left too: the end record is still written, and the refusal is the run's.
+        with contextlib.suppress(Exception, KeyboardInterrupt):
+            try:
+                _before_end(run)
+            except KeyboardInterrupt as interrupt:
+                if run.state_start is not None and not run.state_compared:
+                    _end_state_failed(run, interrupt)
     run.notes.flush()
     for level, other in run.writers.items():
         if other is writer or not other.open:
@@ -2325,10 +2350,11 @@ def _before_end(run: _Run) -> None:
     """The note on rounds that started warm, and the machine's state at the end.
 
     Each step is marked done when it has finished, so when an interrupt stops
-    one, the end that follows does only what is still missing, and the end
-    state is recorded once: a capture that holds its line, wherever an
-    interrupt stopped the write, does not get it again. An error in a step
-    gives the note ``end_check_failed`` and leaves the other steps to run.
+    one, the end that follows does only what is still missing; each note is
+    given once, and the end state is recorded once: a capture that holds its
+    line, wherever an interrupt stopped the write, does not get it again. An
+    error in a step gives the note ``end_check_failed`` and leaves the other
+    steps to run.
     """
     if not run.warm_noted:
         try:
@@ -2342,21 +2368,33 @@ def _before_end(run: _Run) -> None:
         run.warm_noted = True
     if run.state_start is None or run.state_compared:
         return
-    written = False
     try:
         if run.state_end is None:
             run.state_end = dict(run.services.facts.machine_state())
         run.write_once(MachineStateRecord(when="end", values=run.state_end), run.state_end_at)
-        written = True
         _state_change_note(run, run.state_start, run.state_end)
     except Exception as error:
-        step = "compared" if written else "read"
-        run.notes(
-            NOTE_END_CHECK_FAILED,
-            f"the machine's settings at the end could not be {step} ({type(error).__name__}), "
-            "so a change of them during the run would not show",
-        )
+        _end_state_failed(run, error)
     run.state_compared = True
+
+
+def _end_state_failed(run: _Run, error: BaseException) -> None:
+    """Give the note ``end_check_failed`` on the machine's state at the end, naming the step
+    that did not finish: its read, its line in each capture, or its comparison."""
+    run.state_compared = True
+    if run.state_end is None:
+        step = "read"
+    else:
+        try:
+            held = run.holds(MachineStateRecord(when="end", values=run.state_end), run.state_end_at)
+        except OSError:
+            held = False
+        step = "compared" if held else "recorded"
+    run.notes(
+        NOTE_END_CHECK_FAILED,
+        f"the machine's settings at the end could not be {step} ({type(error).__name__}), "
+        "so a change of them during the run would not show",
+    )
 
 
 def _holds(path: Path, offset: int, line: bytes) -> bool:
@@ -2367,8 +2405,20 @@ def _holds(path: Path, offset: int, line: bytes) -> bool:
 
 
 def _start_state(run: _Run) -> None:
-    """Read the machine's state before the machine checks and the first launch, and record it."""
-    values = dict(run.services.facts.machine_state())
+    """Read the machine's state before the machine checks and the first launch, and record it.
+
+    A read that fails gives the note ``machine_state_unread``, and the run goes on with
+    the state recorded neither at the start nor at the end.
+    """
+    try:
+        values = dict(run.services.facts.machine_state())
+    except Exception as error:
+        run.notes(
+            NOTE_MACHINE_STATE_UNREAD,
+            f"the machine's settings at the start could not be read ({type(error).__name__}), "
+            "so a change of them during the run would not show",
+        )
+        return
     run.write(MachineStateRecord(when="start", values=values))
     run.state_start = values
 
@@ -2377,10 +2427,11 @@ def _state_change_note(run: _Run, start: Mapping[str, str], end: Mapping[str, st
     """Say loudly which of the machine's settings changed between the start and the end."""
     changed = state_changes(start, end)
     if changed:
-        run.notes(
+        run.notes.once(
             NOTE_MACHINE_STATE_CHANGED,
             f"the machine's settings changed during the run: {'; '.join(changed)}; launches "
             "before and after the change ran under different settings",
+            key=NOTE_MACHINE_STATE_CHANGED,
         )
 
 
@@ -2393,8 +2444,11 @@ def _cool_down(run: _Run, round_: int) -> None:
     """Wait before a round until the machine is cooler than the set limit, for at most the cap.
 
     It reads only temperatures, never a measured value, and waits once per
-    round, so every launch of the round starts after the same wait. The wait
-    is recorded whether or not the limit was reached.
+    round, before the round's first launch: without generated load every
+    launch of the round starts after the same wait, and with ``beside.levels``
+    the round's later levels start after the levels before them, with no wait
+    of their own. The wait is recorded, in the capture of every level, whether
+    or not the limit was reached.
     """
     gates = run.experiment.gates
     settings = gates.cooldown
@@ -2470,12 +2524,13 @@ def _cooldown_note(run: _Run) -> None:
         return
     settings = run.experiment.gates.cooldown
     first = missed[0]
-    run.notes(
+    run.notes.once(
         NOTE_COOLDOWN_NOT_REACHED,
         f"{len(missed)} of {len(run.cooldowns)} rounds started at or above the cool-down limit "
         f"of {first.below_c:g} C after the longest wait, {settings.max_wait_s:g} s; the first "
         f"was round {first.round}, at {first.after_c:g} C on the sensor {first.sensor}; the "
         "capture holds each round's wait",
+        key=NOTE_COOLDOWN_NOT_REACHED,
     )
 
 

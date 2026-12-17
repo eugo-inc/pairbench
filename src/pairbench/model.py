@@ -938,6 +938,7 @@ NOTE_TOOL_ON_PINNED_CPUS: Final = "tool_on_pinned_cpus"
 NOTE_RESOURCE_FIGURE_MISSING: Final = "resource_figure_missing"
 # The machine's state and the cool-down wait before each round.
 NOTE_MACHINE_STATE_CHANGED: Final = "machine_state_changed"
+NOTE_MACHINE_STATE_UNREAD: Final = "machine_state_unread"
 NOTE_COOLDOWN_NOT_REACHED: Final = "cooldown_not_reached"
 NOTE_COOLDOWN_NO_SENSOR: Final = "cooldown_no_sensor"
 NOTE_COOLDOWN_SENSOR_LOST: Final = "cooldown_sensor_lost"
@@ -14823,7 +14824,9 @@ class Cooldown(_Model):
     ``sensor`` is the name the kernel gives the sensor of ``after_c``, or
     ``None`` likewise. ``reached`` is true when the round started below the
     limit on every one of those sensors. The record holds no measured value
-    and is written before the round's first launch.
+    and is written before the round's first launch. With generated load
+    beside the sides it is in the capture of every level, and only the
+    round's first level starts straight after the wait.
     """
 
     RECORD: ClassVar[str | None] = "cooldown"

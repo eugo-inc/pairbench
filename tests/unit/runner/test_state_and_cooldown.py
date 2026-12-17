@@ -25,6 +25,7 @@ from pairbench.model import (
     NOTE_COOLDOWN_SENSOR_LOST,
     NOTE_END_CHECK_FAILED,
     NOTE_MACHINE_STATE_CHANGED,
+    NOTE_MACHINE_STATE_UNREAD,
     Capture,
     Cooldown,
     CooldownSettings,
@@ -766,3 +767,244 @@ def test_an_error_in_the_warm_rounds_note_still_records_the_end_state(
         "the note on rounds that started at or above the cool-down limit could not be made "
         "(RuntimeError); the capture holds each round's wait"
     ]
+
+
+# ---------------------------------------------------------------------------
+# The notes at the end, a second interrupt, and errors in the steps' own notes
+# ---------------------------------------------------------------------------
+
+END_STATE_UNREAD_BY_INTERRUPT = (
+    "the machine's settings at the end could not be read (KeyboardInterrupt), so a change of "
+    "them during the run would not show"
+)
+
+
+def _interrupt_a_note(monkeypatch: pytest.MonkeyPatch, code: str, where: str) -> list[bool]:
+    """Interrupt the first write of the note ``code``: before its line is written, as its
+    line is synced, or once the write has returned."""
+    made_write, made_sync = CaptureWriter.write, writer_module.os.fsync
+    armed: list[bool] = []
+    fired: list[bool] = []
+
+    def write(self: CaptureWriter, record: Any) -> None:
+        mine = isinstance(record, Note) and record.code == code and not fired
+        if mine and where == "before-the-line":
+            fired.append(True)
+            raise KeyboardInterrupt
+        armed.append(mine)
+        try:
+            made_write(self, record)
+        finally:
+            armed.pop()
+        if mine and where == "after-the-write":
+            fired.append(True)
+            raise KeyboardInterrupt
+
+    def sync(fd: int) -> None:
+        made_sync(fd)
+        if where == "as-it-is-synced" and armed and armed[-1] and not fired:
+            fired.append(True)
+            raise KeyboardInterrupt
+
+    monkeypatch.setattr(CaptureWriter, "write", write)
+    monkeypatch.setattr(writer_module.os, "fsync", sync)
+    return fired
+
+
+def _written_notes(tmp_path: Path, code: str) -> list[str]:
+    return [r["message"] for r in _records(tmp_path) if r["t"] == "note" and r["code"] == code]
+
+
+WHERE = ["before-the-line", "as-it-is-synced", "after-the-write"]
+
+
+@pytest.mark.parametrize("where", WHERE)
+def test_an_interrupt_as_the_change_note_is_written_gives_it_once(
+    world: World,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    where: str,
+) -> None:
+    world.machine_states = [{"boost": "on"}, {"boost": "off"}]
+    fired = _interrupt_a_note(monkeypatch, NOTE_MACHINE_STATE_CHANGED, where)
+    with pytest.raises(Refusal) as caught:
+        _run(world, tmp_path, _experiment(mode="off"))
+    assert caught.value.code == "E_INTERRUPTED"
+    assert fired == [True]
+    message = (
+        "the machine's settings changed during the run: boost on -> off; launches before and "
+        "after the change ran under different settings"
+    )
+    assert _written_notes(tmp_path, NOTE_MACHINE_STATE_CHANGED) == [message]
+    assert capsys.readouterr().err.count(f"note: {NOTE_MACHINE_STATE_CHANGED}:") == 1
+    (capture,) = JsonlReader().read(tmp_path / "run" / FILE_CAPTURE)
+    assert _notes(capture, NOTE_MACHINE_STATE_CHANGED) == [message]
+    ended = _records(tmp_path)[-1]
+    assert (ended["t"], ended["status"]) == ("end", "interrupted")
+
+
+@pytest.mark.parametrize("where", WHERE)
+def test_an_interrupt_as_the_warm_rounds_note_is_written_gives_it_once(
+    world: World,
+    tmp_path: Path,
+    clock: _Clock,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    where: str,
+) -> None:
+    world.temperatures = [_hot(80.0)]
+    fired = _interrupt_a_note(monkeypatch, NOTE_COOLDOWN_NOT_REACHED, where)
+    with pytest.raises(Refusal) as caught:
+        _run(world, tmp_path, _experiment(below_c=60.0, max_wait_s=0.0))
+    assert caught.value.code == "E_INTERRUPTED"
+    assert fired == [True]
+    message = (
+        f"{ROUNDS} of {ROUNDS} rounds started at or above the cool-down limit of 60 C after the "
+        "longest wait, 0 s; the first was round 1, at 80 C on the sensor made_up_zone; the "
+        "capture holds each round's wait"
+    )
+    assert _written_notes(tmp_path, NOTE_COOLDOWN_NOT_REACHED) == [message]
+    assert capsys.readouterr().err.count(f"note: {NOTE_COOLDOWN_NOT_REACHED}:") == 1
+    states = [r.get("when") for r in _records(tmp_path) if r["t"] == "machine_state"]
+    assert states == ["start", "end"]
+
+
+def test_a_second_interrupt_while_the_end_state_is_read_gives_a_note(
+    world: World, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # The first interrupt stops the read on the complete path; the second stops it again on
+    # the end that follows.
+    facts = _Facts(world, state_fails={2: KeyboardInterrupt(), 3: KeyboardInterrupt()})
+    with pytest.raises(Refusal) as caught:
+        _run_with(world, tmp_path, _experiment(mode="off"), facts)
+    assert caught.value.code == "E_INTERRUPTED"
+    assert facts.state_reads == 3
+    assert _written_notes(tmp_path, NOTE_END_CHECK_FAILED) == [END_STATE_UNREAD_BY_INTERRUPT]
+    note = f"pairbench: note: {NOTE_END_CHECK_FAILED}: {END_STATE_UNREAD_BY_INTERRUPT}"
+    assert note in capsys.readouterr().err
+    (capture,) = JsonlReader().read(tmp_path / "run" / FILE_CAPTURE)
+    assert [s.when for s in capture.machine_states] == ["start"]
+    assert capture.end is not None and capture.end.status == "interrupted"
+
+
+def test_a_second_interrupt_after_a_launch_was_interrupted_gives_a_note(
+    world: World, tmp_path: Path
+) -> None:
+    # The run is interrupted during a round; a second interrupt stops the end state's read.
+    world.behaviour.interrupt_at = 3
+    facts = _Facts(world, state_fails={2: KeyboardInterrupt()})
+    with pytest.raises(Refusal) as caught:
+        _run_with(world, tmp_path, _experiment(mode="off"), facts)
+    assert caught.value.code == "E_INTERRUPTED"
+    assert _written_notes(tmp_path, NOTE_END_CHECK_FAILED) == [END_STATE_UNREAD_BY_INTERRUPT]
+    (capture,) = JsonlReader().read(tmp_path / "run" / FILE_CAPTURE)
+    assert [s.when for s in capture.machine_states] == ["start"]
+    assert capture.end is not None and capture.end.status == "interrupted"
+
+
+def test_a_second_interrupt_once_the_end_state_is_written_says_it_was_not_compared(
+    world: World, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Both interrupts come as the two states are compared: the end state is in the capture.
+    def interrupted(start: Any, end: Any) -> list[str]:
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(runner, "state_changes", interrupted)
+    world.machine_states = [{"boost": "on"}, {"boost": "off"}]
+    with pytest.raises(Refusal) as caught:
+        _run(world, tmp_path, _experiment(mode="off"))
+    assert caught.value.code == "E_INTERRUPTED"
+    assert _written_notes(tmp_path, NOTE_END_CHECK_FAILED) == [
+        "the machine's settings at the end could not be compared (KeyboardInterrupt), so a "
+        "change of them during the run would not show"
+    ]
+    (capture,) = JsonlReader().read(tmp_path / "run" / FILE_CAPTURE)
+    assert [s.when for s in capture.machine_states] == ["start", "end"]
+
+
+def test_an_end_state_whose_write_fails_is_said_to_be_not_recorded(
+    world: World, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    made = CaptureWriter.write
+
+    def write(self: CaptureWriter, record: Any) -> None:
+        if isinstance(record, MachineStateRecord) and record.when == "end":
+            raise OSError("made-up failure")
+        made(self, record)
+
+    monkeypatch.setattr(CaptureWriter, "write", write)
+    capture = _run(world, tmp_path, _experiment(mode="off"))
+    assert capture.complete
+    assert [s.when for s in capture.machine_states] == ["start"]
+    assert _notes(capture, NOTE_END_CHECK_FAILED) == [
+        "the machine's settings at the end could not be recorded (OSError), so a change of "
+        "them during the run would not show"
+    ]
+
+
+def _fail_the_end_check_note(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """Make the first note ``end_check_failed`` fail as it is given; return what failed."""
+    made = runner._Notes.__call__
+    failed: list[str] = []
+
+    def call(self: Any, code: str, message: str) -> None:
+        if code == NOTE_END_CHECK_FAILED and not failed:
+            failed.append(message)
+            raise RuntimeError("made-up failure of a note")
+        made(self, code, message)
+
+    monkeypatch.setattr(runner._Notes, "__call__", call)
+    return failed
+
+
+def test_an_error_in_an_end_step_s_note_leaves_a_failed_run_s_own_refusal(
+    world: World, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    world.lock_refused = True
+    experiment = Experiment(
+        sides=SIDES,
+        driver="fakedriver",
+        run=RunSettings(quick=True),
+        gates=GateSettings(mode="off", locks=("made-up.lock",)),
+    )
+    facts = _Facts(world, state_fails={2: RuntimeError("made-up failure")})
+    failed = _fail_the_end_check_note(monkeypatch)
+    with pytest.raises(Refusal) as caught:
+        _run_with(world, tmp_path, experiment, facts)
+    assert (caught.value.code, caught.value.message) == ("E_LOCK", "a lock could not be taken")
+    assert caught.value.detail["run_dir"] == str(tmp_path / "run")
+    assert len(failed) == 1
+    ended = _records(tmp_path)[-1]
+    assert (ended["t"], ended["status"]) == ("end", "failed")
+
+
+def test_an_error_in_an_end_step_s_note_leaves_an_interrupted_run_s_own_refusal(
+    world: World, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    world.behaviour.interrupt_at = 3
+    facts = _Facts(world, state_fails={2: RuntimeError("made-up failure")})
+    failed = _fail_the_end_check_note(monkeypatch)
+    with pytest.raises(Refusal) as caught:
+        _run_with(world, tmp_path, _experiment(mode="off"), facts)
+    assert caught.value.code == "E_INTERRUPTED"
+    assert len(failed) == 1
+    ended = _records(tmp_path)[-1]
+    assert (ended["t"], ended["status"]) == ("end", "interrupted")
+
+
+def test_a_start_state_that_cannot_be_read_gives_a_note_and_the_run_goes_on(
+    world: World, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    facts = _Facts(world, state_fails={1: RuntimeError("made-up failure")})
+    capture = _run_with(world, tmp_path, _experiment(mode="off"), facts)
+    assert capture.complete
+    assert capture.machine_states == ()
+    assert facts.state_reads == 1
+    message = (
+        "the machine's settings at the start could not be read (RuntimeError), so a change of "
+        "them during the run would not show"
+    )
+    assert _notes(capture, NOTE_MACHINE_STATE_UNREAD) == [message]
+    assert _notes(capture, NOTE_END_CHECK_FAILED) == []
+    assert f"pairbench: note: {NOTE_MACHINE_STATE_UNREAD}: {message}" in capsys.readouterr().err
