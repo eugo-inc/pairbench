@@ -35,7 +35,7 @@ SKILL_LINK_TARGET = "../../skills/pairbench"
 # the link to the documentation it carries.
 README_TYPE = "Description-Content-Type: text/markdown"
 # The README opens with a heading of the first level that holds the banner.
-README_START = '<h1 align="center"><picture>'
+README_START = "pairbench is a command-line tool and Python package that benchmarks two sides"
 DOCS_HOME = "https://eugo.io/docs/pairbench/latest/"
 BUILD = (
     "import sys\n"
