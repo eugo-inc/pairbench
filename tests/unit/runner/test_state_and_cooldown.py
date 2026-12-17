@@ -923,6 +923,28 @@ def test_a_second_interrupt_once_the_end_state_is_written_says_it_was_not_compar
     assert [s.when for s in capture.machine_states] == ["start", "end"]
 
 
+@pytest.mark.parametrize("where", WHERE)
+def test_a_second_interrupt_as_the_change_note_is_written_keeps_the_change(
+    world: World, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, where: str
+) -> None:
+    # The run is interrupted during a round; the second interrupt comes as the note on the
+    # changed setting is written, once the comparison has found the change.
+    world.behaviour.interrupt_at = 3
+    world.machine_states = [{"boost": "on"}, {"boost": "off"}]
+    fired = _interrupt_a_note(monkeypatch, NOTE_MACHINE_STATE_CHANGED, where)
+    with pytest.raises(Refusal) as caught:
+        _run(world, tmp_path, _experiment(mode="off"))
+    assert caught.value.code == "E_INTERRUPTED"
+    assert fired == [True]
+    assert _written_notes(tmp_path, NOTE_MACHINE_STATE_CHANGED) == [
+        "the machine's settings changed during the run: boost on -> off; launches before and "
+        "after the change ran under different settings"
+    ]
+    assert _written_notes(tmp_path, NOTE_END_CHECK_FAILED) == []
+    ended = _records(tmp_path)[-1]
+    assert (ended["t"], ended["status"]) == ("end", "interrupted")
+
+
 def test_an_end_state_whose_write_fails_is_said_to_be_not_recorded(
     world: World, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

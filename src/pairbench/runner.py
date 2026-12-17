@@ -970,6 +970,8 @@ class _Run:
         self.warm_noted = False
         self.state_end: dict[str, str] | None = None
         self.state_end_at: dict[CaptureWriter, int] = {}
+        # The settings that changed between the start and the end, once compared.
+        self.state_changed: list[str] | None = None
         self.state_compared = False
 
     def entry(self, name: str) -> Side:
@@ -2372,16 +2374,25 @@ def _before_end(run: _Run) -> None:
         if run.state_end is None:
             run.state_end = dict(run.services.facts.machine_state())
         run.write_once(MachineStateRecord(when="end", values=run.state_end), run.state_end_at)
-        _state_change_note(run, run.state_start, run.state_end)
+        if run.state_changed is None:
+            run.state_changed = state_changes(run.state_start, run.state_end)
+        _state_change_note(run, run.state_changed)
     except Exception as error:
         _end_state_failed(run, error)
     run.state_compared = True
 
 
 def _end_state_failed(run: _Run, error: BaseException) -> None:
-    """Give the note ``end_check_failed`` on the machine's state at the end, naming the step
-    that did not finish: its read, its line in each capture, or its comparison."""
+    """Close the step of the machine's state at the end that an error or an interrupt stopped.
+
+    When the comparison had finished, its note, given once, says what it found. Else the
+    note ``end_check_failed`` names the step that did not finish: the read, the line in
+    each capture, or the comparison.
+    """
     run.state_compared = True
+    if run.state_changed is not None:
+        _state_change_note(run, run.state_changed)
+        return
     if run.state_end is None:
         step = "read"
     else:
@@ -2423,9 +2434,8 @@ def _start_state(run: _Run) -> None:
     run.state_start = values
 
 
-def _state_change_note(run: _Run, start: Mapping[str, str], end: Mapping[str, str]) -> None:
+def _state_change_note(run: _Run, changed: Sequence[str]) -> None:
     """Say loudly which of the machine's settings changed between the start and the end."""
-    changed = state_changes(start, end)
     if changed:
         run.notes.once(
             NOTE_MACHINE_STATE_CHANGED,
