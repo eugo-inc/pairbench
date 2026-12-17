@@ -14,7 +14,9 @@ import pytest
 
 from pairbench import registry, runner
 from pairbench.api import API_VERSION, GROUP_GATES, GateContext, Temperature
+from pairbench.capture import writer as writer_module
 from pairbench.capture.reader import JsonlReader
+from pairbench.capture.writer import CaptureWriter
 from pairbench.errors import EXIT_USAGE, Refusal
 from pairbench.model import (
     FILE_CAPTURE,
@@ -31,6 +33,7 @@ from pairbench.model import (
     GateRecord,
     GateSettings,
     MachineStateRecord,
+    Note,
     RunSettings,
     Side,
 )
@@ -376,6 +379,117 @@ def test_an_interrupt_while_the_end_state_is_written_records_it_once(
     ]
     (capture,) = JsonlReader().read(tmp_path / "run" / FILE_CAPTURE)
     assert [s.when for s in capture.machine_states] == ["start", "end"]
+
+
+def _interrupt_the_end_state(monkeypatch: pytest.MonkeyPatch, *, after: bool) -> list[Path]:
+    """Interrupt the first write of the end state into a capture, before or after its line is
+    written; return the capture interrupted."""
+    made = CaptureWriter.write
+    interrupted: list[Path] = []
+
+    def write(self: CaptureWriter, record: Any) -> None:
+        end_state = isinstance(record, MachineStateRecord) and record.when == "end"
+        if end_state and not interrupted and not after:
+            interrupted.append(self.path)
+            raise KeyboardInterrupt
+        made(self, record)
+        if end_state and not interrupted:
+            interrupted.append(self.path)
+            raise KeyboardInterrupt
+
+    monkeypatch.setattr(CaptureWriter, "write", write)
+    return interrupted
+
+
+@pytest.mark.parametrize("after", [True, False], ids=["after-the-line", "before-the-line"])
+def test_an_interrupt_as_the_end_state_is_written_records_it_once(
+    world: World, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, after: bool
+) -> None:
+    interrupted = _interrupt_the_end_state(monkeypatch, after=after)
+    with pytest.raises(Refusal) as caught:
+        _run(world, tmp_path, _experiment(mode="off"))
+    assert caught.value.code == "E_INTERRUPTED"
+    assert interrupted == [tmp_path / "run" / FILE_CAPTURE]
+    records = [r for r in _records(tmp_path) if r["t"] in ("machine_state", "end")]
+    assert [(r["t"], r.get("when"), r.get("status")) for r in records] == [
+        ("machine_state", "start", None),
+        ("machine_state", "end", None),
+        ("end", None, "interrupted"),
+    ]
+    (capture,) = JsonlReader().read(tmp_path / "run" / FILE_CAPTURE)
+    assert capture.machine_states == (
+        MachineStateRecord(when="start", values=STATE),
+        MachineStateRecord(when="end", values=STATE),
+    )
+    assert capture.end is not None and capture.end.status == "interrupted"
+
+
+def test_an_interrupt_while_the_end_state_line_is_synced_records_it_once(
+    world: World, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The interrupt comes as the line, already written, is synced to disk: the slowest step
+    # of a write, and before the writer counts the line in its hash.
+    made_write, made_sync = CaptureWriter.write, writer_module.os.fsync
+    armed: list[bool] = []
+    fired: list[bool] = []
+
+    def write(self: CaptureWriter, record: Any) -> None:
+        armed.append(isinstance(record, MachineStateRecord) and record.when == "end")
+        try:
+            made_write(self, record)
+        finally:
+            armed.pop()
+
+    def sync(fd: int) -> None:
+        made_sync(fd)
+        if armed and armed[-1] and not fired:
+            fired.append(True)
+            raise KeyboardInterrupt
+
+    monkeypatch.setattr(CaptureWriter, "write", write)
+    monkeypatch.setattr(writer_module.os, "fsync", sync)
+    with pytest.raises(Refusal) as caught:
+        _run(world, tmp_path, _experiment(mode="off"))
+    assert caught.value.code == "E_INTERRUPTED"
+    assert fired == [True]
+    states = [r.get("when") for r in _records(tmp_path) if r["t"] == "machine_state"]
+    assert states == ["start", "end"]
+    (capture,) = JsonlReader().read(tmp_path / "run" / FILE_CAPTURE)
+    assert [s.when for s in capture.machine_states] == ["start", "end"]
+
+
+def test_an_interrupt_after_the_change_note_is_written_keeps_one_end_state(
+    world: World, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The end state is written, then the note on the changed setting, then the interrupt
+    # comes: the end state is not the capture's last line, and is still written once.
+    world.machine_states = [{"boost": "on"}, {"boost": "off"}]
+    made = CaptureWriter.write
+    interrupted: list[bool] = []
+
+    def write(self: CaptureWriter, record: Any) -> None:
+        made(self, record)
+        if (
+            isinstance(record, Note)
+            and record.code == NOTE_MACHINE_STATE_CHANGED
+            and not interrupted
+        ):
+            interrupted.append(True)
+            raise KeyboardInterrupt
+
+    monkeypatch.setattr(CaptureWriter, "write", write)
+    with pytest.raises(Refusal) as caught:
+        _run(world, tmp_path, _experiment(mode="off"))
+    assert caught.value.code == "E_INTERRUPTED"
+    assert interrupted == [True]
+    states = [r.get("when") for r in _records(tmp_path) if r["t"] == "machine_state"]
+    assert states == ["start", "end"]
+    (capture,) = JsonlReader().read(tmp_path / "run" / FILE_CAPTURE)
+    assert capture.machine_states == (
+        MachineStateRecord(when="start", values={"boost": "on"}),
+        MachineStateRecord(when="end", values={"boost": "off"}),
+    )
+    assert capture.end is not None and capture.end.status == "interrupted"
 
 
 def test_an_error_while_the_end_state_is_compared_gives_a_note_on_a_complete_run(

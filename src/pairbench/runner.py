@@ -173,6 +173,7 @@ from pairbench.model import (
     Side,
     Witness,
     beside_folder,
+    capture_line,
     case_has_suffix,
     case_matches,
     case_unsuffixed,
@@ -949,9 +950,12 @@ class _Run:
         self.cooldown_sensors: tuple[str, ...] | None = None
         # The steps before the end record, each marked when it has finished, so an end
         # after an interrupt does only what is missing: the note on rounds that started
-        # warm, the machine's state at the end once recorded, and its comparison.
+        # warm, and the comparison of the machine's state at the start and the end. The
+        # state at the end is kept once read, so that end writes the same record, with
+        # where its line goes in each capture.
         self.warm_noted = False
         self.state_end: dict[str, str] | None = None
+        self.state_end_at: dict[CaptureWriter, int] = {}
         self.state_compared = False
 
     def entry(self, name: str) -> Side:
@@ -965,14 +969,32 @@ class _Run:
         """Write a record. With generated load beside the sides, a launch and its
         observations go into the capture of the level that runs now, and every other
         record into the capture of every level."""
+        for writer in self._captures(record):
+            writer.write(record)
+
+    def write_once(self, record: Any, at: dict[CaptureWriter, int]) -> None:
+        """Write a record into each of its captures that does not hold it yet.
+
+        ``at`` keeps, per capture, the length of the file before the record's
+        first write: the capture holds the record when its line is there. So an
+        end after an interrupt that writes the record again leaves one line of
+        it in a capture the interrupted write reached, even when the interrupt
+        came after the line was written: the file says, not a mark set after
+        the write.
+        """
+        line = capture_line(record.to_json())
+        for writer in self._captures(record):
+            if writer not in at:
+                at[writer] = writer.path.stat().st_size
+            if not _holds(writer.path, at[writer], line):
+                writer.write(record)
+
+    def _captures(self, record: Any) -> list[CaptureWriter]:
         if self.writers and not isinstance(record, Launch | Observation):
-            for each in self.writers.values():
-                if each.open:
-                    each.write(record)
-            return
+            return [each for each in self.writers.values() if each.open]
         writer: CaptureWriter | None = self.writers.get(self.level, self.writer)
         assert writer is not None
-        writer.write(record)
+        return [writer]
 
     def next_seq(self) -> int:
         self.seq += 1
@@ -2304,8 +2326,9 @@ def _before_end(run: _Run) -> None:
 
     Each step is marked done when it has finished, so when an interrupt stops
     one, the end that follows does only what is still missing, and the end
-    state is recorded once. An error in a step gives the note
-    ``end_check_failed`` and leaves the other steps to run.
+    state is recorded once: a capture that holds its line, wherever an
+    interrupt stopped the write, does not get it again. An error in a step
+    gives the note ``end_check_failed`` and leaves the other steps to run.
     """
     if not run.warm_noted:
         try:
@@ -2319,20 +2342,28 @@ def _before_end(run: _Run) -> None:
         run.warm_noted = True
     if run.state_start is None or run.state_compared:
         return
+    written = False
     try:
         if run.state_end is None:
-            values = dict(run.services.facts.machine_state())
-            run.write(MachineStateRecord(when="end", values=values))
-            run.state_end = values
+            run.state_end = dict(run.services.facts.machine_state())
+        run.write_once(MachineStateRecord(when="end", values=run.state_end), run.state_end_at)
+        written = True
         _state_change_note(run, run.state_start, run.state_end)
     except Exception as error:
-        step = "read" if run.state_end is None else "compared"
+        step = "compared" if written else "read"
         run.notes(
             NOTE_END_CHECK_FAILED,
             f"the machine's settings at the end could not be {step} ({type(error).__name__}), "
             "so a change of them during the run would not show",
         )
     run.state_compared = True
+
+
+def _holds(path: Path, offset: int, line: bytes) -> bool:
+    """Whether the file at ``path`` holds ``line`` at ``offset``."""
+    with path.open("rb") as file:
+        file.seek(offset)
+        return file.read(len(line)) == line
 
 
 def _start_state(run: _Run) -> None:

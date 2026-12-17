@@ -19,6 +19,8 @@ import pytest
 
 from pairbench import runner
 from pairbench.api import CpuFacts, LaunchRequest
+from pairbench.capture.reader import JsonlReader
+from pairbench.capture.writer import CaptureWriter
 from pairbench.errors import Refusal
 from pairbench.gates.base import machine_checks
 from pairbench.gates.platform import format_cpu_list, parse_cpu_list
@@ -30,6 +32,7 @@ from pairbench.model import (
     GateSettings,
     LaunchCostSettings,
     LaunchSettings,
+    MachineStateRecord,
     RunSettings,
     Side,
     Witness,
@@ -275,6 +278,34 @@ def test_an_interrupt_at_a_level_stops_its_generated_load(
     assert caught.value.code == "E_INTERRUPTED"
     ended = _records(tmp_path / "run" / DIR_BESIDE / "cpu-25" / FILE_CAPTURE)[-1]
     assert (ended["t"], ended["status"]) == ("end", "interrupted")
+
+
+def test_an_interrupt_between_the_levels_end_states_records_one_in_each_capture(
+    world: World, stand_in: type[StandIn], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The end state goes into every level's capture; the interrupt comes once the first
+    # capture holds it and before the next one does.
+    made = CaptureWriter.write
+    interrupted: list[Path] = []
+
+    def write(self: CaptureWriter, record: Any) -> None:
+        made(self, record)
+        if isinstance(record, MachineStateRecord) and record.when == "end" and not interrupted:
+            interrupted.append(self.path)
+            raise KeyboardInterrupt
+
+    monkeypatch.setattr(CaptureWriter, "write", write)
+    with pytest.raises(Refusal) as caught:
+        run_experiment(_experiment("cpu:25"), out=tmp_path / "run", services=world.services())
+    assert caught.value.code == "E_INTERRUPTED"
+    run = tmp_path / "run"
+    assert interrupted == [run / FILE_CAPTURE]
+    for path in (run / FILE_CAPTURE, run / DIR_BESIDE / "cpu-25" / FILE_CAPTURE):
+        kept = [(r["t"], r.get("when")) for r in _records(path) if r["t"] == "machine_state"]
+        assert kept == [("machine_state", "start"), ("machine_state", "end")]
+        (capture,) = JsonlReader().read(path)
+        assert [s.when for s in capture.machine_states] == ["start", "end"]
+        assert capture.end is not None and capture.end.status == "interrupted"
 
 
 def test_a_generated_load_that_cannot_start_fails_the_run(
