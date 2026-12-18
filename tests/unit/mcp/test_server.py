@@ -20,7 +20,7 @@ from pairbench import api
 from pairbench.errors import Refusal
 from pairbench.mcp import library, server
 from pairbench.mcp.server import ToolServer
-from pairbench.model import Results
+from pairbench.model import TOOL_VERSION, Results
 
 from .conftest import MISSING_DEPENDENCY, NEWER_MODULE, OLDER_MODULE
 
@@ -142,6 +142,18 @@ def test_a_registered_tool_answers_through_the_sdk_function(fake_sdk: Any) -> No
     text = fake_sdk.server.tools["explain"]["fn"](term="twin")
 
     assert json.loads(text)["text"] == server.GLOSSARY["twin"]
+
+
+def test_the_server_gives_the_tool_version_to_a_client(fake_sdk: Any) -> None:
+    server.main(allow_run=False)
+
+    assert fake_sdk.server.version == TOOL_VERSION
+
+
+def test_the_older_layout_gives_the_tool_version_to_a_client(older_fake_sdk: Any) -> None:
+    server.main(allow_run=False)
+
+    assert older_fake_sdk.server._mcp_server.version == TOOL_VERSION
 
 
 def test_the_older_sdk_layout_is_used_when_the_newer_is_absent(older_fake_sdk: Any) -> None:

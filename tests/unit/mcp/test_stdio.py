@@ -22,6 +22,7 @@ import pytest
 pytest.importorskip("mcp", reason="needs the mcp extra (pip install pairbench[mcp])")
 
 from pairbench.mcp import server
+from pairbench.model import TOOL_VERSION
 
 WAIT_S = 60.0
 PROTOCOL_VERSION = "2025-06-18"
@@ -128,7 +129,7 @@ def test_a_client_lists_the_tools_and_calls_one(repo_root: Path) -> None:
     finally:
         code, _err = client.close()
 
-    assert hello["result"]["serverInfo"]["name"] == "pairbench"
+    assert hello["result"]["serverInfo"] == {"name": "pairbench", "version": TOOL_VERSION}
     names = {tool["name"] for tool in listed["result"]["tools"]}
     assert names == set(server.TOOL_NAMES) - set(server.RUN_TOOLS)
     content = called["result"]["content"]

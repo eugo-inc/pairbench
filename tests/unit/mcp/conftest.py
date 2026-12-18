@@ -62,7 +62,15 @@ class FakeServer:
 
 
 class OlderFakeServer(FakeServer):
-    """The older SDK's server class, whose ``add_tool`` takes no ``structured_output``."""
+    """The older SDK's server class, whose ``add_tool`` takes no ``structured_output``.
+
+    Its constructor takes no ``version``: the version a client reads is that of
+    the low-level server it holds as ``_mcp_server``, ``None`` until it is set.
+    """
+
+    def __init__(self, name: str, instructions: str | None = None) -> None:
+        super().__init__(name, instructions=instructions)
+        self._mcp_server = types.SimpleNamespace(version=None)
 
     def add_tool(  # type: ignore[override]
         self,
@@ -98,8 +106,9 @@ def fake_sdk(monkeypatch: pytest.MonkeyPatch) -> Sdk:
     sdk = Sdk()
 
     class MCPServer(FakeServer):
-        def __init__(self, name: str, instructions: str | None = None) -> None:
+        def __init__(self, name: str, instructions: str | None = None, version: str = "") -> None:
             super().__init__(name, instructions=instructions)
+            self.version = version
             sdk.servers.append(self)
 
     leaf = _module("mcp.server.mcpserver", MCPServer=MCPServer)

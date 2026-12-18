@@ -1432,7 +1432,16 @@ def sdk_server(name: str, instructions: str, hidden: Collection[str] = ()) -> An
 
     The tools named in ``hidden`` are left out of the list the server gives a
     client, and still answer a call.
+
+    The server gives a client the version of pairbench as its own. The 2.x
+    class takes it as ``version``, read at v2.3.0, whose default is empty. The
+    1.x class takes none, and its low-level server, held as ``_mcp_server``,
+    gives the version of ``mcp`` while its ``version`` is unset (read at v1.21.1,
+    https://github.com/modelcontextprotocol/python-sdk/blob/v1.21.1/src/mcp/server/lowlevel/server.py),
+    so that is set after the server is made.
     """
+    from pairbench.model import TOOL_VERSION
+
     try:
         from mcp.server.mcpserver import MCPServer
     except ImportError as newer:
@@ -1450,7 +1459,14 @@ def sdk_server(name: str, instructions: str, hidden: Collection[str] = ()) -> An
         raise library.refusal(error) from error
     else:
         base = MCPServer
-    return hiding(base, frozenset(hidden))(name, instructions=instructions)
+    made = hiding(base, frozenset(hidden))
+    if "version" in inspect.signature(made).parameters:
+        return made(name, instructions=instructions, version=TOOL_VERSION)
+    instance = made(name, instructions=instructions)
+    lowlevel = getattr(instance, "_mcp_server", None)
+    if lowlevel is not None and hasattr(lowlevel, "version"):
+        lowlevel.version = TOOL_VERSION
+    return instance
 
 
 def hiding(base: Any, hidden: frozenset[str]) -> Any:
