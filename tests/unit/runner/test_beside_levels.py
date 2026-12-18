@@ -11,6 +11,7 @@ from __future__ import annotations
 import dataclasses
 import json
 import os
+import time
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any, ClassVar
@@ -96,6 +97,28 @@ class StandIn:
 
     def stop(self) -> None:
         self.stopped += 1
+
+
+class SteppedTime:
+    """Stands in for the ``time`` module the runner reads: ``monotonic`` goes up one second
+    at each read, and the rest is the real module's.
+
+    The runner reads the stand-in's processor time, then its own clock, and divides the
+    one's change over a launch by the other's. On the real clock the two reads of each pair
+    lie apart by however long the machine takes between them, which changes from launch to
+    launch, and a fake launch is short, so the quotient strays from one core: once it read
+    0.9886. On this clock both changes are the same whole number of seconds, so it is one
+    core exactly."""
+
+    def __init__(self) -> None:
+        self.now = 0.0
+
+    def monotonic(self) -> float:
+        self.now += 1.0
+        return self.now
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(time, name)
 
 
 def _thread_cpus() -> frozenset[int] | None:
@@ -189,13 +212,16 @@ def test_the_share_of_the_generated_load_left_out_of_each_witness(
 
 
 def test_in_a_pinned_run_the_generated_load_runs_where_the_tool_ran_before_it_moved(
-    world: World, stand_in: type[StandIn], tmp_path: Path
+    world: World, stand_in: type[StandIn], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     before = _thread_cpus()
     if before is None or not hasattr(os, "sched_setaffinity"):
         pytest.skip("this platform does not let a process choose its CPUs")
     if len(before) < 2:
         pytest.skip("moving the tool off a pinned CPU needs at least two CPUs")
+    # The runner's clock, which the stand-in reads too, steps (SteppedTime): the stand-in
+    # then uses exactly one core over every launch, whatever the machine does meanwhile.
+    monkeypatch.setattr(runner, "time", SteppedTime())
     pinned = max(before)
     # The pinned CPU and its neighbor share a cache; the other CPUs the tool had do not.
     neighbor = max(before - {pinned})
