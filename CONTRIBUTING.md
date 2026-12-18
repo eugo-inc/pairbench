@@ -319,19 +319,27 @@ checks have passed on its commit:
    attached. The upload to PyPI runs when the release is published: the publish workflow
    builds both files again from the tag and uploads them only when they are the attached
    files, byte for byte. A release marked as a prerelease is never uploaded.
-6. Once the release is on PyPI, publish `server.json` to the official MCP Registry with
-   `mcp-publisher`, from a checkout of the tag. The registry checks the package description
-   on PyPI for the line `mcp-name: io.github.eugo-inc/pairbench`, so this step comes after the
-   upload. The name is in the namespace of the `eugo-inc` organization, which the registry
-   grants only to an owner of the organization signed in with a personal access token that
-   may read its members (a classic token with the `read:org` scope, or a fine-grained token
-   with read access to the organization's members), not through the browser sign-in of
-   `mcp-publisher login github`:
+6. Check the entry of the official MCP Registry. Nothing is run by hand: publishing the
+   release also starts the workflow `.github/workflows/publish-mcp-registry.yml`. It checks
+   out the tag, stops unless both versions in `server.json` are the tag without its `v`, waits
+   up to 15 minutes for PyPI to serve that version, signs in with the identity token GitHub
+   gives the workflow (`mcp-publisher login github-oidc`, so no token is stored), publishes
+   `server.json`, and fails unless the registry then lists the version. The registry grants
+   that token the names of the `eugo-inc` organization, which owns the repository. It checks
+   the package description on PyPI for the line `mcp-name: io.github.eugo-inc/pairbench`,
+   which is why the workflow waits for the upload. A release marked as a prerelease is not
+   published to the registry.
+
+   The run of the workflow must pass. When it fails and the release can stay as it is (PyPI
+   was slow, or the registry was down), run it again for the tag; the same command publishes
+   a release made before the workflow existed:
 
    ```
-   mcp-publisher login github --token TOKEN
-   mcp-publisher publish
+   gh workflow run publish-mcp-registry.yml -f tag=vVERSION
    ```
+
+   A run for a version the registry already holds, unchanged, passes. A changed `server.json`
+   under the same version is refused and needs a new release.
 
 The site of the release is built with `--published`, as
 [the site of a release](#the-site-of-a-release) says.

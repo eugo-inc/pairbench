@@ -1,0 +1,152 @@
+name: publish-mcp-registry
+
+# Publishes server.json, as the release's tag holds it, to the official MCP
+# Registry (https://registry.modelcontextprotocol.io) as the entry
+# io.github.eugo-inc/pairbench, when a release is published. The registry
+# trusts the identity token GitHub gives this workflow (the github-oidc login
+# of mcp-publisher) and grants it the names io.github.<repository owner>/*, so
+# no token is stored. A prerelease is not published, as the publish workflow
+# does not upload it to PyPI. The order of a release is in CONTRIBUTING.md,
+# under Branches and releases.
+#
+# To publish the server.json of a release by hand, for a release made before
+# this file existed or after a run that failed:
+#   gh workflow run publish-mcp-registry.yml -f tag=v<version>
+# A run started by hand uses this file as the default branch holds it, so it
+# checks out the tag it is given; the run of a release checks out its tag.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "The release tag whose server.json to publish, such as v0.6.0"
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: publish-mcp-registry
+  cancel-in-progress: false
+
+jobs:
+  registry:
+    name: publish server.json to the MCP Registry
+    if: ${{ github.event_name == 'workflow_dispatch' || !github.event.release.prerelease }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      # Lets the job ask GitHub for the identity token the registry checks.
+      id-token: write
+    env:
+      # The tag of the release, or the tag a run started by hand names.
+      TAG: ${{ github.event_name == 'release' && github.event.release.tag_name || inputs.tag }}
+      # mcp-publisher is pinned to one release and to the SHA-256 of its
+      # linux_amd64 archive, which the release's checksums file and GitHub's
+      # digest of the asset both give. To upgrade, change both together.
+      MCP_PUBLISHER_VERSION: v1.8.37
+      MCP_PUBLISHER_SHA256: b02fb3df0a3ae35a1ebcf66cf64f367890360ac7a143c8a2a597f541586be4e4
+    steps:
+      - name: The tag is a release tag
+        # The tag of a run started by hand is typed by hand, so only
+        # v<major>.<minor>.<patch> goes further. The value is printed only
+        # after the check, so a typed tag cannot inject a workflow command.
+        run: |
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::The tag must look like v1.2.3."
+            exit 1
+          fi
+          echo "tag $TAG"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # refs/tags/, so that a branch of the same name cannot stand in for
+          # the tag.
+          ref: refs/tags/${{ env.TAG }}
+          persist-credentials: false
+      - name: server.json names the version of the tag
+        # The registry never takes the same version twice, so a server.json
+        # that names another version stops here: the version of the server and
+        # of every package must be the tag without its leading v.
+        run: |
+          version="${TAG#v}"
+          jq -e --arg v "$version" \
+            '.version == $v and (.packages | length > 0) and all(.packages[]; .version == $v)' \
+            server.json > /dev/null || {
+            echo "::error::server.json at $TAG does not name version $version for the server and every package:"
+            jq '{version, packages: [.packages[] | {identifier, version}]}' server.json
+            exit 1
+          }
+          echo "server.json at $TAG names $(jq -r .name server.json) $version"
+      - name: Download mcp-publisher
+        run: |
+          archive="mcp-publisher_linux_amd64.tar.gz"
+          cd "$RUNNER_TEMP"
+          curl --fail --location --silent --show-error --retry 3 --output "$archive" \
+            "https://github.com/modelcontextprotocol/registry/releases/download/$MCP_PUBLISHER_VERSION/$archive"
+          echo "$MCP_PUBLISHER_SHA256  $archive" | sha256sum --check --strict
+          tar -xzf "$archive" mcp-publisher
+          rm "$archive"
+          ./mcp-publisher --version
+      - name: PyPI serves the version of the package
+        # The registry refuses an entry whose package version PyPI does not
+        # serve yet. A release starts this workflow and the publish workflow,
+        # which uploads to PyPI, at the same moment, and the upload waits for a
+        # build from the tag first, so this step waits up to 15 minutes for
+        # PyPI to serve the version. A 404 means not yet; any other answer
+        # stops the run.
+        timeout-minutes: 15
+        run: |
+          for identifier in $(jq -r '.packages[] | select(.registryType == "pypi") | .identifier' server.json); do
+            version=$(jq -r --arg id "$identifier" '.packages[] | select(.identifier == $id) | .version' server.json)
+            url="https://pypi.org/pypi/$identifier/$version/json"
+            echo "Waiting for $url"
+            while true; do
+              status=$(curl --silent --show-error --location --output "$RUNNER_TEMP/pypi.json" \
+                --write-out '%{http_code}' --max-time 30 "$url") || status=000
+              if [ "$status" = 200 ]; then
+                served=$(jq -r .info.version "$RUNNER_TEMP/pypi.json")
+                if [ "$served" != "$version" ]; then
+                  echo "::error::PyPI answered $url with version $served."
+                  exit 1
+                fi
+                echo "PyPI serves $identifier $version."
+                break
+              fi
+              if [ "$status" != 404 ] && [ "$status" != 000 ]; then
+                echo "::error::PyPI answered $url with HTTP $status."
+                exit 1
+              fi
+              echo "Not on PyPI yet (HTTP $status); asking again in 20 seconds."
+              sleep 20
+            done
+          done
+      - name: Log in to the MCP Registry
+        # After the wait, so that the wait does not use up the lifetime of the
+        # registry's token.
+        run: '"$RUNNER_TEMP/mcp-publisher" login github-oidc'
+      - name: Publish server.json
+        # With --skip-existing, a run again of a version the registry already
+        # holds, unchanged, passes; another entry under that version fails.
+        run: '"$RUNNER_TEMP/mcp-publisher" publish --skip-existing server.json'
+      - name: The registry lists the version
+        # Asks for the exact version (GET /v0.1/servers/{name}/versions/{version}
+        # of the registry's API) rather than searching, whose list pages.
+        run: |
+          name=$(jq -r .name server.json)
+          version="${TAG#v}"
+          url="https://registry.modelcontextprotocol.io/v0.1/servers/${name//\//%2F}/versions/$version"
+          for attempt in 1 2 3 4 5 6; do
+            if curl --fail --silent --show-error --max-time 30 --output "$RUNNER_TEMP/entry.json" "$url" \
+              && jq -e --arg n "$name" --arg v "$version" '.server.name == $n and .server.version == $v' \
+                "$RUNNER_TEMP/entry.json" > /dev/null; then
+              jq '{name: .server.name, version: .server.version, official: ._meta["io.modelcontextprotocol.registry/official"]}' \
+                "$RUNNER_TEMP/entry.json"
+              exit 0
+            fi
+            echo "Not listed yet (attempt $attempt); asking again in 10 seconds."
+            sleep 10
+          done
+          echo "::error::$url does not show $name $version."
+          exit 1
