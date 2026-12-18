@@ -12,9 +12,10 @@ README, and the template it is filled from, may also link the home page of the
 organization that makes the tool, in the line that names the maker.
 
 No page links to a hosted pipeline run. The README, and its template, may show
-badges: images from the badge service img.shields.io, and the status badge of a
-GitHub Actions workflow of the repository, as an image only. Every other page,
-and the documentation site, shows no image from another host.
+badges: images from the badge service img.shields.io, the status badge of a
+GitHub Actions workflow of the repository, as an image only, and the badge of a
+directory that lists the project, by its exact address. Every other page, and
+the documentation site, shows no image from another host.
 
 The rule is written once for any project; the tests of its logic run it on a
 made-up project, and the test of the tree runs it on this one.
@@ -65,12 +66,21 @@ PACKAGE_INDEX_SUFFIX = "pypi.org"
 PAGES_SUFFIX = ".github.io"
 # What a hosted pipeline run or a badge made from one looks like.
 HOSTED_RUN = re.compile(r"github\.com/[^/]+/[^/]+/actions\b|badge\.svg|shields\.io", re.IGNORECASE)
+# The badges of the directories that list the project, by their exact address. Each is an
+# image of a listing, not of a run. The Glama and M8ven badges need no entry: their addresses
+# do not look like a run.
+TENSORBLOCK_BADGE = (
+    "https://mcp-index.tensorblock.co/v1/servers/github-eugo-inc-pairbench-8d8dbef2/badge.svg"
+)
+LISTING_BADGES = frozenset({TENSORBLOCK_BADGE})
 # The files that may show badges, and the badges they may show: an image of the badge service,
-# or the status badge of a workflow of the repository. A link to a run stays refused.
+# the status badge of a workflow of the repository, or the badge of a listing above. A link to
+# a run stays refused.
 BADGE_FILES = frozenset({"README.md", "docs/readme/README.in.md"})
 BADGE = re.compile(
     r"https://img\.shields\.io/[^\s]+"
     r"|" + re.escape(REPOSITORY) + r"/actions/workflows/[\w.-]+\.ya?ml/badge\.svg(?:\?[^\s]*)?"
+    r"|" + r"|".join(re.escape(address) for address in sorted(LISTING_BADGES))
 )
 # The home page of the organization that makes the tool, and the files whose line naming the
 # maker links it.
@@ -385,6 +395,7 @@ def test_a_hosted_run_and_a_badge_are_found() -> None:
         "https://img.shields.io/badge/docs-site-048196",
         REPOSITORY + "/actions/workflows/ci.yml/badge.svg",
         REPOSITORY + "/actions/workflows/ci.yml/badge.svg?branch=main",
+        *sorted(LISTING_BADGES),
     ],
 )
 def test_the_readme_may_show_a_badge(name: str, url: str) -> None:
@@ -401,6 +412,11 @@ def test_the_readme_may_show_a_badge(name: str, url: str) -> None:
         (REPOSITORY + "/actions/runs/1", "README.md"),
         ("https://github.com/made-up-owner/other/actions/workflows/ci.yml/badge.svg", "README.md"),
         ("http://img.shields.io/pypi/v/pairbench", "README.md"),
+        (TENSORBLOCK_BADGE, "docs/index.md"),
+        (TENSORBLOCK_BADGE.replace("8d8dbef2", "00000000"), "README.md"),
+        (TENSORBLOCK_BADGE.replace("https://", "http://"), "README.md"),
+        (TENSORBLOCK_BADGE + "?run=1", "README.md"),
+        ("https://ci.example.com/build/1/badge.svg", "README.md"),
     ],
 )
 def test_a_badge_elsewhere_and_a_link_to_a_run_are_refused(url: str, name: str) -> None:
